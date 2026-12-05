@@ -3,10 +3,8 @@ package com.planloom.execution.service.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
-import com.planloom.execution.mapper.DispositionMapper;
 import com.planloom.execution.mapper.ExecutionSegmentMapper;
 import com.planloom.execution.mapper.UnplannedActivityMapper;
-import com.planloom.execution.model.entity.Disposition;
 import com.planloom.execution.model.entity.ExecutionSegment;
 import com.planloom.execution.model.entity.UnplannedActivity;
 import com.planloom.execution.model.enums.UnplannedActivityBlockReason;
@@ -34,7 +32,6 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
 
     private final UnplannedActivityMapper activities;
     private final ExecutionSegmentMapper segments;
-    private final DispositionMapper dispositions;
     private final ReviewPassDeletionService passes;
     private final ExecutionService execution;
 
@@ -59,15 +56,12 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
         for (ExecutionSegment segment : impact.segments()) {
             execution.deleteSegmentFacts(segment);
         }
-        dispositions.delete(Wrappers.<Disposition>query().eq("unplanned_activity_id", id));
         activities.deleteById(id);
     }
 
     private Impact inspect(UnplannedActivity activity) {
         long id = activity.getId();
         List<ExecutionSegment> rows = segments.selectList(Wrappers.<ExecutionSegment>query()
-            .eq("unplanned_activity_id", id).orderByAsc("id"));
-        List<Disposition> dispositionsForActivity = dispositions.selectList(Wrappers.<Disposition>query()
             .eq("unplanned_activity_id", id).orderByAsc("id"));
         List<Pass> reviewPasses = passes.forActivity(id);
         List<UnplannedActivityBlockReason> blockers = new ArrayList<>(3);
@@ -82,7 +76,7 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
         }
         List<Long> revoked = reviewPasses.stream().filter(pass -> pass.revokedAt() != null).map(Pass::id).toList();
         return new Impact(new UnplannedActivityDeletionPreviewVO(Long.toString(id), blockers.isEmpty(), blockers,
-            rows.size(), dispositionsForActivity.size(), revoked.size()),
+            rows.size(), (activity.getDispositionKind() == null ? 0 : 1), revoked.size()),
             rows);
     }
 

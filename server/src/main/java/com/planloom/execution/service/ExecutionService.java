@@ -21,6 +21,7 @@ import com.planloom.execution.model.dto.UpdateUnplannedActivityDTO;
 import com.planloom.execution.model.enums.ExecutionFact;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
+import com.planloom.execution.model.enums.QuickFeedbackKind;
 import com.planloom.execution.model.vo.PlanItemExecutionVO;
 import com.planloom.execution.model.vo.UnplannedActivityVO;
 import java.time.Instant;
@@ -38,13 +39,6 @@ import java.util.Optional;
 public interface ExecutionService {
     public void preserveDeletedTaskName(long id, String name);
 
-    /**
-     * 为新发布或新增的正式计划项初始化执行状态。
-     *
-     * @param planItemId 正式计划项标识
-     * @param now 本次操作的时间戳
-     */
-    public void initialize(long planItemId, Instant now);
 
     /**
      * 读取指定计划项的执行状态、备注和执行时段。
@@ -205,16 +199,7 @@ public interface ExecutionService {
      */
     public UnplannedActivityVO setActivityVoided(long id, VersionedActionDTO request, boolean voided);
 
-    /**
-     * 按归属活动的版本作废或恢复执行备注。
-     *
-     * @param id 计划外活动标识
-     * @param request 归属活动的基准版本
-     * @param voided {@code true} 表示作废，{@code false} 表示恢复
-     * @return 包含最新备注状态的计划外活动
-     * @throws com.planloom.common.exception.BusinessException 活动无效、备注不存在或备注状态、版本不符时
-     */
-    public UnplannedActivityVO setActivityNoteVoided(long id, VersionedActionDTO request, boolean voided);
+    public UnplannedActivityVO clearActivityNote(long id);
 
     /**
      * 局部修改计划项执行反馈，当前生活计划项只支持修改备注。
@@ -256,15 +241,7 @@ public interface ExecutionService {
      */
     public long completeLinkedTaskItem(long id, CompletePlanItemWithTaskDTO request, Instant now);
 
-    /**
-     * 按计划项执行层版本作废或恢复执行备注。
-     *
-     * @param id 计划项标识
-     * @param request 执行层基准版本
-     * @param voided {@code true} 表示作废，{@code false} 表示恢复
-     * @throws com.planloom.common.exception.BusinessException 计划项或备注不存在，或备注状态、版本不符时
-     */
-    public void setPlanItemNoteVoided(long id, VersionedActionDTO request, boolean voided);
+    public void clearPlanItemNote(long id);
 
     /**
      * 添加快捷反馈，并可在同一事务作废已确认的互斥反馈。
@@ -276,26 +253,15 @@ public interface ExecutionService {
      */
     public QuickFeedbackVO createQuickFeedback(long id, CreateQuickFeedbackDTO request);
 
-    /**
-     * 按快捷反馈自身的版本修改附加信息。
-     *
-     * @param id 反馈标识
-     * @param request 基准版本与修改字段
-     * @return 修改后的反馈
-     * @throws com.planloom.common.exception.BusinessException 版本变化、反馈已作废或字段不适用时
-     */
-    public QuickFeedbackVO updateQuickFeedback(long id, UpdateQuickFeedbackDTO request);
+    public QuickFeedbackVO updateQuickFeedback(long id, QuickFeedbackKind kind, UpdateQuickFeedbackDTO request);
 
-    /**
-     * 作废或恢复快捷反馈，恢复前重新检查同类与互斥记录。
-     *
-     * @param id 反馈标识
-     * @param request 基准版本
-     * @param voided 是否作废
-     * @return 修改后的反馈
-     * @throws com.planloom.common.exception.BusinessException 版本、作废状态或互斥关系变化时
-     */
-    public QuickFeedbackVO setQuickFeedbackVoided(long id, VersionedActionDTO request, boolean voided);
+    public QuickFeedbackVO clearQuickFeedback(long id, QuickFeedbackKind kind);
+
+    public QuickFeedbackVO createActivityQuickFeedback(long id, CreateQuickFeedbackDTO request);
+
+    public QuickFeedbackVO updateActivityQuickFeedback(long id, QuickFeedbackKind kind, UpdateQuickFeedbackDTO request);
+
+    public void clearActivityQuickFeedback(long id, QuickFeedbackKind kind);
 
     /**
      * 以服务端时刻开始计划项计时，可同时停止绑定的旧计时。
@@ -376,13 +342,6 @@ public interface ExecutionService {
      */
     public void deleteSegment(long id, long baseVersion);
 
-    /**
-     * 永久删除快捷反馈及其修订。
-     *
-     * @param id 反馈标识
-     * @param baseVersion 删除所依据的版本
-     */
-    public void deleteQuickFeedback(long id, long baseVersion);
 
     /**
      * 永久删除计划项执行备注及其修订。

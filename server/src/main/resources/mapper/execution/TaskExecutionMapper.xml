@@ -48,16 +48,18 @@
     FROM plan_item WHERE task_id IN (SELECT value FROM json_each(#{taskIds}))
       AND status IN ('IN_PROGRESS', 'COMPLETED') GROUP BY task_id
   </select>
-  <select id="executionPlanSnapshots" resultType="com.planloom.execution.mapper.TaskExecutionMapper$PlanSnapshotRow">
-    SELECT id, business_date, start_at, end_at, review_round FROM plan_item WHERE task_id = #{taskId}
+  <select id="executionPlanRows" resultType="com.planloom.dayplan.model.entity.PlanItem">
+    SELECT id, business_date, start_at, end_at, review_round, status, estimated_progress, execution_position, issue,
+      note, disposition_kind, not_before_date, time_short, time_long, reasonable_minutes, not_now, reconsider_date
+    FROM plan_item WHERE task_id = #{taskId}
   </select>
-  <select id="executionPlanStates" resultType="com.planloom.execution.model.entity.PlanItemExecution">
-    SELECT id AS plan_item_id, status, estimated_progress, execution_position, issue, note
+  <select id="executionPlanStates" resultType="com.planloom.dayplan.model.entity.PlanItem">
+    SELECT id, status, estimated_progress, execution_position, issue, note
     FROM plan_item WHERE id IN (SELECT value FROM json_each(#{planIds}))
   </select>
-  <select id="executionActivityRows" resultType="com.planloom.execution.mapper.TaskExecutionMapper$ActivityHistoryRow">
-    SELECT id, business_date, name, estimated_progress, execution_position, issue,
-      note, NULL AS note_voided_at, review_round, updated_at
+  <select id="executionActivityRows" resultType="com.planloom.execution.model.entity.UnplannedActivity">
+    SELECT id, business_date, name, estimated_progress, execution_position, issue, note, review_round,
+      disposition_kind, not_before_date, time_short, time_long, reasonable_minutes, not_now, reconsider_date
     FROM unplanned_activity WHERE task_id = #{taskId} AND voided_at IS NULL
   </select>
   <select id="executionSegmentOwners" resultType="long">
@@ -65,17 +67,6 @@
     WHERE EXISTS (
       SELECT 1 FROM execution_segment segment WHERE segment.plan_item_id = selected.value AND segment.voided_at IS NULL
     )
-  </select>
-  <select id="executionDispositions" resultType="com.planloom.execution.mapper.TaskExecutionMapper$ExecutionDispositionRow">
-    SELECT id AS plan_id, NULL AS activity_id, disposition_kind AS kind, not_before_date
-    FROM plan_item WHERE disposition_kind IS NOT NULL AND id IN (SELECT value FROM json_each(#{planIds}))
-    UNION ALL
-    SELECT NULL, id, disposition_kind, not_before_date
-    FROM unplanned_activity WHERE disposition_kind IS NOT NULL AND id IN (SELECT value FROM json_each(#{activityIds}))
-  </select>
-  <select id="executionFeedbackOwners" resultType="long">
-    SELECT id FROM plan_item WHERE (time_short = 1 OR time_long = 1 OR not_now = 1)
-      AND id IN (SELECT value FROM json_each(#{planIds}))
   </select>
   <select id="recentSegments" resultType="com.planloom.execution.model.entity.ExecutionSegment">
     SELECT * FROM execution_segment WHERE voided_at IS NULL AND plan_item_id IN (SELECT value FROM json_each(#{planIds}))

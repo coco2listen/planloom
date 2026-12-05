@@ -1,5 +1,8 @@
 package com.planloom.execution.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.planloom.dayplan.mapper.PlanItemMapper;
+import com.planloom.dayplan.model.entity.PlanItem;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
 import com.planloom.execution.mapper.ExecutionSegmentMapper;
 import com.planloom.execution.mapper.UnplannedActivityMapper;
@@ -11,94 +14,158 @@ import java.nio.file.Path;
 import java.sql.SQLException;
 import java.sql.SQLTransientConnectionException;
 import java.time.Clock;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.Instant;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.task.TaskRejectedException;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.sqlite.SQLiteErrorCode;
 
 @Component
 @Slf4j
 public class ExecutionDeadlineNotification {
-    /** 相邻检查的最大间隔，跳过服务停顿或测试时钟跳过的区间。 */
-    private static final long MAX_TICK_GAP_MILLIS = 1_500;
-    /** 已到点的系统通知请求允许占用的最长时间。 */
+    private static final long MAX_LATENESS_MILLIS = 1_500;
+    private static final long CONTENTION_RETRY_MILLIS = 100;
+    private static final long CONTENTION_WINDOW_MILLIS = 5_000;
     private static final long DELIVERY_TIMEOUT_SECONDS = 2;
 
     private final Clock clock;
     private final Path helper;
+    private final TaskScheduler scheduler;
     private final ExecutionSegmentMapper segments;
     private final UnplannedActivityMapper activities;
+    private final PlanItemMapper planItems;
     private final DayPlanItemLookupService items;
     private final TransactionTemplate transaction;
-    private long lastTick = Long.MIN_VALUE;
-    private long checkedThrough = Long.MIN_VALUE;
 
-    public ExecutionDeadlineNotification(Clock clock,
-        ExecutionSegmentMapper segments, UnplannedActivityMapper activities, DayPlanItemLookupService items,
-        PlatformTransactionManager transactions,
+    public ExecutionDeadlineNotification(Clock clock, TaskScheduler scheduler,
+        ExecutionSegmentMapper segments, UnplannedActivityMapper activities, PlanItemMapper planItems,
+        DayPlanItemLookupService items, PlatformTransactionManager transactions,
         @Value("${planloom.notification.executable:local/notification/build/Planloom Notifications.app/"
             + "Contents/MacOS/planloom-notification}") Path helper) {
-
         this.clock = clock;
+        this.scheduler = scheduler;
         this.segments = segments;
         this.activities = activities;
+        this.planItems = planItems;
         this.items = items;
         this.helper = helper.toAbsolutePath();
         this.transaction = new TransactionTemplate(transactions);
     }
 
-    @Scheduled(fixedDelay = 400)
-    public void check() {
-        if (!Files.isExecutable(helper)) {
-            lastTick = Long.MIN_VALUE;
-            checkedThrough = Long.MIN_VALUE;
-            return;
-        }
+    @EventListener(ApplicationReadyEvent.class)
+    public void restoreFutureDeadline() {
         long now = clock.millis();
-        long previous = lastTick;
-        lastTick = now;
-        if (previous == Long.MIN_VALUE || now < previous || now - previous > MAX_TICK_GAP_MILLIS) {
-            checkedThrough = now;
-            log.trace("原定结束通知检查完成 {} {}", now, 0);
-            return;
+        ExecutionSegment running = segments.selectOne(Wrappers.<ExecutionSegment>lambdaQuery()
+            .isNull(ExecutionSegment::getEndedAt)
+            .isNull(ExecutionSegment::getVoidedAt)
+            .gt(ExecutionSegment::getTimerDeadlineAt, now));
+        if (running != null) {
+            schedule(running.getId(), running.getTimerDeadlineAt(), running.getTimerDeadlineAt() - now);
         }
-        long after = checkedThrough;
-        if (now == after) {
-            return;
-        }
-        List<Notice> claimed;
-        try {
-            claimed = transaction.execute(status -> claimDueNotices(after, now));
-        } catch (RuntimeException failure) {
-            if (contention(failure)) {
-                log.trace("原定结束通知等待数据库 {}", now);
-                return;
-            }
-            checkedThrough = now;
-            throw failure;
-        }
-        checkedThrough = now;
-        for (Notice notice : claimed) {
-            Thread.startVirtualThread(() -> deliver(notice));
-        }
-        log.trace("原定结束通知检查完成 {} {}", now, claimed.size());
     }
 
-    private List<Notice> claimDueNotices(long after, long now) {
-        List<Notice> claimed = new ArrayList<>();
-        for (ExecutionSegment segment : segments.dueTimerDeadlines(after, now)) {
-            Notice notice = notice(segment);
-            if (notice != null && segments.claimDeadlineNotice(notice.key()) == 1) {
-                claimed.add(notice);
-            }
+    public void scheduleAfterCommit(ExecutionSegment segment) {
+        Long deadline = segment.getTimerDeadlineAt();
+        if (deadline == null) {
+            return;
         }
-        return claimed;
+        long id = segment.getId();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                schedule(id, deadline, Math.max(0, deadline - clock.millis()));
+            }
+        });
+    }
+
+    private void schedule(long id, long deadline, long delay) {
+        schedule(() -> atDeadline(id, deadline), delay);
+    }
+
+    private void schedule(Runnable task, long delay) {
+        try {
+            scheduler.schedule(task, scheduler.getClock().instant().plusMillis(delay));
+        } catch (TaskRejectedException failure) {
+            log.warn("无法注册原定结束通知", failure);
+        }
+    }
+
+    private void atDeadline(long id, long deadline) {
+        long remaining = deadline - clock.millis();
+        if (remaining > 0) {
+            schedule(id, deadline, remaining);
+            return;
+        }
+        if (remaining < -MAX_LATENESS_MILLIS || !Files.isExecutable(helper)) {
+            return;
+        }
+        claimAndDeliver(id, deadline, scheduler.getClock().instant().plusMillis(CONTENTION_WINDOW_MILLIS));
+    }
+
+    private void claimAndDeliver(long id, long deadline, Instant retryUntil) {
+        long untilDeadline = deadline - clock.millis();
+        if (untilDeadline > 0) {
+            schedule(id, deadline, untilDeadline);
+            return;
+        }
+        if (!scheduler.getClock().instant().isBefore(retryUntil)) {
+            return;
+        }
+        Notice claimed;
+        try {
+            claimed = transaction.execute(status -> claim(id, deadline));
+        } catch (RuntimeException failure) {
+            if (!contention(failure)) {
+                log.warn("无法领取原定结束通知机会", failure);
+                return;
+            }
+            if (scheduler.getClock().instant().plusMillis(CONTENTION_RETRY_MILLIS).isBefore(retryUntil)) {
+                schedule(() -> claimAndDeliver(id, deadline, retryUntil), CONTENTION_RETRY_MILLIS);
+            }
+            return;
+        }
+        if (claimed != null) {
+            Thread.startVirtualThread(() -> deliver(claimed));
+        }
+    }
+
+    private Notice claim(long id, long deadline) {
+        ExecutionSegment segment = segments.selectById(id);
+        if (segment == null || !Objects.equals(segment.getTimerDeadlineAt(), deadline)
+            || (segment.getTimerStoppedAt() != null && segment.getTimerStoppedAt() <= deadline)
+            || (segment.getVoidedAt() != null && segment.getVoidedAt() <= deadline)) {
+            return null;
+        }
+        Long planId = segment.getPlanItemId();
+        if (planId != null) {
+            String title = items.currentItem(planId).map(DayPlanItemLookupService.CurrentItem::title).orElse(null);
+            if (title == null) {
+                return null;
+            }
+            int claimed = planItems.update(Wrappers.<PlanItem>lambdaUpdate()
+                .eq(PlanItem::getId, planId).eq(PlanItem::getNoticeUsed, false)
+                .set(PlanItem::getNoticeUsed, true));
+            return claimed == 1 ? new Notice("plan-" + planId, title, deadline) : null;
+        }
+        Long activityId = segment.getUnplannedActivityId();
+        UnplannedActivity activity = activities.selectById(activityId);
+        if (activity == null) {
+            return null;
+        }
+        int claimed = activities.update(Wrappers.<UnplannedActivity>lambdaUpdate()
+            .eq(UnplannedActivity::getId, activityId).eq(UnplannedActivity::getNoticeUsed, false)
+            .set(UnplannedActivity::getNoticeUsed, true));
+        return claimed == 1 ? new Notice("schedule-" + activityId, activity.getName(), deadline) : null;
     }
 
     private static boolean contention(RuntimeException failure) {
@@ -115,16 +182,6 @@ public class ExecutionDeadlineNotification {
             }
         }
         return false;
-    }
-
-    private Notice notice(ExecutionSegment segment) {
-        long endAt = segment.getTimerDeadlineAt();
-        if (segment.getPlanItemId() != null) {
-            return items.currentItem(segment.getPlanItemId()).filter(item -> item.title() != null)
-                .map(item -> new Notice("plan-" + item.id(), item.title(), endAt)).orElse(null);
-        }
-        UnplannedActivity activity = activities.selectById(segment.getUnplannedActivityId());
-        return activity == null ? null : new Notice("schedule-" + activity.getId(), activity.getName(), endAt);
     }
 
     private void deliver(Notice notice) {
@@ -148,12 +205,6 @@ public class ExecutionDeadlineNotification {
         }
     }
 
-    /**
-     * 某个执行对象在原定结束时刻的通知内容。
-     *
-     * @author silas
-     * @since 2026-12-02
-     */
     private record Notice(String key, String title, long endAt) {
     }
 }

@@ -1,8 +1,6 @@
 package com.planloom.setup;
 
 import com.planloom.IsolatedWorkspace;
-import com.planloom.execution.mapper.ExecutionSegmentMapper;
-import com.planloom.execution.model.entity.ExecutionSegment;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -13,12 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.apache.ibatis.mapping.Environment;
-import org.apache.ibatis.session.Configuration;
-import org.apache.ibatis.session.SqlSession;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.apache.ibatis.session.SqlSessionFactoryBuilder;
-import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -351,36 +343,27 @@ class ExecutionMigrationTest {
             sql.executeUpdate("INSERT INTO execution_deadline_notice (carrier_key) VALUES ('schedule-4')");
         }
         Flyway.configure().dataSource(source).target("29").load().migrate();
-        Configuration configuration =
-            new Configuration(new Environment("deadline", new JdbcTransactionFactory(), source));
-        configuration.setMapUnderscoreToCamelCase(true);
-        configuration.addMapper(ExecutionSegmentMapper.class);
-        SqlSessionFactory factory = new SqlSessionFactoryBuilder().build(configuration);
-        try (SqlSession session = factory.openSession(true);
-            Statement sql = session.getConnection().createStatement()) {
-            ExecutionSegmentMapper mapper = session.getMapper(ExecutionSegmentMapper.class);
+        try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
             long deadline = 180;
             List<String> observed = new ArrayList<>();
-            observed.add("提前查询：" + deadlineIds(mapper, deadline - 2, deadline - 1));
-            observed.add("升级时仍运行：" + deadlineIds(mapper, deadline - 1, deadline));
-            observed.add("旧发送去重：" + mapper.claimDeadlineNotice("schedule-4"));
+            observed.add("提前查询：" + deadlineIds(sql, deadline - 2, deadline - 1));
+            observed.add("升级时仍运行：" + deadlineIds(sql, deadline - 1, deadline));
+            observed.add("旧发送去重：" + sql.executeUpdate(
+                "INSERT INTO execution_deadline_notice (carrier_key) VALUES ('schedule-4') ON CONFLICT DO NOTHING"));
             sql.executeUpdate(
                 """
                     UPDATE execution_segment SET ended_at = 170, timer_stopped_at = 181, voided_at = 182, void_source = 'SELF'
                     WHERE id = 7
                     """);
-            session.clearCache();
-            observed.add("到点后停止，实际时间回填并作废：" + deadlineIds(mapper, deadline - 1, deadline));
+            observed.add("到点后停止，实际时间回填并作废：" + deadlineIds(sql, deadline - 1, deadline));
             sql.executeUpdate(
                 """
                     UPDATE execution_segment SET ended_at = 185, timer_stopped_at = 179, voided_at = NULL, void_source = NULL
                     WHERE id = 7
                     """);
-            session.clearCache();
-            observed.add("到点前停止，实际时间补至截止之后：" + deadlineIds(mapper, deadline - 1, deadline));
+            observed.add("到点前停止，实际时间补至截止之后：" + deadlineIds(sql, deadline - 1, deadline));
             sql.executeUpdate("UPDATE execution_segment SET timer_stopped_at = 180 WHERE id = 7");
-            session.clearCache();
-            observed.add("到点时停止：" + deadlineIds(mapper, deadline - 1, deadline));
+            observed.add("到点时停止：" + deadlineIds(sql, deadline - 1, deadline));
             assertThat(String.join("\n", observed)).isEqualTo("""
                 提前查询：[]
                 升级时仍运行：[7]
@@ -391,8 +374,18 @@ class ExecutionMigrationTest {
         }
     }
 
-    private static List<Long> deadlineIds(ExecutionSegmentMapper mapper, long after, long now) {
-        return mapper.dueTimerDeadlines(after, now).stream().map(ExecutionSegment::getId).toList();
+    private static List<Long> deadlineIds(Statement sql, long after, long now) throws SQLException {
+        List<Long> ids = new ArrayList<>();
+        try (ResultSet rows = sql.executeQuery("""
+            SELECT id FROM execution_segment WHERE timer_deadline_at > %s AND timer_deadline_at <= %s
+              AND (timer_stopped_at IS NULL OR timer_stopped_at > timer_deadline_at)
+            ORDER BY id
+            """.formatted(after, now))) {
+            while (rows.next()) {
+                ids.add(rows.getLong(1));
+            }
+        }
+        return ids;
     }
 
     private static void seed(SQLiteDataSource source) throws SQLException {

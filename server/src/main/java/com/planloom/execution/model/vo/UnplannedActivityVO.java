@@ -36,6 +36,7 @@ public record UnplannedActivityVO(
     @NotNull String name,
     @JsonInclude(JsonInclude.Include.NON_NULL) ActivityExecutionResult executionResult,
     @Valid ExecutionNoteVO note,
+    @NotNull List<@Valid QuickFeedbackVO> quickFeedback,
     @Valid ReviewRoundVO review,
     @JsonInclude(JsonInclude.Include.NON_NULL) @Valid TimeRange scheduleTimeRange,
     @NotNull List<@Valid ExecutionSegmentVO> segments,

@@ -1,0 +1,233 @@
+package com.planloom.execution;
+
+import com.planloom.IsolatedWorkspace;
+import com.planloom.config.FileClockTestConfig;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+@SpringBootTest
+@Import(FileClockTestConfig.class)
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+class ExecutionV30Test {
+    private static final String DATE = "2026-11-19";
+    private static final String ITEM = "/api/plan-items/130";
+    private static final String ACTIVITY = "/api/unplanned-activities/140";
+    private static final String SEGMENTS = "/api/execution-segments/";
+    private static final String ZERO = "{\"baseVersion\":0}";
+
+    @TempDir
+    static Path root;
+    private static Path home;
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    JdbcTemplate db;
+    @Autowired
+    JsonMapper json;
+
+    @DynamicPropertySource
+    static void isolate(DynamicPropertyRegistry properties) throws Exception {
+        home = Files.createTempDirectory(root, "execution-");
+        clock("12:00");
+        IsolatedWorkspace.configure(properties, home);
+    }
+
+    @BeforeEach
+    void seed() {
+        long start = Instant.parse(DATE + "T00:00:00Z").toEpochMilli();
+        db.update("""
+            INSERT INTO business_day (business_date, start_at, end_at, zone_id, boundary_time,
+                day_boundary_setting_id, published_at)
+            SELECT ?, ?, ?, 'UTC', '00:00', id, ? FROM day_boundary_setting ORDER BY effective_from_date LIMIT 1
+            """, DATE, start, start + Duration.ofDays(1).toMillis(), start);
+        Long tag = db.queryForObject("SELECT id FROM activity_tag WHERE builtin_code = 'STUDY'", Long.class);
+        db.update("""
+            INSERT INTO task (id, name, activity_tag_id, status, created_at, updated_at)
+            VALUES (120, '任务', ?, 'TODO', ?, ?)
+            """, tag, start, start);
+        db.update("""
+            INSERT INTO plan_item (id, business_date, kind, task_id, activity_tag_id, start_at, end_at,
+                estimated_progress, note, created_at, updated_at)
+            VALUES (130, ?, 'TASK', 120, ?, ?, ?, 40, '已有备注', ?, ?)
+            """, DATE, tag, start + Duration.ofHours(8).toMillis(), start + Duration.ofHours(9).toMillis(),
+            start, start);
+        db.update("""
+            INSERT INTO unplanned_activity (id, business_date, name, task_id, activity_tag_id, created_at, updated_at)
+            VALUES (140, ?, '计划外投入', 120, ?, ?, ?), (141, ?, '另一投入', 120, ?, ?, ?)
+            """, DATE, tag, start, start, DATE, tag, start, start);
+    }
+
+    @Test
+    void scheduleRestTimerCanStopWithoutCompletingTheActivity() throws Exception {
+        long start = Instant.parse(DATE + "T11:50:00Z").toEpochMilli();
+        db.update("""
+            INSERT INTO unplanned_activity (id, business_date, name, activity_tag_id,
+                schedule_start_at, schedule_end_at, created_at, updated_at)
+            SELECT 150, ?, '休息', id, ?, ?, ?, ? FROM activity_tag WHERE builtin_code = 'REST'
+            """, DATE, start, start + Duration.ofMinutes(5).toMillis(), start, start);
+        JsonNode segment = send(post("/api/unplanned-activities/150/timer"), ZERO, 201).path("data");
+        assertThat(segment.path("ownerName").asString()).isEqualTo("休息");
+        clock("12:05");
+        send(post(SEGMENTS + segment.path("segmentId").asString() + "/stop"), ZERO, 200);
+        assertThat(db.queryForObject(
+            "SELECT SUM(ended_at - started_at) FROM execution_segment WHERE unplanned_activity_id=150",
+            Long.class)).isEqualTo(300_000L);
+        assertThat(db.queryForObject("SELECT execution_result FROM unplanned_activity WHERE id=150", String.class))
+            .isNull();
+    }
+
+    @Test
+    void mergedFieldsClearWithoutChangingIndependentFeedbackOrHistoricalProgress() throws Exception {
+        send(patch(ITEM + "/execution"), """
+            {"note":"新备注","disposition":{"kind":"DEFER","notBeforeDate":"2026-11-20"}}
+            """, 200);
+        send(patch(ITEM + "/execution"), """
+            {"note":null,"disposition":{"kind":"PAUSE"}}
+            """, 200);
+        assertThat(db.queryForObject("SELECT not_before_date FROM plan_item WHERE id=130", String.class)).isNull();
+        JsonNode item = send(patch(ITEM + "/execution"), "{\"disposition\":null}", 200).path("data");
+        assertThat(item.path("execution").path("estimatedProgress").asInt()).isEqualTo(40);
+        assertThat(item.path("execution").path("note").isMissingNode()).isTrue();
+        assertThat(item.path("execution").path("disposition").isMissingNode()).isTrue();
+
+        send(patch(ACTIVITY + "/disposition"), """
+            {"disposition":{"kind":"DEFER","notBeforeDate":"2026-11-20"}}
+            """, 200);
+        send(patch(ACTIVITY), "{\"taskId\":null,\"disposition\":null}", 200);
+        assertThat(db.queryForObject("SELECT not_before_date FROM unplanned_activity WHERE id=140", String.class))
+            .isNull();
+        assertThat(db.queryForObject("SELECT disposition_kind FROM unplanned_activity WHERE id=140", String.class))
+            .isNull();
+
+        send(post(ITEM + "/quick-feedback"), "{\"kind\":\"TIME_SHORT\"}", 201);
+        send(post(ITEM + "/quick-feedback"), """
+            {"kind":"NOT_NOW","reconsiderDate":"2026-11-20"}
+            """, 201);
+        JsonNode conflict = send(post(ITEM + "/quick-feedback"),
+            "{\"kind\":\"TIME_LONG\",\"reasonableMinutes\":15}", 409);
+        assertThat(conflict.path("code").asString()).isEqualTo("QUICK_FEEDBACK_EXCLUSIVE");
+        String previous = conflict.path("conflictingQuickFeedback").path("quickFeedbackId").asString();
+        JsonNode replaced = send(post(ITEM + "/quick-feedback"), """
+            {"kind":"TIME_LONG","reasonableMinutes":15,"replaces":{"quickFeedbackId":"%s","baseVersion":0}}
+            """.formatted(previous), 201).path("data");
+        String current = replaced.path("quickFeedbackId").asString();
+        send(patch("/api/quick-feedback/" + current), "{\"baseVersion\":0,\"reconsiderDate\":null}", 422);
+        send(patch("/api/quick-feedback/" + current), "{\"baseVersion\":0,\"reasonableMinutes\":null}", 200);
+        send(delete("/api/quick-feedback/" + current).param("baseVersion", "0"), null, 200);
+        assertThat(db.queryForList("SELECT time_short, time_long, not_now, reasonable_minutes FROM plan_item WHERE id=130"))
+            .singleElement().satisfies(row -> {
+                assertThat(row.get("time_short")).isEqualTo(0);
+                assertThat(row.get("time_long")).isEqualTo(0);
+                assertThat(row.get("not_now")).isEqualTo(1);
+                assertThat(row.get("reasonable_minutes")).isNull();
+            });
+        JsonNode activity = send(post("/api/unplanned-activities/141/quick-feedback"),
+            "{\"kind\":\"NOT_NOW\"}", 201).path("data");
+        assertThat(activity.path("unplannedActivityId").asString()).isEqualTo("141");
+        send(patch("/api/unplanned-activities/141/quick-feedback/NOT_NOW"),
+            "{\"baseVersion\":0,\"reconsiderDate\":\"2026-11-25\"}", 200);
+        JsonNode history = send(get("/api/tasks/120/execution-history"), null, 200);
+        assertThat(history.toString()).contains("2026-11-25");
+        send(delete("/api/unplanned-activities/141/quick-feedback/NOT_NOW"), null, 200);
+        assertThat(send(get("/api/tasks/120/execution-history"), null, 200).toString()).doesNotContain("2026-11-25");
+    }
+
+    @Test
+    void overlapRejectionsPreserveExistingTimerAndWholeActivityRestore() throws Exception {
+        JsonNode initial = send(post(ACTIVITY + "/execution-segments"), range("10:00", "10:30"), 201).path("data");
+        String initialId = initial.path("segmentId").asString();
+        send(post(ACTIVITY + "/execution-segments"), range("10:30", "11:00"), 201);
+        JsonNode overlappingCreate =
+            send(post("/api/unplanned-activities/141/execution-segments"), range("10:29", "10:31"), 409);
+        assertConflict(overlappingCreate, initialId);
+        assertThat(overlappingCreate.path("segmentConflicts")).hasSize(2);
+        JsonNode overlappingEdit = send(patch(SEGMENTS + initialId), range("10:00", "10:31", "\"baseVersion\":0,"), 409);
+        assertThat(overlappingEdit.path("code").asString()).isEqualTo("SEGMENT_OVERLAP");
+        send(post(ACTIVITY + "/void"), ZERO, 200);
+        JsonNode replacement = send(post("/api/unplanned-activities/141/execution-segments"),
+            range("10:00", "10:30"), 201).path("data");
+        assertConflict(send(post(ACTIVITY + "/restore"), ZERO, 409), replacement.path("segmentId").asString());
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM execution_segment WHERE unplanned_activity_id=140 AND voided_at IS NULL",
+            Long.class)).isZero();
+
+        String running = send(post(ITEM + "/timer"), ZERO, 201).path("data").path("segmentId").asString();
+        clock("12:01");
+        assertConflict(send(post("/api/unplanned-activities/141/timer"), ZERO, 409), running);
+        send(post(SEGMENTS + running + "/stop"), "{\"baseVersion\":0,\"pause\":true}", 200);
+        clock("12:02");
+        String resumed = send(post(ITEM + "/timer"), ZERO, 201).path("data").path("segmentId").asString();
+        clock("12:03");
+        String switched = send(post("/api/unplanned-activities/141/timer"),
+            "{\"baseVersion\":0,\"stopRunningSegmentId\":\"" + resumed + "\"}", 201)
+            .path("data").path("segmentId").asString();
+        clock("12:04");
+        send(post("/api/unplanned-activities/141/execution-result"),
+            "{\"baseVersion\":0,\"result\":\"COMPLETED\",\"stopRunningSegmentId\":\"" + switched + "\"}", 200);
+        assertThat(db.queryForList("""
+            SELECT ended_at - started_at FROM execution_segment WHERE plan_item_id=130 ORDER BY started_at
+            """, Long.class)).isEqualTo(List.of(60_000L, 60_000L));
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM execution_segment WHERE ended_at IS NULL", Long.class))
+            .isZero();
+    }
+
+    private void assertConflict(JsonNode problem, String segment) {
+        assertThat(problem.path("code").asString()).isEqualTo("SEGMENT_OVERLAP");
+        assertThat(problem.path("segmentConflicts")).anyMatch(row -> row.path("segmentId").asString().equals(segment));
+    }
+
+    private static String range(String start, String end) {
+        return range(start, end, "");
+    }
+
+    private static String range(String start, String end, String fields) {
+        return """
+            {%s"timeRange":{"start":{"local":"%sT%s"},"end":{"local":"%sT%s"}}}
+            """.formatted(fields, DATE, start, DATE, end);
+    }
+
+    private static void clock(String time) throws Exception {
+        Files.writeString(home.resolve("test-clock.json"), """
+            {"mode":"FIXED","instant":"%sT%s:00Z"}
+            """.formatted(DATE, time));
+    }
+
+    private JsonNode send(MockHttpServletRequestBuilder request, String body, int expected) throws Exception {
+        request.header("Host", "localhost").header("X-Planloom-Request", "1");
+        if (body != null) {
+            request.contentType(MediaType.APPLICATION_JSON).content(body);
+        }
+        MockHttpServletResponse response = mvc.perform(request).andReturn().getResponse();
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(expected);
+        return json.readTree(response.getContentAsByteArray());
+    }
+}

@@ -30,8 +30,6 @@ public class UnplannedActivity {
     private Long scheduleEndAt;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long taskId;
-    @TableField(exist = false)
-    private Boolean isReview;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long reviewSequenceId;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
@@ -44,14 +42,18 @@ public class UnplannedActivity {
     private String issue;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String note;
-    @TableField(exist = false)
-    private Long noteVoidedAt;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long voidedAt;
-    @TableField(exist = false)
-    private Long version;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private DispositionKind dispositionKind;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private LocalDate notBeforeDate;
+    private Boolean timeShort;
+    private Boolean timeLong;
+    private Integer reasonableMinutes;
+    private Boolean notNow;
+    private LocalDate reconsiderDate;
+    private Boolean noticeUsed;
     private Long createdAt;
     private Long updatedAt;
 }

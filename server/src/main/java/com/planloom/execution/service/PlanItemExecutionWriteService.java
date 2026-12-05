@@ -1,6 +1,5 @@
 package com.planloom.execution.service;
 
-import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
 import com.planloom.execution.model.dto.UpdateDispositionDTO;
@@ -54,14 +53,5 @@ public interface PlanItemExecutionWriteService {
      */
     public PlanItemTaskCompletionVO completeWithTask(long id, CompletePlanItemWithTaskDTO request);
 
-    /**
-     * 按计划项执行层版本作废或恢复执行备注，并读回完整的正式计划项。
-     *
-     * @param id 计划项标识
-     * @param request 执行层基准版本
-     * @param voided {@code true} 表示作废，{@code false} 表示恢复
-     * @return 写入后读回的正式计划项及其执行层
-     * @throws com.planloom.common.exception.BusinessException 计划项或备注不存在，或备注状态、版本不符时
-     */
-    public DayPlanItemVO setNoteVoided(long id, VersionedActionDTO request, boolean voided);
+    public DayPlanItemVO clearNote(long id);
 }

@@ -1,8 +1,8 @@
 package com.planloom.execution.mapper;
 
 import com.planloom.execution.model.entity.ExecutionSegment;
-import com.planloom.execution.model.entity.PlanItemExecution;
-import com.planloom.execution.model.enums.DispositionKind;
+import com.planloom.dayplan.model.entity.PlanItem;
+import com.planloom.execution.model.entity.UnplannedActivity;
 import com.planloom.task.service.TaskExecutionReadService.ExecutionRow;
 import java.time.LocalDate;
 import java.util.List;
@@ -48,32 +48,17 @@ public interface TaskExecutionMapper {
 
     List<ExecutionRow> plannedStates(String taskIds);
 
-    List<PlanSnapshotRow> executionPlanSnapshots(long taskId);
+    List<PlanItem> executionPlanRows(long taskId);
 
-    List<PlanItemExecution> executionPlanStates(String planIds);
+    List<PlanItem> executionPlanStates(String planIds);
 
-    List<ActivityHistoryRow> executionActivityRows(long taskId);
+    List<UnplannedActivity> executionActivityRows(long taskId);
 
     List<Long> executionSegmentOwners(String planIds);
 
-    List<ExecutionDispositionRow> executionDispositions(@Param("planIds") String planIds,
-        @Param("activityIds") String activityIds);
-
-    List<Long> executionFeedbackOwners(String planIds);
-
     List<ExecutionSegment> recentSegments(@Param("planIds") String planIds, @Param("activityIds") String activityIds);
 
-    record ActivityHistoryRow(long id, LocalDate date, String name, Integer progress, String position, String issue,
-        String note, Long noteVoidedAt, Integer reviewRound, long updatedAt) {
-    }
-
-    record ExecutionDispositionRow(Long planId, Long activityId, DispositionKind kind, LocalDate notBeforeDate) {
-    }
-
     record PausedPlanItemRow(long planItemId, long taskId) {
-    }
-
-    record PlanSnapshotRow(long id, LocalDate date, long startAt, long endAt, Integer reviewRound) {
     }
 
 }
