@@ -2348,11 +2348,12 @@
           "type": "string",
           "enum": [
             "GOAL",
+            "PHASE",
             "ACTIVITY_TAG"
           ]
         },
         "filter": {
-          "description": "ALL (default), UNASSIGNED (GOAL only) or an ID matching the dimension.",
+          "description": "ALL (default), UNASSIGNED (GOAL or PHASE), or an ID matching the dimension.",
           "anyOf": [
             {
               "type": "string",

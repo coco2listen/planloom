@@ -62,6 +62,53 @@ test('复盘读取保留有效事实，未来日期返回可供页面跳转的�
   }, null, 2) + '\n').toMatchSnapshot('day-review-http.json');
 });
 
+test('复盘显示查询时的复习投入，并可读写当日备注', async ({ page, service }) => {
+  const api = async (method: string, path: string, payload?: object) => data(await page.request.fetch(
+    service.url + '/api' + path, { method, headers: { 'X-Planloom-Request': '1' }, data: payload },
+  ));
+  const { currentBusinessDate } = await api('GET', '/stats');
+  const today = Date.parse(currentBusinessDate);
+  const date = new Date(today - 86_400_000).toISOString().slice(0, 10);
+  const learnedOn = new Date(today - 2 * 86_400_000).toISOString().slice(0, 10);
+  const { taskId } = await api('POST', '/tasks', { name: '掌握事务隔离' });
+  const { reviewSequenceId } = await api('PUT', `/tasks/${taskId}/learning-completion`, {
+    businessDate: learnedOn, content: '已完成事务隔离练习。',
+  });
+  const { items: tags } = await api('GET', '/activity-tags');
+  const activityTagId = tags.find((tag: { builtinCode: string }) => tag.builtinCode === 'REVIEW').activityTagId;
+  const path = `/days/${date}`;
+  const originalNote = '复习前先写下各隔离级别。';
+  await api('PUT', path + '/notes', { kind: 'FACT', content: originalNote });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${service.url}/day/${date}/review`);
+  await expect(page.getByText(originalNote, { exact: true })).toBeVisible();
+  const overview = page.locator('.review-overview');
+  await expect(overview.getByText('复习投入', { exact: true })).toHaveCount(0);
+  await api('POST', path + '/unplanned-activities', {
+    name: '复习事务隔离', taskId, activityTagId, review: { reviewSequenceId, round: 1 },
+    timeRange: { start: { local: date + 'T11:00' }, end: { local: date + 'T11:30' } },
+  });
+  const latest: DayReviewVO = await api('GET', path + '/review');
+  expect(latest.summary.reviewActualSeconds).toBe(1800);
+  await expect(overview.locator('div').filter({ hasText: '复习投入' }).locator('dd'))
+    .toHaveText('30 分钟', { timeout: 10_000 });
+  await expect(page.getByRole('button', { name: '复习事务隔离', exact: true })).toBeVisible();
+  await expect(page.getByText('旧版确认记录', { exact: false })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '确认今日复盘' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: '编辑 当日 一次事实' }).click();
+  const dialog = page.getByRole('dialog', { name: '编辑每日备注' });
+  const updatedNote = '复习后补记：可重复读的行为取决于数据库实现。';
+  await dialog.getByLabel('备注正文').fill(updatedNote);
+  await dialog.getByRole('button', { name: '保存备注' }).click();
+  await expect(page.getByText(updatedNote, { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(updatedNote, { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: '返回日计划' }).click();
+  await expect(page.getByText(updatedNote, { exact: true })).toBeVisible();
+});
+
 test('提前执行 40 分钟仍可隔日继续，实际投入留在开表日期', async ({ page, service }) => {
   const { data: api, mcp, createTask } = await goalTestSession(page, service, '2026-11-16', '04:00');
   const actualDate = '2026-11-16';

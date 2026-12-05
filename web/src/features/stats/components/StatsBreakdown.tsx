@@ -1,10 +1,9 @@
-import { Info } from 'lucide-react';
 import { tagColor } from '../../schedule/components/schedulePresentation';
 import type { StatsVO } from '../types/stats';
 import { statsDuration } from './StatsDuration';
 import './stats-breakdown.css';
 
-const goalColors = ['study', 'practice', 'review', 'work', 'planning', 'meal', 'exercise'] as const;
+const categoryColors = ['study', 'practice', 'review', 'work', 'planning', 'meal', 'exercise'] as const;
 
 function percentage(basisPoints: number | null) {
   return basisPoints == null ? '—' : (Math.round(basisPoints / 10) / 10).toFixed(1) + '%';
@@ -12,23 +11,21 @@ function percentage(basisPoints: number | null) {
 
 export function StatsBreakdown({ data }: { data: StatsVO }) {
   const { breakdown, dimension } = data;
-  const { totalActualSeconds, plannedActualSeconds, overlapSeconds, items } = breakdown;
-  const goal = dimension === 'GOAL';
+  const { totalActualSeconds, plannedActualSeconds, items } = breakdown;
   const planned = totalActualSeconds ? plannedActualSeconds / totalActualSeconds * 100 : 0;
   const plannedPercent = Math.round(planned);
-  let goalIndex = 0;
+  let categoryIndex = 0;
   const rows = items.map(({ category, actualSeconds, shareBasisPoints }) => ({
     id: category.ref?.id ?? 'unassigned',
     name: category.ref?.name ?? '未归属',
     actualSeconds,
     shareBasisPoints,
     fill: tagColor({
-      colorKey: goal ? category.kind === 'UNASSIGNED' ? 'free' : goalColors[goalIndex++ % goalColors.length]
-        : category.colorKey,
+      colorKey: dimension === 'ACTIVITY_TAG' ? category.colorKey
+        : category.kind === 'UNASSIGNED' ? 'free' : categoryColors[categoryIndex++ % categoryColors.length],
       builtinCode: null,
     }, true),
   }));
-  const overlapShare = rows.reduce((sum, row) => sum + Math.round((row.shareBasisPoints ?? 0) / 10), 0) / 10;
 
   const maxSeconds = rows.reduce((max, row) => Math.max(max, row.actualSeconds ?? 0), 0);
   const ceiling = Math.max(3600, Math.ceil(maxSeconds / 7200) * 7200);
@@ -64,7 +61,5 @@ export function StatsBreakdown({ data }: { data: StatsVO }) {
         <small>{plannedPercent}% / {100 - plannedPercent}%</small>
       </div>
     </div>
-    {overlapSeconds > 0 && <p className="stats-overlap"><Info size={16} aria-hidden />
-      <span>共享投入 {statsDuration(overlapSeconds)}。部分执行时段同时计入多个目标，各目标合计占比 {overlapShare.toFixed(1)}%。</span></p>}
   </section>;
 }

@@ -83,12 +83,12 @@ export function registerReadContextTools(server: McpServer) {
     }),
   });
   registerReadTool(server, "get_stats", {
-    description: "Read investment statistics by business date, including incomplete periods, recorded versus absent data, current goal attribution and user-confirmed task completions. For the current month, omit anchor so Planloom selects its own business date.",
+    description: "Read investment statistics by business date, including incomplete periods, recorded versus absent data, current goal and phase attribution and user-confirmed task completions. For the current month, omit anchor so Planloom selects its own business date.",
     inputSchema: z.strictObject({
       period: period.optional().describe("Defaults to MONTH."),
       anchor: date.optional().describe("Defaults to the current business date. Must not be later."),
       dimension: dimension.optional().describe("Defaults to GOAL."),
-      filter: filter.optional().describe("ALL (default), UNASSIGNED (GOAL only) or an ID matching the dimension."),
+      filter: filter.optional().describe("ALL (default), UNASSIGNED (GOAL or PHASE), or an ID matching the dimension."),
     }),
     request: args => ({ path: queryPath("/api/stats", args), responses: { 200: statsResponse } }),
   });

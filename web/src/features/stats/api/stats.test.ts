@@ -33,7 +33,7 @@ test('统计路由采用发布枚举并拒绝未发布值', () => {
   expect({ tested, failures }).toMatchInlineSnapshot(`
     {
       "failures": [],
-      "tested": 100,
+      "tested": 125,
     }
   `);
 });

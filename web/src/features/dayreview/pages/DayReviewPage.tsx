@@ -168,7 +168,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
 }
 
 function ReviewOverview({ data }: { data: DayReviewVO }) {
-  const { summary, day, formalPlan, historicalConfirmedAt } = data;
+  const { summary, day, formalPlan } = data;
   const hasPlannedActual = formalPlan != null || summary.itemsWithRecords > 0;
   const stats = [
     { label: '计划预计时长', value: summary.plannedMinutes == null ? null : summary.plannedMinutes * 60,
@@ -177,6 +177,7 @@ function ReviewOverview({ data }: { data: DayReviewVO }) {
       show: hasPlannedActual },
     { label: '计划外实际投入', value: summary.unplannedActualSeconds, show: true },
     { label: '总实际投入', value: summary.totalActualSeconds, show: hasPlannedActual },
+    { label: '复习投入', value: summary.reviewActualSeconds, show: summary.reviewActualSeconds != null },
   ].filter(stat => stat.show);
   const delta = summary.plannedMinutes == null ? null : summary.plannedActualSeconds - summary.plannedMinutes * 60;
   const difference = delta == null ? null : delta === 0 ? '计划内投入与预计相同'
@@ -194,7 +195,6 @@ function ReviewOverview({ data }: { data: DayReviewVO }) {
     {difference && <p className="review-investment-delta">{difference}</p>}
     {summary.unfinishedSince && <small>{summary.unfinishedSegmentCount} 个未结束的执行时段（
       {displayTime(summary.unfinishedSince, day.zoneId)} 起）尚未计入实际投入。</small>}
-    {historicalConfirmedAt && <small>旧版确认记录 · {displayBusinessTime(historicalConfirmedAt, day.zoneId)}</small>}
   </section>;
 }
 

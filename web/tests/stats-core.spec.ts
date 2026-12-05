@@ -1,4 +1,6 @@
 import { expect } from '@playwright/test';
+import { resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import type { StatsVO } from '../src/features/stats/types/stats';
 import { readData, seedStatsAnalysisBoard, seedStatsBoard, seedStatsFacts, setupStats } from './stats-fixture';
 import type { DayPlanVO } from '../src/features/dayplan/types/dayplan';
@@ -7,6 +9,96 @@ import { goalTestSession, withGoalMcp } from './goal-detail-fixture';
 import { prepareWorkspace, test } from './isolated-server';
 
 test.use({ initialClock: '2026-11-15T00:00:00Z' });
+
+test('统计按任务当前目标和阶段归属筛选，区分无记录与零投入', async ({ page, service }) => {
+  const api = async <T,>(method: string, path: string, payload?: object) => readData<T>(await page.request.fetch(
+    service.url + '/api' + path, { method, headers: { 'X-Planloom-Request': '1' }, data: payload },
+  ));
+  const { currentBusinessDate } = await api<StatsVO>('GET', '/stats');
+  const date = new Date(Date.parse(currentBusinessDate) - 86_400_000).toISOString().slice(0, 10);
+  const createGoal = async (payload: object) =>
+    (await api<{ goal: { phases: { name: string; phaseId: string }[] } }>('POST', '/goals', payload)).goal;
+  const first = (await createGoal({
+    name: '原目标', phases: [{ clientRef: 'first', name: '原阶段' }],
+  }));
+  const current = (await createGoal({
+    name: '当前目标', phases: [{ clientRef: 'current', name: '当前阶段' }, { clientRef: 'zero', name: '零时长阶段' }],
+  }));
+  const firstPhaseId = first.phases[0].phaseId;
+  const currentPhaseId = current.phases.find(phase => phase.name === '当前阶段')!.phaseId;
+  const zeroPhaseId = current.phases.find(phase => phase.name === '零时长阶段')!.phaseId;
+  const { taskId } = await api<{ taskId: string }>('POST', '/tasks', { name: '写接口说明', phaseId: firstPhaseId });
+  const zeroTask = await api<{ taskId: string }>('POST', '/tasks', { name: '即时停止', phaseId: zeroPhaseId });
+  const { items: tags } = await api<{ items: { builtinCode: string; activityTagId: string }[] }>('GET', '/activity-tags');
+  const activityTagId = tags.find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY').activityTagId;
+  const activities = `/days/${date}/unplanned-activities`;
+  await api('POST', activities, {
+    name: '整理接口字段', taskId, activityTagId,
+    timeRange: { start: { local: date + 'T10:00' }, end: { local: date + 'T10:30' } },
+  });
+  await api('POST', activities, {
+    name: '临时阅读', activityTagId,
+    timeRange: { start: { local: date + 'T11:00' }, end: { local: date + 'T11:15' } },
+  });
+  await api('PATCH', `/tasks/${taskId}`, { phaseId: currentPhaseId });
+  const zero = await api<{ unplannedActivityId: string }>('POST', activities, {
+    name: '即时停表', taskId: zeroTask.taskId, activityTagId,
+    timeRange: { start: { local: date + 'T12:00' }, end: { local: date + 'T12:01' } },
+  });
+  const db = new DatabaseSync(resolve(service.workspace, 'planloom.db'));
+  try {
+    const shortened = db.prepare('UPDATE execution_segment SET ended_at = started_at + 500 WHERE unplanned_activity_id = ?')
+      .run(zero.unplannedActivityId);
+    expect(shortened.changes).toBe(1);
+  } finally {
+    db.close();
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${service.url}/stats?period=DAY&anchor=${date}`);
+  const scope = page.getByRole('button', { name: '统计范围', exact: true });
+  const total = page.locator('.stats-kpis > div').filter({ hasText: '总实际投入' }).locator('dd');
+  const breakdown = page.getByRole('region', { name: '分类投入' });
+  await expect(scope).toHaveText('全部目标');
+  await expect(total).toHaveText('45 分钟');
+  await expect(breakdown.getByText('当前目标', { exact: true })).toBeVisible();
+  await expect(breakdown.getByText('原目标', { exact: true })).toHaveCount(0);
+  await scope.click();
+  await page.getByRole('button', { name: '当前目标', exact: true }).click();
+  await expect(scope).toHaveText('当前目标');
+  await expect(total).toHaveText('30 分钟');
+
+  await page.getByRole('radio', { name: '按阶段' }).click();
+  await expect(scope).toHaveText('全部阶段');
+  await expect(total).toHaveText('45 分钟');
+  await expect(breakdown.getByText('当前阶段', { exact: true })).toBeVisible();
+  await expect(breakdown.getByText('原阶段', { exact: true })).toHaveCount(0);
+  await scope.click();
+  await page.getByRole('button', { name: '当前目标', exact: true }).click();
+  await page.getByRole('button', { name: '当前阶段', exact: true }).click();
+  await expect(scope).toHaveText('当前阶段');
+  await expect(total).toHaveText('30 分钟');
+  await scope.click();
+  await page.getByRole('button', { name: '原目标', exact: true }).click();
+  await page.getByRole('button', { name: '原阶段', exact: true }).click();
+  await expect(scope).toHaveText('原阶段');
+  await expect(page.getByText('所选范围本期没有正式计划或执行记录。')).toBeVisible();
+
+  await scope.click();
+  await page.getByRole('button', { name: '当前目标', exact: true }).click();
+  await page.getByRole('button', { name: '零时长阶段', exact: true }).click();
+  await expect(scope).toHaveText('零时长阶段');
+  await expect(total).toHaveText('0 分钟');
+  await page.reload();
+  await expect(scope).toHaveText('零时长阶段');
+  await expect(total).toHaveText('0 分钟');
+
+  await page.getByRole('button', { name: '统计口径' }).click();
+  const method = page.getByRole('dialog', { name: '统计口径' });
+  await expect(method.getByText('按任务当前所属的阶段统计。', { exact: false })).toBeVisible();
+  await expect(method.getByText(/共享投入|发生时的目标归属|确认时的归属/)).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
 
 test('统计参数默认值、未来日期和非法筛选的 HTTP 契约', async ({ page, service }) => {
   await service.setClock('2026-11-19T04:00:00Z');
