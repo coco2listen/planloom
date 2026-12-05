@@ -1,6 +1,7 @@
 package com.planloom.setup;
 
-import jakarta.servlet.http.Cookie;
+import com.planloom.config.FileClockTestConfig;
+import com.planloom.IsolatedWorkspace;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.context.annotation.Import;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -38,11 +40,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * @since 2026-11-21
  */
 @SpringBootTest
+@Import(FileClockTestConfig.class)
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 class WelcomeContractTest {
     /** 隔离服务的本地地址。 */
-    private static final String HOST = "127.0.0.1:18098";
+    private static final String HOST = "localhost";
     /** 签发 Web 防伪 Cookie 的健康检查。 */
     private static final String HEALTH = "/api/health";
     /** 使用 GET 的时区列表。 */
@@ -70,8 +73,6 @@ class WelcomeContractTest {
     /** 首次引导的完成入口。 */
     private static final String COMPLETE = WELCOME + "/complete";
 
-    /** Web 请求签发的 CSRF Cookie 名称。 */
-    private static final String CSRF_COOKIE = "XSRF-TOKEN";
     /** 读取决策列表。 */
     private static final String DECISIONS = "/api/decisions";
     /** 读取待确认变更列表。 */
@@ -85,13 +86,11 @@ class WelcomeContractTest {
     private MockMvc mvc;
     @Autowired
     private JsonMapper json;
-    private Cookie csrf;
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry properties) throws IOException {
-        Files.writeString(home.resolve("config.json"), "{\"port\":18098}");
         Files.writeString(home.resolve("test-clock.json"), "{\"mode\":\"FIXED\",\"instant\":\"2026-11-21T10:00:00Z\"}");
-        properties.add("PLANLOOM_HOME", home::toString);
+        IsolatedWorkspace.configure(properties, home);
     }
 
     @Test
@@ -236,8 +235,7 @@ class WelcomeContractTest {
 
     @Test
     void completionWriteRejectsFractionalVersionAndAllowsCorrectedRetry() throws Exception {
-        String bearer = Files.readString(home.resolve("mcp-token")).strip();
-        MvcResult created = send(post("/api/goals").header("Authorization", "Bearer " + bearer)
+        MvcResult created = send(post("/api/goals")
             .contentType(MediaType.APPLICATION_JSON).content("""
                 {"name":"确认版本校验目标","tasks":[{"clientRef":"task","name":"确认版本校验任务","attribution":{}}]}
                 """));
@@ -311,9 +309,7 @@ class WelcomeContractTest {
     }
 
     private String createCompletionFixture(int baseVersion) throws Exception {
-
-        String bearer = Files.readString(home.resolve("mcp-token")).strip();
-        MvcResult created = send(post("/api/goals").header("Authorization", "Bearer " + bearer)
+        MvcResult created = send(post("/api/goals")
             .contentType(MediaType.APPLICATION_JSON).content("""
                 {"name":"版本校验","tasks":[{"clientRef":"target","name":"版本字面量 %d","attribution":{}}]}
                 """.formatted(baseVersion)));
@@ -342,14 +338,9 @@ class WelcomeContractTest {
 
     private MvcResult send(MockHttpServletRequestBuilder request) throws Exception {
         request.servletPath(request.buildRequest(null).getRequestURI())
-            .header("Host", HOST).header("Origin", "http://" + HOST).header("Sec-Fetch-Site", "same-origin");
-        if (csrf != null) {
-            request.cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue());
-        }
+            .header("Host", HOST).header("X-Planloom-Request", "1").header("Origin", "http://" + HOST)
+            .header("Sec-Fetch-Site", "same-origin");
         MvcResult result = mvc.perform(request).andReturn();
-        if (result.getResponse().getCookie(CSRF_COOKIE) != null) {
-            csrf = result.getResponse().getCookie(CSRF_COOKIE);
-        }
         return result;
     }
 

@@ -1,7 +1,7 @@
 package com.planloom.schedule;
 
+import com.planloom.config.FileClockTestConfig;
 import com.planloom.IsolatedWorkspace;
-import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.context.annotation.Import;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -40,6 +41,7 @@ import tools.jackson.databind.node.ObjectNode;
  * @since 2026-11-20
  */
 @SpringBootTest
+@Import(FileClockTestConfig.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
@@ -47,7 +49,7 @@ class ScheduleContractTest {
     /**
      * MockMvc 同源请求使用的 Host。
      */
-    private static final String HOST = "127.0.0.1:18094";
+    private static final String HOST = "localhost";
     /**
      * 业务日界配置请求路径。
      */
@@ -78,16 +80,14 @@ class ScheduleContractTest {
     JsonMapper json;
     @Autowired
     JdbcTemplate jdbc;
-    private Cookie csrf;
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry registry) throws IOException {
         home = Files.createTempDirectory(testDirectory, "workspace-");
-        Files.writeString(home.resolve("config.json"), "{\"port\":18094}");
         Files.writeString(home.resolve("test-clock.json"), """
             {"mode":"FIXED","instant":"2026-03-07T12:00:00Z"}
             """);
-        registry.add("PLANLOOM_HOME", home::toString);
+        IsolatedWorkspace.configure(registry, home);
     }
 
     @Test
@@ -230,9 +230,7 @@ class ScheduleContractTest {
         Observation saved = request(get("/api/schedule"));
         boolean currentVersionMatches = saved.data().path("template").path("version").equals(applied.data());
         JsonNode web = effective("2026-03-09", "2026-03-11");
-        String bearer = Files.readString(home.resolve("mcp-token")).strip();
-        Observation mcp = request(get(EFFECTIVE).param("from", "2026-03-09").param("to", "2026-03-11")
-            .header("Authorization", "Bearer " + bearer));
+        Observation mcp = request(get(EFFECTIVE).param("from", "2026-03-09").param("to", "2026-03-11"));
         ObjectNode invalid = template(work, "23:00", "07:00");
         invalid.withArray("baseSlots").add(slot(study, "06:00", "09:00"));
         Observation overlap = request(write(templateRequest(), "overlap", invalid.toString()));
@@ -815,8 +813,7 @@ class ScheduleContractTest {
     }
 
     private Observation createEmptyPlan(String date, String key) throws Exception {
-        String bearer = Files.readString(home.resolve("mcp-token")).strip();
-        return request(post("/api/days/" + date + "/plan").header("Authorization", "Bearer " + bearer)
+        return request(post("/api/days/" + date + "/plan")
             .contentType(MediaType.APPLICATION_JSON).content("{\"items\":[]}"));
     }
 
@@ -866,11 +863,6 @@ class ScheduleContractTest {
 
     private void initialize(String zone, String boundary) throws Exception {
         IsolatedWorkspace.setInitialBoundary(home.resolve("Planloom"), zone, boundary);
-        csrf = mvc.perform(get("/api/health").servletPath("/api/health").header("Host", HOST))
-            .andReturn().getResponse().getCookie("XSRF-TOKEN");
-        if (csrf == null) {
-            throw new IllegalStateException("健康检查没有发放 CSRF Cookie");
-        }
     }
 
     private String builtin(String code) throws Exception {
@@ -893,7 +885,7 @@ class ScheduleContractTest {
     }
 
     private MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder request, String key, String body) {
-        request.header("Origin", "http://" + HOST).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue());
+        request.header("Origin", "http://" + HOST);
         if (body != null) {
             request.contentType(MediaType.APPLICATION_JSON).content(body);
         }
@@ -901,11 +893,13 @@ class ScheduleContractTest {
     }
 
     private Observation request(MockHttpServletRequestBuilder request) throws Exception {
-        MvcResult result = mvc.perform(request.header("Host", HOST).header("Sec-Fetch-Site", "same-origin")
-            .with(req -> {
-                req.setServletPath(req.getRequestURI());
-                return req;
-            })).andReturn();
+        MvcResult result = mvc.perform(
+            request.header("Host", HOST).header("X-Planloom-Request", "1").header("Sec-Fetch-Site", "same-origin")
+                .with(req -> {
+                    req.setServletPath(req.getRequestURI());
+                    return req;
+                }))
+            .andReturn();
         return new Observation(result.getResponse().getStatus(), result.getResponse().getContentType(),
             json.readTree(result.getResponse().getContentAsByteArray()));
     }

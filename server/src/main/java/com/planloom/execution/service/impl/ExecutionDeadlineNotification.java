@@ -1,6 +1,5 @@
 package com.planloom.execution.service.impl;
 
-import com.planloom.config.WorkspaceDataSource;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
 import com.planloom.execution.mapper.ExecutionSegmentMapper;
 import com.planloom.execution.mapper.UnplannedActivityMapper;
@@ -17,7 +16,6 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -25,7 +23,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.sqlite.SQLiteErrorCode;
 
 @Component
-@EnableScheduling
 @Slf4j
 public class ExecutionDeadlineNotification {
     /** 相邻检查的最大间隔，跳过服务停顿或测试时钟跳过的区间。 */
@@ -33,7 +30,6 @@ public class ExecutionDeadlineNotification {
     /** 已到点的系统通知请求允许占用的最长时间。 */
     private static final long DELIVERY_TIMEOUT_SECONDS = 2;
 
-    private final WorkspaceDataSource database;
     private final Clock clock;
     private final Path helper;
     private final ExecutionSegmentMapper segments;
@@ -43,13 +39,12 @@ public class ExecutionDeadlineNotification {
     private long lastTick = Long.MIN_VALUE;
     private long checkedThrough = Long.MIN_VALUE;
 
-    public ExecutionDeadlineNotification(WorkspaceDataSource database, Clock clock,
+    public ExecutionDeadlineNotification(Clock clock,
         ExecutionSegmentMapper segments, UnplannedActivityMapper activities, DayPlanItemLookupService items,
         PlatformTransactionManager transactions,
         @Value("${planloom.notification.executable:local/notification/build/Planloom Notifications.app/"
             + "Contents/MacOS/planloom-notification}") Path helper) {
 
-        this.database = database;
         this.clock = clock;
         this.segments = segments;
         this.activities = activities;
@@ -60,7 +55,7 @@ public class ExecutionDeadlineNotification {
 
     @Scheduled(fixedDelay = 400)
     public void check() {
-        if (!Files.isExecutable(helper) || !database.available()) {
+        if (!Files.isExecutable(helper)) {
             lastTick = Long.MIN_VALUE;
             checkedThrough = Long.MIN_VALUE;
             return;
@@ -79,8 +74,7 @@ public class ExecutionDeadlineNotification {
         }
         List<Notice> claimed;
         try {
-            claimed =
-                database.withShortConnectionWait(() -> transaction.execute(status -> claimDueNotices(after, now)));
+            claimed = transaction.execute(status -> claimDueNotices(after, now));
         } catch (RuntimeException failure) {
             if (contention(failure)) {
                 log.trace("原定结束通知等待数据库 {}", now);
