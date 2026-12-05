@@ -83,12 +83,11 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
         Set<DeletedTarget> targets = new HashSet<>();
         targets.add(new DeletedTarget(LinkTargetType.GOAL, id));
         phases.forEach(phase -> targets.add(new DeletedTarget(LinkTargetType.PHASE, phase.id())));
-        milestones.forEach(milestone -> targets.add(new DeletedTarget(LinkTargetType.MILESTONE, milestone.id())));
         exclusive.forEach(task -> targets.add(new DeletedTarget(LinkTargetType.TASK, task.id())));
         Instant now = clock.instant();
         tasks.deleteForGoal(id, exclusive, sharedRoots, now);
         rules.unlinkDeletedGoal(id, now);
-        decisions.unlinkDeletedTargets(targets, now);
+        decisions.unlinkDeletedTargets(targets);
         goals.update(Wrappers.<Goal>update().eq("id", id).set("deleted_at", now.toEpochMilli())
             .set("updated_at", now.toEpochMilli()).set("version", goal.version() + 1));
     }

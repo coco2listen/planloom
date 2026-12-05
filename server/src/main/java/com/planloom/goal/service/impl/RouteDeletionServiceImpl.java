@@ -70,12 +70,12 @@ public class RouteDeletionServiceImpl implements RouteDeletionService {
         }
 
         Instant now = clock.instant();
-        decisions.unlinkDeletedTarget(target.linkType(), target.id(), now);
         List<Long> conditions = impact.conditions().stream().map(Condition::id).toList();
         if (!conditions.isEmpty()) {
             deleting.deleteConditions(conditions.toString());
         }
         if (target.phase()) {
+            decisions.unlinkDeletedTarget(LinkTargetType.PHASE, target.id());
             removePhase(target, now);
         } else {
             milestoneRows.deleteById(target.id());
@@ -156,10 +156,6 @@ public class RouteDeletionServiceImpl implements RouteDeletionService {
     private record Target(RefTargetType type, long id, long goalId, boolean accepted) {
         boolean phase() {
             return type == RefTargetType.PHASE;
-        }
-
-        LinkTargetType linkType() {
-            return LinkTargetType.valueOf(type.name());
         }
     }
 

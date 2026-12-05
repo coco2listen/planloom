@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.planloom.decision.mapper.DecisionMapper">
-  <!-- 关联过滤只查询 decision 和 decision_link，名称与依赖分别批量读取。 -->
   <select id="list" resultType="com.planloom.decision.model.entity.Decision">
-    SELECT id, question, conclusion, status, version, created_at, updated_at FROM decision
+    SELECT id, question, conclusion, status, created_at, updated_at FROM decision
     <where>
       <if test="statuses != null and !statuses.isEmpty()">
         status IN
@@ -19,48 +18,28 @@
 
   <select id="links" resultType="com.planloom.decision.mapper.DecisionMapper$LinkRow">
     SELECT decision_id, target_type, target_id FROM decision_link
-    WHERE decision_id IN (SELECT value FROM json_each(#{ids})) ORDER BY decision_id, target_type, target_id
+    WHERE decision_id IN <include refid="ids"/> ORDER BY decision_id, target_type, target_id
   </select>
 
-  <!-- 每个前置关系使用 decision 中同一读事务的当前问题与状态。 -->
   <select id="dependencies" resultType="com.planloom.decision.mapper.DecisionMapper$DependencyRow">
     SELECT edge.decision_id, target.id, target.question, target.status
     FROM decision_dependency edge JOIN decision target ON target.id = edge.depends_on_decision_id
-    WHERE edge.decision_id IN (SELECT value FROM json_each(#{ids})) ORDER BY edge.decision_id, target.id
+    WHERE edge.decision_id IN <include refid="ids"/> ORDER BY edge.decision_id, target.id
   </select>
 
   <select id="linkNames" resultType="com.planloom.decision.mapper.DecisionMapper$LinkName">
     <choose>
-      <when test="type.name() == 'GOAL'">SELECT id, name FROM goal WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(#{ids}))</when>
-      <when test="type.name() == 'PHASE'">SELECT target.id, target.name FROM phase target JOIN goal g ON g.id = target.goal_id
-        WHERE g.deleted_at IS NULL AND target.id IN (SELECT value FROM json_each(#{ids}))</when>
-      <when test="type.name() == 'MILESTONE'">SELECT target.id, target.name FROM milestone target JOIN goal g ON g.id = target.goal_id
-        WHERE g.deleted_at IS NULL AND target.id IN (SELECT value FROM json_each(#{ids}))</when>
-      <when test="type.name() == 'TASK'">SELECT id, name FROM task WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(#{ids}))</when>
-      <when test="type.name() == 'RULE'">SELECT id, body AS name FROM rule WHERE id IN (SELECT value FROM json_each(#{ids}))</when>
+      <when test="type.name() == 'GOAL'">SELECT id, name FROM goal</when>
+      <when test="type.name() == 'PHASE'">SELECT id, name FROM phase</when>
+      <when test="type.name() == 'TASK'">SELECT id, name FROM task</when>
+      <when test="type.name() == 'RULE'">SELECT id, body AS name FROM rule</when>
     </choose>
+    WHERE id IN <include refid="ids"/>
   </select>
 
-  <!-- 以完整的新出边集合为起点。遍历到自身即确定成环，此时无需读取被替换的旧出边。 -->
-  <select id="cycle" resultType="string">
-    WITH RECURSIVE reachable(id) AS (
-      SELECT value FROM json_each(#{targets})
-      UNION
-      SELECT edge.depends_on_decision_id FROM decision_dependency edge
-      JOIN reachable ON edge.decision_id = reachable.id WHERE reachable.id != #{id}
-    ),
-    walk(id, path) AS (
-      SELECT value, printf(',%lld,%lld,', #{id}, value) FROM json_each(#{targets})
-      WHERE EXISTS (SELECT 1 FROM reachable WHERE id = #{id})
-      UNION ALL
-      SELECT edge.depends_on_decision_id, walk.path || edge.depends_on_decision_id || ','
-      FROM decision_dependency edge JOIN walk ON edge.decision_id = walk.id
-      WHERE walk.id != #{id}
-        AND (edge.depends_on_decision_id = #{id}
-          OR instr(walk.path, printf(',%lld,', edge.depends_on_decision_id)) = 0)
-    )
-    SELECT trim(path, ',') FROM walk WHERE id = #{id} LIMIT 1
-  </select>
+  <sql id="ids">
+    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </sql>
 
   <delete id="deleteLinks">DELETE FROM decision_link WHERE decision_id = #{id}</delete>
   <insert id="insertLinks">
@@ -70,20 +49,16 @@
 
   <delete id="deleteDependencies">DELETE FROM decision_dependency WHERE decision_id = #{id}</delete>
   <insert id="insertDependencies">
-    INSERT INTO decision_dependency (decision_id, depends_on_decision_id)
-    SELECT #{id}, value FROM json_each(#{targets})
+    INSERT INTO decision_dependency (decision_id, depends_on_decision_id) VALUES
+    <foreach collection="targets" item="target" separator=",">(#{id}, #{target})</foreach>
   </insert>
 
-    <sql id="deletedTargets">
-        SELECT json_extract(value, '$.type'), json_extract(value, '$.id') FROM json_each(#{targets})
-    </sql>
+  <select id="linkedTargets" resultType="com.planloom.decision.mapper.DecisionMapper$LinkRow">
+    SELECT decision_id, target_type, target_id FROM decision_link
+    WHERE target_type = #{type} AND target_id IN <include refid="ids"/>
+  </select>
 
-    <select id="linkedTargets" resultType="com.planloom.decision.mapper.DecisionMapper$LinkRow">
-        SELECT decision_id, target_type, target_id FROM decision_link
-        WHERE (target_type, target_id) IN (<include refid="deletedTargets"/>) ORDER BY decision_id
-    </select>
-
-    <delete id="deleteTargetLinks">
-        DELETE FROM decision_link WHERE (target_type, target_id) IN (<include refid="deletedTargets"/>)
-    </delete>
+  <delete id="deleteTargetLinks">
+    DELETE FROM decision_link WHERE target_type = #{type} AND target_id IN <include refid="ids"/>
+  </delete>
 </mapper>

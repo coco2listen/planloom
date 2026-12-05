@@ -1,6 +1,8 @@
 package com.planloom.decision;
 
 import com.planloom.config.FileClockTestConfig;
+import com.planloom.decision.model.enums.LinkTargetType;
+import com.planloom.decision.service.DecisionService;
 import com.planloom.SqlObservation.Sample;
 import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
@@ -18,15 +20,15 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -43,29 +45,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
-/**
- * 通过正式 Flyway、SQLite 和 MockMvc 验证决策依赖的写锁与原子性。
- *
- * @author silas
- * @since 2026-11-20
- */
 @SpringBootTest
 @Import({SqlObservation.class, FileClockTestConfig.class})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class DecisionTransactionTest {
-    /** 事务联验使用的本地服务地址。 */
     private static final String HOST = "localhost";
-    /** 规划空间初始化端点。 */
-    private static final String HEALTH = "/api/health";
-    /** 决策 API 端点。 */
     private static final String DECISIONS = "/api/decisions";
 
-    /** 等待另一笔请求争用连接写锁的 SQL。 */
     private static final String INSERT_DEPENDENCY = "insert into decision_dependency";
 
-    /** 并发同步点的等待上限。 */
     private static final int RACE_TIMEOUT_SECONDS = 5;
 
     @TempDir
@@ -75,23 +65,21 @@ class DecisionTransactionTest {
     @Autowired
     JsonMapper json;
     @Autowired
-    Environment environment;
-    @Autowired
     SqlObservation sql;
     @Autowired
     DataSource workspaceDataSource;
+    @Autowired
+    JdbcTemplate jdbc;
+    @Autowired
+    TransactionTemplate transactions;
+    @Autowired
+    DecisionService decisions;
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry properties) throws Exception {
         Path home = Files.createDirectory(root.resolve("app"));
         Files.writeString(home.resolve("test-clock.json"), clock("2026-11-19T03:59:59Z"));
         IsolatedWorkspace.configure(properties, home);
-    }
-
-    @BeforeEach
-    void setup() throws Exception {
-        Path home = Path.of(environment.getRequiredProperty("PLANLOOM_HOME"));
-        IsolatedWorkspace.setInitialBoundary(home.resolve("Planloom"), "UTC", "04:00");
     }
 
     @Test
@@ -120,9 +108,16 @@ class DecisionTransactionTest {
             JsonNode items = data(send(get(DECISIONS))).path("items");
             List<String> committed = new ArrayList<>();
             for (JsonNode item : items) {
-                committed.add(item.path("question").asString() + "@" + item.path("version").asInt() + " → "
+                String id = item.path("decisionId").asString();
+                if (!id.equals(first) && !id.equals(second)) {
+                    continue;
+                }
+                assertThat(item.has("version")).isFalse();
+                committed.add(item.path("question").asString() + " → "
                     + item.path("dependsOn").path(0).path("question").asString("无"));
             }
+            assertThat(problem.path("graphViolation").path("path").valueStream().map(JsonNode::asString).toList())
+                .containsExactly(second, first, second);
             assertThat(String.join("\n",
                 "先提交 " + accepted.response().getResponse().getStatus() + "，连接 " + accepted.connections(),
                 "同连接操作 " + writeDetails,
@@ -131,35 +126,126 @@ class DecisionTransactionTest {
                 "正式读取 " + committed.stream().sorted().toList()) + "\n").isEqualTo(
                     """
                         先提交 200，连接 1
-                        同连接操作 [更新决策:DEFERRED/false/false, 图校验:DEFERRED/false/false, 删除旧依赖:DEFERRED/false/false, 写入新依赖:DEFERRED/false/false]
+                        同连接操作 [取得写锁:DEFERRED/false/false, 读取依赖图:DEFERRED/false/false, 更新决策:DEFERRED/false/false, 删除旧依赖:DEFERRED/false/false, 写入新依赖:DEFERRED/false/false]
                         后提交 422/GRAPH_INVALID/CYCLE
-                        正式读取 [A 更新@1 → B, B@0 → 无]
+                        正式读取 [A 更新 → B, B → 无]
                         """);
         }
     }
 
+    @Test
+    void rejectedReferencesPreserveCurrentDecision() throws Exception {
+        String id = create("独立决策");
+        MvcResult missing = send(update(id, "42", "独立决策"));
+        assertThat(missing.getResponse().getStatus()).isEqualTo(422);
+        assertThat(json.readTree(missing.getResponse().getContentAsByteArray()).path("code").asString())
+            .isEqualTo("REFERENCE_INVALID");
+
+        MvcResult self = send(update(id, id, "独立决策"));
+        JsonNode violation = json.readTree(self.getResponse().getContentAsByteArray()).path("graphViolation");
+        assertThat(self.getResponse().getStatus()).isEqualTo(422);
+        assertThat(violation.path("path").valueStream().map(JsonNode::asString).toList()).containsExactly(id, id);
+        assertThat(decision(id).path("question").asString()).isEqualTo("独立决策");
+        assertThat(decision(id).path("dependsOn").size()).isZero();
+    }
+
+    @Test
+    void dependencyReplacementRejectsIndirectCyclesAndCanRemoveExistingEdges() throws Exception {
+        String first = create("第一项");
+        String second = create("第二项");
+        String third = create("第三项");
+        assertThat(send(update(first, second, "第一项")).getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(update(second, third, "第二项")).getResponse().getStatus()).isEqualTo(200);
+
+        MvcResult rejected = send(update(third, first, "第三项"));
+        assertThat(rejected.getResponse().getStatus()).isEqualTo(422);
+        JsonNode violation = json.readTree(rejected.getResponse().getContentAsByteArray()).path("graphViolation");
+        assertThat(violation.path("relation").asString()).isEqualTo("DECISION_DEPENDENCY");
+        assertThat(violation.path("path").valueStream().map(JsonNode::asString).toList())
+            .containsExactly(third, first, second, third);
+
+        MvcResult cleared = send(write(patch(DECISIONS + "/" + second), "{\"dependsOnDecisionIds\":[]}"));
+        assertThat(cleared.getResponse().getStatus()).isEqualTo(200);
+        assertThat(data(cleared).path("dependsOn").size()).isZero();
+        assertThat(send(update(third, first, "第三项")).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void rejectsMissingOrRetiredLinkTargets() throws Exception {
+        String id = create("无关联决策");
+        MvcResult missing = send(write(patch(DECISIONS + "/" + id), """
+            {"links":[{"targetType":"RULE","targetId":"42"}]}
+            """));
+        assertThat(missing.getResponse().getStatus()).isEqualTo(422);
+        assertThat(json.readTree(missing.getResponse().getContentAsByteArray()).path("code").asString())
+            .isEqualTo("REFERENCE_INVALID");
+        MvcResult retired = send(get(DECISIONS).param("targetType", "MILESTONE").param("targetId", "42"));
+        assertThat(retired.getResponse().getStatus()).isEqualTo(400);
+        assertThat(decision(id).path("links").size()).isZero();
+    }
+
+    @Test
+    void targetDeletionUnlinksPolymorphicReferencesAndDecisionDeletionCascades() throws Exception {
+        jdbc.update("INSERT INTO rule (id, body, created_at, updated_at) VALUES (21, '先复习', 0, 0)");
+        String parent = create("前置决策");
+        MvcResult created = send(write(post(DECISIONS), """
+            {"question":"相关决策","status":"PENDING","links":[{"targetType":"RULE","targetId":"21"}],
+             "dependsOnDecisionIds":["%s"]}
+            """.formatted(parent)));
+        assertThat(created.getResponse().getStatus()).isEqualTo(201);
+        JsonNode row = data(created);
+        String id = row.path("decisionId").asString();
+        assertThat(row.path("links").path(0).path("name").asString()).isEqualTo("先复习");
+        assertThat(row.path("dependsOn").path(0).path("decisionId").asString()).isEqualTo(parent);
+
+        transactions.executeWithoutResult(tx -> {
+            decisions.unlinkDeletedTarget(LinkTargetType.RULE, 21);
+            jdbc.update("DELETE FROM rule WHERE id = 21");
+            tx.setRollbackOnly();
+        });
+        assertThat(decision(id).path("links").size()).isEqualTo(1);
+        transactions.executeWithoutResult(tx -> {
+            decisions.unlinkDeletedTarget(LinkTargetType.RULE, 21);
+            jdbc.update("DELETE FROM rule WHERE id = 21");
+        });
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM decision_link WHERE decision_id = ?", Long.class, id))
+            .isZero();
+        assertThat(decision(id).path("links").size()).isZero();
+
+        jdbc.update("DELETE FROM decision WHERE id = ?", parent);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM decision_dependency WHERE decision_id = ?", Long.class, id))
+            .isZero();
+        assertThat(decision(id).path("dependsOn").size()).isZero();
+    }
+
+    private JsonNode decision(String id) throws Exception {
+        return data(send(get(DECISIONS))).path("items").valueStream()
+            .filter(item -> id.equals(item.path("decisionId").asString())).findFirst().orElseThrow();
+    }
+
     private String create(String question) throws Exception {
-        return data(send(write(post(DECISIONS), question,
+        return data(send(write(post(DECISIONS),
             "{\"question\":\"%s\",\"status\":\"PENDING\"}".formatted(question))))
             .path("decisionId").asString();
     }
 
     private MockHttpServletRequestBuilder update(String from, String to, String question) {
-        return write(patch(DECISIONS + "/" + from), "update-" + question,
-            "{\"baseVersion\":0,\"question\":\"%s 更新\",\"dependsOnDecisionIds\":[\"%s\"]}"
+        return write(patch(DECISIONS + "/" + from),
+            "{\"question\":\"%s 更新\",\"dependsOnDecisionIds\":[\"%s\"]}"
                 .formatted(question, to));
     }
 
     private static boolean graphWrite(String sql) {
-        return sql.startsWith("with recursive") && sql.contains("decision_dependency")
+        return sql.startsWith("select decision_id, depends_on_decision_id from decision_dependency")
             || sql.startsWith("update decision") || sql.startsWith("delete from decision_dependency")
             || sql.startsWith(INSERT_DEPENDENCY) || sql.startsWith("begin");
     }
 
     private static String operation(SqlObservation.StatementSample statement) {
         String sql = statement.sql();
-        String operation = sql.startsWith("with recursive") ? "图校验"
-            : sql.startsWith("update decision") ? "更新决策"
+        String operation = sql.startsWith("select") ? "读取依赖图"
+            : sql.startsWith("update decision set id = id") ? "取得写锁"
+                : sql.startsWith("update decision") ? "更新决策"
                 : sql.startsWith("delete") ? "删除旧依赖"
                     : sql.startsWith("insert") ? "写入新依赖" : "重复 BEGIN";
         return operation + ":" + mode(statement);
@@ -177,7 +263,7 @@ class DecisionTransactionTest {
         }
     }
 
-    private MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder request, String key, String body) {
+    private MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder request, String body) {
         return request
             .contentType(MediaType.APPLICATION_JSON).content(body);
     }

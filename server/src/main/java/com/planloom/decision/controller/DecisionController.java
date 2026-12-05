@@ -27,12 +27,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
-/**
- * 提供 MCP 独占的决策写入和双渠道读取。
- *
- * @author silas
- * @since 2026-11-20
- */
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
@@ -87,13 +81,6 @@ public class DecisionController {
         return Result.success(decisions.create(input));
     }
 
-    /**
-     * 修改指定决策的已提交字段。
-     *
-     * @param decisionId 决策标识
-     * @param input 需要变更的字段及基准版本
-     * @return 已保存的当前决策
-     */
     @PatchMapping("/decisions/{decisionId}")
     public Result<DecisionVO> updateDecision(
         @PathVariable String decisionId,
