@@ -39,7 +39,6 @@ import java.util.Optional;
 public interface ExecutionService {
     public void preserveDeletedTaskName(long id, String name);
 
-
     /**
      * 读取指定计划项的执行状态、备注和执行时段。
      *
@@ -341,7 +340,6 @@ public interface ExecutionService {
      * @param baseVersion 删除所依据的版本
      */
     public void deleteSegment(long id, long baseVersion);
-
 
     /**
      * 永久删除计划项执行备注及其修订。

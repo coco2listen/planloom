@@ -403,14 +403,17 @@ public class ExecutionController {
      */
     @PatchMapping("/quick-feedback/{quickFeedbackId}")
     public Result<QuickFeedbackVO> updateQuickFeedback(
-        @Pattern(regexp = "^[0-9]{1,19}-(TIME_SHORT|TIME_LONG|NOT_NOW)$") @PathVariable("quickFeedbackId") String feedbackId,
+        @Pattern(
+            regexp = "^[0-9]{1,19}-(TIME_SHORT|TIME_LONG|NOT_NOW)$") @PathVariable("quickFeedbackId") String feedbackId,
         @Valid @RequestBody UpdateQuickFeedbackDTO request) {
-        return Result.success(execution.updateQuickFeedback(feedbackOwner(feedbackId), feedbackKind(feedbackId), request));
+        return Result
+            .success(execution.updateQuickFeedback(feedbackOwner(feedbackId), feedbackKind(feedbackId), request));
     }
 
     @PostMapping("/quick-feedback/{quickFeedbackId}/void")
     public Result<QuickFeedbackVO> voidQuickFeedback(
-        @Pattern(regexp = "^[0-9]{1,19}-(TIME_SHORT|TIME_LONG|NOT_NOW)$") @PathVariable("quickFeedbackId") String feedbackId,
+        @Pattern(
+            regexp = "^[0-9]{1,19}-(TIME_SHORT|TIME_LONG|NOT_NOW)$") @PathVariable("quickFeedbackId") String feedbackId,
         @Valid @RequestBody VersionedActionDTO request) {
         return Result.success(execution.clearQuickFeedback(feedbackOwner(feedbackId), feedbackKind(feedbackId)));
     }
@@ -461,7 +464,8 @@ public class ExecutionController {
 
     @DeleteMapping("/quick-feedback/{quickFeedbackId}")
     public Result<Void> deleteQuickFeedback(
-        @Pattern(regexp = "^[0-9]{1,19}-(TIME_SHORT|TIME_LONG|NOT_NOW)$") @PathVariable("quickFeedbackId") String quickFeedbackId,
+        @Pattern(
+            regexp = "^[0-9]{1,19}-(TIME_SHORT|TIME_LONG|NOT_NOW)$") @PathVariable("quickFeedbackId") String quickFeedbackId,
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion) {
 
         execution.clearQuickFeedback(feedbackOwner(quickFeedbackId), feedbackKind(quickFeedbackId));

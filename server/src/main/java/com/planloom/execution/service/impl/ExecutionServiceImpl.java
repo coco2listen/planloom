@@ -156,7 +156,6 @@ public class ExecutionServiceImpl implements ExecutionService {
      */
     private static final String ACTIVITY_VOIDED = "ACTIVITY";
 
-
     private final BusinessDayService days;
     private final Clock clock;
     private final DayPlanItemLookupService items;
@@ -507,9 +506,11 @@ public class ExecutionServiceImpl implements ExecutionService {
             throw new BusinessException(CONFLICT, DISPOSITION_REQUIRES_TASK, "关联任务后才能记录处置意愿");
         }
         ReviewRoundKey previousReview = reviewKey(record);
-        ReviewRoundKey review = request.review().isPresent() ? reviewKey(request.review().orElse(null)) : previousReview;
+        ReviewRoundKey review =
+            request.review().isPresent() ? reviewKey(request.review().orElse(null)) : previousReview;
         String note = request.note().orElse(record.getNote());
-        boolean referenceChanged = !Objects.equals(previousReview, review) || !Objects.equals(record.getTaskId(), taskId);
+        boolean referenceChanged =
+            !Objects.equals(previousReview, review) || !Objects.equals(record.getTaskId(), taskId);
         if (referenceChanged) {
             requireNoReviewPass(record);
             validateActivityReview(taskId, review, LocalDate.parse(record.getBusinessDate()));
@@ -712,7 +713,8 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public QuickFeedbackVO updateActivityQuickFeedback(long id, QuickFeedbackKind kind, UpdateQuickFeedbackDTO request) {
+    public QuickFeedbackVO updateActivityQuickFeedback(long id, QuickFeedbackKind kind,
+        UpdateQuickFeedbackDTO request) {
         QuickFeedbackVO record = requireFeedback(activityFeedback(activity(id)), kind);
         return updateFeedback(activities, id, record, request, now());
     }
