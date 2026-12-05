@@ -54,7 +54,7 @@
   margin-bottom: 12px;
 }
 
-.decision-editor textarea {
+.rules-dialog .decision-editor textarea[data-slot=textarea] {
   min-height: 4.5rem;
   margin: 0;
   resize: vertical;
