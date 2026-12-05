@@ -207,7 +207,7 @@ class RepetitionV30Test {
         String path = passPath(sequence, 1);
         CyclicBarrier start = new CyclicBarrier(2);
         try (ExecutorService workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
-            new ArrayBlockingQueue<>(2))) {
+            new ArrayBlockingQueue<>(2), Thread.ofPlatform().name("pass-round-", 0).factory())) {
             Future<MockHttpServletResponse> first = workers.submit(() -> passAfter(start, path, 140));
             Future<MockHttpServletResponse> second = workers.submit(() -> passAfter(start, path, 141));
             MockHttpServletResponse alpha = first.get(10, TimeUnit.SECONDS);

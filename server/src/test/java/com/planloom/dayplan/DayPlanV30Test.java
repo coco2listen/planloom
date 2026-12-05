@@ -110,7 +110,7 @@ class DayPlanV30Test {
         String afternoon = life(TODAY + "T16:00", TODAY + "T17:00");
         CyclicBarrier start = new CyclicBarrier(2);
         try (ExecutorService workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
-            new ArrayBlockingQueue<>(2))) {
+            new ArrayBlockingQueue<>(2), Thread.ofPlatform().name("publish-plan-", 0).factory())) {
             Future<MockHttpServletResponse> first = workers.submit(() -> publishAfter(start, path, morning));
             Future<MockHttpServletResponse> second = workers.submit(() -> publishAfter(start, path, afternoon));
             MockHttpServletResponse alpha = first.get(10, TimeUnit.SECONDS);
