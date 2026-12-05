@@ -10,10 +10,7 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface RuleMapper extends BaseMapper<Rule> {
-    List<Rule> list(@Param("date") LocalDate date,
-        @Param("includeDisabled") boolean includeDisabled);
-
-    List<RuleGoal> scopeGoals(String ruleIds);
+    List<RuleGoal> scopeGoals(@Param("ruleIds") List<Long> ruleIds);
 
     List<ReferencedGoal> lookupGoals(List<Long> goalIds);
 
@@ -23,7 +20,7 @@ public interface RuleMapper extends BaseMapper<Rule> {
 
     void insertGoals(@Param("id") long id, @Param("goalIds") List<Long> goalIds);
 
-    List<Long> rulesScopedToGoal(long goalId);
+    void disableRulesLosingLastGoal(@Param("goalId") long goalId, @Param("updatedAt") long updatedAt);
 
     record ReferencedGoal(long goalId, String name, Status status) {
     }
