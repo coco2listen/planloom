@@ -21,20 +21,36 @@ const activityTag = z.looseObject({
 });
 const freeSlot = z.looseObject({ ...timestampRange, activityTag: activityTag.nullable() });
 const review = z.strictObject({ reviewSequenceId: id, round: z.int32().positive() });
-const disposition = z.strictObject({ kind: dispositionKind, notBeforeDate: date.nullable().optional() });
+const disposition = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("DEFER"), notBeforeDate: date.nullable().optional() }),
+  z.strictObject({ kind: dispositionKind.exclude(["DEFER"]), notBeforeDate: z.null().optional() }),
+]);
 const localTime = z.strictObject({
   local: text.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
   offsetMinutes: z.int().min(-1080).max(1080).nullable().optional(),
 });
 const plannedTime = z.strictObject({ start: localTime, end: localTime });
 const workIntent = z.enum(["OUTCOME", "PARTICIPATION"]);
-const scheduledItemInput = {
-  kind, activityTagId: id, taskId: id.optional(), review: review.optional(),
-  timeRange: plannedTime, aiReason: text.max(2000).nullable().optional(),
-  workIntent: workIntent.optional().describe("Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work."),
-};
+const placement = { activityTagId: id, timeRange: plannedTime, aiReason: text.max(2000).nullable().optional() };
+const workIntentInput = workIntent.nullish().describe("Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.");
+const scheduledItemInput = z.discriminatedUnion("kind", [
+  z.strictObject({
+    ...placement, kind: z.literal("TASK"), taskId: id, review: z.null().optional(), workIntent: workIntentInput,
+  }),
+  z.strictObject({
+    ...placement,
+    kind: z.literal("REVIEW"),
+    review,
+    taskId: id.nullish().describe("If specified, must match the task linked to the review sequence."),
+    workIntent: workIntentInput,
+  }),
+  z.strictObject({
+    ...placement, kind: z.literal("LIFE"),
+    taskId: z.null().optional(), review: z.null().optional(), workIntent: z.null().optional(),
+  }),
+]);
 const planItemChange = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("ADD"), item: z.strictObject(scheduledItemInput) }),
+  z.strictObject({ kind: z.literal("ADD"), item: scheduledItemInput }),
   z.strictObject({ kind: z.literal("MOVE"), planItemId: id, timeRange: plannedTime }),
   z.strictObject({ kind: z.literal("REMOVE"), planItemId: id }),
 ]);
@@ -45,7 +61,7 @@ const scheduledItem = z.looseObject({
   workIntent: workIntent.optional(),
 });
 const executionStatus = z.enum(["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "INCOMPLETE"]);
-export const savedDisposition = disposition.extend({ notBeforeDate: date.nullable() });
+export const savedDisposition = z.strictObject({ kind: dispositionKind, notBeforeDate: date.nullable() });
 export const planItem = scheduledItem.extend({
   plannedMinutes: version,
   execution: z.looseObject({
@@ -99,7 +115,7 @@ const tags = z.looseObject({
 const forDate = z.strictObject({ businessDate: date });
 
 const createDayPlanInput = forDate.extend({
-  items: z.array(z.strictObject(scheduledItemInput)),
+  items: z.array(scheduledItemInput),
 });
 const createDayPlanReceipt = z.looseObject({ formalPlan, items: z.array(planItem) });
 const planItemChangeReceipt = z.looseObject({ businessDate: date, planItemId: id, item: planItem.nullish() });

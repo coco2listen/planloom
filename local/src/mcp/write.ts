@@ -7,11 +7,6 @@ type WriteRequest = PlanloomRequest<Record<number, z.ZodType>> & {
   method: "POST" | "PUT" | "PATCH" | "DELETE";
 };
 
-export async function writePlanloom(request: WriteRequest) {
-  const { data } = await requestPlanloom(request);
-  return data;
-}
-
 export function registerWriteTool<Input extends z.ZodObject>(
   server: McpServer,
   name: string,
@@ -21,6 +16,8 @@ export function registerWriteTool<Input extends z.ZodObject>(
     request: (args: z.output<Input>) => WriteRequest;
   },
 ) {
-  return registerPlanloomTool(server, name, options, false, (args, signal) =>
-    writePlanloom({ ...options.request(args), signal }));
+  return registerPlanloomTool(server, name, options, false, async (args, signal) => {
+    const { data } = await requestPlanloom({ ...options.request(args), signal });
+    return data;
+  });
 }

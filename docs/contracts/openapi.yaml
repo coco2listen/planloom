@@ -44,6 +44,7 @@ paths:
       - schedule
       summary: 读取活动标签
       operationId: listActivityTags
+      x-mcp-tool: list_activity_tags
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: category
@@ -283,6 +284,7 @@ paths:
       - dayreview
       summary: 查询跨日备注
       operationId: searchDayNotes
+      x-mcp-tool: search_day_notes
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: dateFrom
@@ -326,6 +328,7 @@ paths:
       - dayplan
       summary: 读取日计划页聚合数据
       operationId: getDayPlan
+      x-mcp-tool: get_day_plan
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: businessDate
@@ -360,6 +363,7 @@ paths:
       - dayreview
       summary: 读取业务日期备注
       operationId: getDayNotes
+      x-mcp-tool: get_day_notes
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: businessDate
@@ -392,6 +396,7 @@ paths:
       - dayreview
       summary: 保存业务日期备注
       operationId: updateDayNote
+      x-mcp-tool: update_day_note
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: businessDate
@@ -435,6 +440,7 @@ paths:
       - dayplan
       summary: 首次发布指定业务日的正式计划
       operationId: createDayPlan
+      x-mcp-tool: create_day_plan
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: businessDate
@@ -481,6 +487,7 @@ paths:
       - dayplan
       summary: 新增、移动或移除一项正式计划项
       operationId: applyPlanItemChange
+      x-mcp-tool: apply_plan_item_change
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: businessDate
@@ -572,6 +579,7 @@ paths:
       - dayreview
       summary: 读取复盘页聚合数据
       operationId: getDayReview
+      x-mcp-tool: get_day_review
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: businessDate
@@ -691,6 +699,7 @@ paths:
       - decision
       summary: 读取决策
       operationId: listDecisions
+      x-mcp-tool: list_decisions
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: status
@@ -734,6 +743,7 @@ paths:
       - decision
       summary: 创建决策
       operationId: createDecision
+      x-mcp-tool: create_decision
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       requestBody:
@@ -769,6 +779,7 @@ paths:
       - decision
       summary: 修改决策
       operationId: updateDecision
+      x-mcp-tool: update_decision
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: decisionId
@@ -1028,6 +1039,7 @@ paths:
       - goal
       summary: 创建目标及其规划结构
       operationId: createGoal
+      x-mcp-tool: create_goal
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       requestBody:
@@ -1062,6 +1074,7 @@ paths:
       - goal
       summary: 读取目标列表
       operationId: listGoals
+      x-mcp-tool: list_goals
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: q
@@ -1138,6 +1151,7 @@ paths:
       - goal
       summary: 读取目标详情页聚合数据
       operationId: getGoalDetail
+      x-mcp-tool: get_goal_detail
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: goalId
@@ -1170,6 +1184,7 @@ paths:
       - goal
       summary: 修改目标属性
       operationId: updateGoal
+      x-mcp-tool: update_goal
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: goalId
@@ -1283,6 +1298,7 @@ paths:
       - goal
       summary: 取消目标
       operationId: cancelGoal
+      x-mcp-tool: cancel_goal
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: goalId
@@ -1318,6 +1334,7 @@ paths:
       - goal
       summary: 暂停目标
       operationId: pauseGoal
+      x-mcp-tool: pause_goal
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: goalId
@@ -1353,6 +1370,7 @@ paths:
       - goal
       summary: 切换当前阶段
       operationId: switchPhase
+      x-mcp-tool: switch_phase
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: goalId
@@ -1398,6 +1416,7 @@ paths:
       - goal
       summary: 新增未开始阶段
       operationId: createPhase
+      x-mcp-tool: create_phase
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: goalId
@@ -1443,6 +1462,7 @@ paths:
       - goal
       summary: 恢复目标
       operationId: resumeGoal
+      x-mcp-tool: resume_goal
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: goalId
@@ -1478,6 +1498,7 @@ paths:
       - goal
       summary: 修改目标路线
       operationId: changeGoalRoute
+      x-mcp-tool: change_goal_route
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: goalId
@@ -1558,6 +1579,7 @@ paths:
       - settings
       summary: 健康检查
       operationId: getHealth
+      x-mcp-tool: get_health
       responses:
         '200':
           description: 操作成功
@@ -1578,6 +1600,7 @@ paths:
       - task
       summary: 查找条目集合
       operationId: listItemCollections
+      x-mcp-tool: list_item_collections
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: taskId
@@ -1610,6 +1633,7 @@ paths:
       - task
       summary: 新建条目集合
       operationId: createItemCollection
+      x-mcp-tool: create_item_collection
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       requestBody:
@@ -1645,6 +1669,7 @@ paths:
       - task
       summary: 读取条目集合
       operationId: getItemCollection
+      x-mcp-tool: get_item_collection
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: collectionId
@@ -1678,6 +1703,7 @@ paths:
       - task
       summary: 新增集合条目
       operationId: createCollectionItem
+      x-mcp-tool: create_collection_item
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: collectionId
@@ -1719,6 +1745,7 @@ paths:
       - task
       summary: 修改集合条目
       operationId: updateCollectionItem
+      x-mcp-tool: update_collection_item
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: collectionId
@@ -1766,6 +1793,7 @@ paths:
       - task
       summary: 查询条目处理记录
       operationId: listItemProcessingRecords
+      x-mcp-tool: list_item_processing_records
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: collectionId
@@ -1816,6 +1844,7 @@ paths:
       - task
       summary: 记下实际处理
       operationId: recordItemProcessing
+      x-mcp-tool: record_item_processing
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: collectionId
@@ -1865,6 +1894,7 @@ paths:
       - goal
       summary: 修改阶段（普通部分）
       operationId: updatePhase
+      x-mcp-tool: update_phase
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: phaseId
@@ -2023,6 +2053,7 @@ paths:
       - execution
       summary: 写入计划项处置意愿
       operationId: updatePlanItemDisposition
+      x-mcp-tool: update_plan_item_disposition
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: planItemId
@@ -2573,6 +2604,7 @@ paths:
       - repetition
       summary: 读取到期的复习轮次
       operationId: listDueReviewRounds
+      x-mcp-tool: list_due_review_rounds
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: date
@@ -2949,6 +2981,7 @@ paths:
       - repetition
       summary: 试算复习安排
       operationId: previewReviewRoundPlacement
+      x-mcp-tool: preview_review_round_placement
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: sequenceId
@@ -3005,6 +3038,7 @@ paths:
       - rule
       summary: 读取规则
       operationId: listRules
+      x-mcp-tool: list_rules
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: date
@@ -3048,6 +3082,7 @@ paths:
       - rule
       summary: 新建规则
       operationId: createRule
+      x-mcp-tool: create_rule
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       requestBody:
@@ -3083,6 +3118,7 @@ paths:
       - rule
       summary: 修改规则正文
       operationId: updateRuleText
+      x-mcp-tool: update_rule_text
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: ruleId
@@ -3126,6 +3162,7 @@ paths:
       - rule
       summary: 停用规则
       operationId: disableRule
+      x-mcp-tool: disable_rule
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: ruleId
@@ -3161,6 +3198,7 @@ paths:
       - rule
       summary: 恢复规则
       operationId: enableRule
+      x-mcp-tool: enable_rule
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: ruleId
@@ -3206,6 +3244,7 @@ paths:
       - rule
       summary: 调整规则适用范围
       operationId: changeRuleScope
+      x-mcp-tool: change_rule_scope
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: ruleId
@@ -3274,6 +3313,7 @@ paths:
       - schedule
       summary: 读取有效作息、可分配预算与当前作息设置
       operationId: getEffectiveSchedule
+      x-mcp-tool: get_effective_schedule
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: from
@@ -3491,6 +3531,7 @@ paths:
       - settings
       summary: 读取业务日界与业务时区
       operationId: getBusinessDaySettings
+      x-mcp-tool: get_business_day_settings
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       responses:
@@ -3546,6 +3587,7 @@ paths:
       - stats
       summary: 读取统计页面聚合数据
       operationId: getStats
+      x-mcp-tool: get_stats
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: period
@@ -3596,6 +3638,7 @@ paths:
       - task
       summary: 创建任务
       operationId: createTask
+      x-mcp-tool: create_task
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       requestBody:
@@ -3632,6 +3675,7 @@ paths:
       - task
       summary: 读取任务列表
       operationId: listTasks
+      x-mcp-tool: list_tasks
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: q
@@ -3779,6 +3823,7 @@ paths:
       - task
       summary: 读取任务详情页聚合数据
       operationId: getTaskDetail
+      x-mcp-tool: get_task_detail
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: taskId
@@ -3811,6 +3856,7 @@ paths:
       - task
       summary: 修改任务（属性、父子与依赖）
       operationId: updateTask
+      x-mcp-tool: update_task
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: taskId
@@ -3925,6 +3971,7 @@ paths:
       - task
       summary: 取消任务
       operationId: cancelTask
+      x-mcp-tool: cancel_task
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: taskId
@@ -4108,6 +4155,7 @@ paths:
       - task
       summary: 查找候选任务的执行事实
       operationId: searchTaskExecutionFacts
+      x-mcp-tool: search_task_execution_facts
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: taskId
@@ -4218,6 +4266,7 @@ paths:
       - task
       summary: 关联已有条目集合
       operationId: linkTaskItemCollection
+      x-mcp-tool: link_task_item_collection
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: taskId
@@ -4257,6 +4306,7 @@ paths:
       - repetition
       summary: 记录学完的内容
       operationId: recordTaskLearningCompletion
+      x-mcp-tool: record_task_learning_completion
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: taskId
@@ -4309,6 +4359,7 @@ paths:
       - task
       summary: 读取任务和内部阶段备注
       operationId: listTaskNotes
+      x-mcp-tool: list_task_notes
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: taskId
@@ -4348,6 +4399,7 @@ paths:
       - task
       summary: 保存任务或内部阶段备注
       operationId: updateTaskNote
+      x-mcp-tool: update_task_note
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: taskId
@@ -4389,6 +4441,7 @@ paths:
       - task
       summary: 暂停任务
       operationId: pauseTask
+      x-mcp-tool: pause_task
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: taskId
@@ -4424,6 +4477,7 @@ paths:
       - task
       summary: 从已取消恢复任务
       operationId: restoreTask
+      x-mcp-tool: restore_task
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: taskId
@@ -4459,6 +4513,7 @@ paths:
       - task
       summary: 恢复任务
       operationId: resumeTask
+      x-mcp-tool: resume_task
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: taskId
@@ -4734,6 +4789,7 @@ paths:
       - execution
       summary: 写入计划外活动处置意愿
       operationId: updateUnplannedActivityDisposition
+      x-mcp-tool: update_unplanned_activity_disposition
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: unplannedActivityId
@@ -5829,19 +5885,61 @@ components:
         kind:
           $ref: '#/components/schemas/PlanItemKind'
         review:
-          $ref: '#/components/schemas/ReviewRefDTO'
+          anyOf:
+          - $ref: '#/components/schemas/ReviewRefDTO'
+          - type: 'null'
         taskId:
-          type: string
+          description: REVIEW 指定任务时须与复习序列关联的任务一致。
+          type:
+          - string
+          - 'null'
           pattern: ^[0-9]{1,19}$
         timeRange:
           $ref: '#/components/schemas/TimeRangeDTO'
         workIntent:
-          $ref: '#/components/schemas/PlanWorkIntent'
+          anyOf:
+          - $ref: '#/components/schemas/PlanWorkIntent'
+          - type: 'null'
       required:
       - activityTagId
       - kind
       - timeRange
       additionalProperties: false
+      allOf:
+      - if:
+          properties:
+            kind:
+              const: TASK
+        then:
+          required:
+          - taskId
+          properties:
+            taskId:
+              type: string
+            review:
+              type: 'null'
+      - if:
+          properties:
+            kind:
+              const: REVIEW
+        then:
+          required:
+          - review
+          properties:
+            review:
+              $ref: '#/components/schemas/ReviewRefDTO'
+      - if:
+          properties:
+            kind:
+              const: LIFE
+        then:
+          properties:
+            taskId:
+              type: 'null'
+            review:
+              type: 'null'
+            workIntent:
+              type: 'null'
     CreateDayPlanVO:
       type: object
       properties:
@@ -6107,32 +6205,7 @@ components:
       - name
       additionalProperties: false
     CreatePlanItemDTO:
-      type: object
-      properties:
-        activityTagId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-        aiReason:
-          type:
-          - string
-          - 'null'
-          maxLength: 2000
-        kind:
-          $ref: '#/components/schemas/PlanItemKind'
-        review:
-          $ref: '#/components/schemas/ReviewRefDTO'
-        taskId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-        timeRange:
-          $ref: '#/components/schemas/TimeRangeDTO'
-        workIntent:
-          $ref: '#/components/schemas/PlanWorkIntent'
-      required:
-      - activityTagId
-      - kind
-      - timeRange
-      additionalProperties: false
+      $ref: '#/components/schemas/CreateDayPlanItemDTO'
     CreatePlanItemSegmentDTO:
       type: object
       properties:
@@ -6895,6 +6968,7 @@ components:
         kind:
           $ref: '#/components/schemas/DispositionKind'
         notBeforeDate:
+          description: 仅 DEFER 可以指定最早重排日期。
           type:
           - string
           - 'null'
@@ -6902,6 +6976,14 @@ components:
       required:
       - kind
       additionalProperties: false
+      if:
+        properties:
+          kind:
+            enum: [CONTINUE, PAUSE, CANCEL]
+      then:
+        properties:
+          notBeforeDate:
+            type: 'null'
     DispositionKind:
       type: string
       enum:

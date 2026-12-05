@@ -16,7 +16,7 @@ description: 在 Planloom 中选择事项、预览或保存业务日计划，或
 - **作息与预算。** 用 `get_effective_schedule({from,to})` 取得基础模板或单日例外形成的有效区间、固定占用、`budget` 和默认专注及休息时长，结合各日现有计划、`freeSlots` 与 `list_activity_tags`。无作息时说明预算未知，按用户给出的可用区间安排，可提供 [作息](/schedule) 入口。已配置但零预算时说明实际限制。需要改变当日作息时，使用 `/day/<业务日期>` 的「调整当日作息」。
 - **有效约束。** 用 `list_rules({date,goalIds})` 读目标日适用规则，用 `list_decisions` 读已确认决定，用 `get_day_notes` 读该日期的 `DATE_REQUIREMENT`。有冲突时先沿用已有裁决及用户最新明确要求，剩余取舍交由用户决定。
 - **任务与阶段。** 用 `list_goals`、`list_tasks` 查看近期重点、优先级、任务状态和期限。按需用 `includeScope: true` 及详情核对范围、唯一归属阶段、预计时长、有效处置意愿、外部等待和强制前置。优先安排可推进的 TODO 任务，排除暂停、取消或已完成的普通任务。必须实际完成的前置任务继续作为硬约束。任务完成与复习达标分别判断。
-- **实际执行与估算。** 用 `get_day_review` 读今天或过去的时段、处置意愿和备注，必要时用任务详情、`list_task_notes`、`search_task_execution_facts` 和 `search_day_notes` 补查。以已结束且未作废的时段计实际耗时，区分无记录和零投入。`FACT` 说明当次经过，`EXPERIENCE` 只用于相关工作。推断出的长期偏好先与用户确认，再按相应规则或作息入口保存。另行授权记录执行处置意愿时，传指定计划项或计划外活动 ID 和 `disposition`，显式 `null` 清除。
+- **实际执行与估算。** 用 `get_day_review` 读今天或过去的时段、处置意愿和备注，必要时用任务详情、`list_task_notes`、`search_task_execution_facts` 和 `search_day_notes` 补查。以已结束且未作废的时段计实际耗时，区分无记录和零投入。`FACT` 说明当次经过，`EXPERIENCE` 只用于相关工作。推断出的长期偏好先与用户确认，再按相应规则或作息入口保存。另行授权记录执行处置意愿时，传指定计划项或计划外活动 ID 和 `disposition`，显式 `null` 清除。仅 `DEFER` 可指定 `notBeforeDate`。
 
 ## 3. 选择事项并排程
 
@@ -30,5 +30,5 @@ description: 在 Planloom 中选择事项、预览或保存业务日计划，或
 
 - **首次保存。** 对尚无正式计划的每个已确认业务日，单独调用 `create_day_plan({businessDate,items})`。多天请求逐日提交并分别报告结果。
 - **已有计划。** 用 `apply_plan_item_change({businessDate,change})` 逐项提交已授权的 `{kind:"ADD",item}`、`{kind:"MOVE",planItemId,timeRange}` 或 `{kind:"REMOVE",planItemId}`。多个改动先列出具体差异，按依赖顺序执行。各项独立保存。开始执行的计划项起止时间锁定，有有效执行或复习达标记录的计划项须保留。
-- 计划项传 `kind`、`activityTagId` 和 `timeRange`，按需传简短 `aiReason` 与 `workIntent`。`TASK` 传 `taskId`，`REVIEW` 传原任务及 `review:{reviewSequenceId,round}`，`LIFE` 对应生活标签。`start.local`、`end.local` 使用业务时区的 `YYYY-MM-DDTHH:mm`，重复钟点附实际时刻对应的 `offsetMinutes`。
+- 计划项传 `kind`、`activityTagId` 和 `timeRange`，按需传简短 `aiReason`。`TASK` 传 `taskId`。`REVIEW` 传 `review:{reviewSequenceId,round}`，如传 `taskId` 则须匹配原任务。仅 `TASK` 和 `REVIEW` 可传 `workIntent`。`LIFE` 使用生活标签并省略任务和复习引用。`start.local`、`end.local` 使用业务时区的 `YYYY-MM-DDTHH:mm`，重复钟点附实际时刻对应的 `offsetMinutes`。
 - 按工具响应说明哪些业务日和计划项已保存、哪些被拒绝或结果未知，并给出 `/day/<业务日期>` 入口。部分失败时保留已成功的项，说明剩余范围和原因。需要实质改动方案时先确认新范围。
