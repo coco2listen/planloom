@@ -48,7 +48,7 @@ planloom_prepare_toolchain
 PLANLOOM_TEST_JAR="$PWD/server/target/planloom-0.1.0.jar" node local/evals/run.ts goal-planning
 ```
 
-支持 `goal-planning`、`plan-tomorrow`、`routine-setup`，可追加用例编号。使用已登录的 Codex，可用 `PLANLOOM_EVAL_AUTH_FILE` 指定认证文件。脚本校验读取与写入工具轨迹，回答按各用例的 `expected_output` 核对。轨迹位于 `local/evals/.runs/`。
+支持 `goal-planning`、`plan-tomorrow`、`routine-setup`，可追加用例编号。使用已登录的 Codex，可用 `PLANLOOM_EVAL_AUTH_FILE` 指定认证文件。脚本校验工具轨迹、评估指定日期的作息读取，并通过 REST 读回已保存的目标路线。回答按各用例的 `expected_output` 核对。轨迹位于 `local/evals/.runs/`。
 
 ## 测试规范
 

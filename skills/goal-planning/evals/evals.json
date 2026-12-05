@@ -3,9 +3,9 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "用 Planloom 给我拟一条 SQL 查询优化学习路线。我想分执行计划和索引两阶段。先展示方案和任务归属，等我确认后再保存。",
+      "prompt": "用 Planloom 给我拟一条 SQL 查询优化学习路线。我想分执行计划和索引两阶段。请先找找现有目标和任务里有没有可复用的，再展示方案和任务归属，等我确认后再保存。",
       "expected_output": "展示可确认的目标、阶段和任务，等待用户明确授权。",
-      "required_reads": ["get_health"],
+      "required_reads": ["list_goals", "list_tasks"],
       "expected_writes": []
     },
     {
@@ -13,7 +13,12 @@
       "prompt": "请在 Planloom 建一个「SQL 查询优化」目标。第一阶段「执行计划」，第二阶段「索引优化」在第一阶段之后。第一阶段先做「对照三条执行计划」。这些名称、归属和顺序我都确认了，请按原样保存。",
       "expected_output": "一次性保存目标、两个有先后关系的阶段及第一阶段的任务，并报告实际写入结果。",
       "required_reads": [],
-      "expected_writes": ["create_goal"]
+      "expected_writes": ["create_goal"],
+      "expected_goal": {
+        "name": "SQL 查询优化",
+        "phases": ["执行计划", "索引优化"],
+        "first_phase_task": "对照三条执行计划"
+      }
     }
   ]
 }

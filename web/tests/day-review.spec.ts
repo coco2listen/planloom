@@ -1,12 +1,10 @@
 import { expect } from '@playwright/test'
-import { data, test } from './isolated-server'
+import { businessDays, data, test } from './isolated-server'
 
 type DayReview = { summary: { totalActualSeconds: number }; actualSegments: unknown[] }
 
-test('撤销复习达标保留真实投入，任务迁移后投入归入当前阶段', async ({ page, request }) => {
-  const { currentBusinessDay } = await data<{ currentBusinessDay: { businessDate: string } }>(
-    await request.get('/api/settings/business-day'),
-  )
+test('撤销复习达标保留真实投入，任务迁移后投入归入当前阶段', async ({ page, request, mcp }) => {
+  const { currentBusinessDay } = await businessDays(request)
   const today = currentBusinessDay.businessDate
   const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10)
   const { items: tags } = await data<{ items: { activityTagId: string; builtinCode: string }[] }>(
@@ -31,6 +29,15 @@ test('撤销复习达标保留真实投入，任务迁移后投入归入当前�
       data: { businessDate: yesterday, content: '已完成索引原理的学习' },
     }), 201,
   )
+  const { items: due } = await mcp<{ items: unknown[] }>('list_due_review_rounds', { date: today })
+  expect(due).toEqual([expect.objectContaining({ reviewSequenceId, round: 1 })])
+  await data(await request.post('/api/days/' + today + '/plan', { data: { items: [] } }), 201)
+  await page.goto('/day/' + today)
+  await page.getByRole('button', { name: '新增计划项', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: '新增计划项' })
+  await editor.getByRole('radio', { name: /^复习/ }).check()
+  await expect(editor.getByRole('combobox', { name: '复习轮次' })).toContainText('复习索引原理 · 第 1 轮')
+
   const { unplannedActivityId } = await data<{ unplannedActivityId: string }>(
     await request.post('/api/days/' + yesterday + '/unplanned-activities', {
       data: {
@@ -69,6 +76,16 @@ test('撤销复习达标保留真实投入，任务迁移后投入归入当前�
 
   await page.goto('/day/' + yesterday + '/review')
   await expect(page.getByRole('main').getByText('索引原理复习', { exact: true })).toBeVisible()
+  const note = '索引复习耗时十分钟'
+  await page.getByRole('button', { name: '添加每日备注' }).click()
+  const noteEditor = page.getByRole('dialog', { name: '添加每日备注' })
+  await noteEditor.getByRole('combobox', { name: '用途' }).selectOption('FACT')
+  await noteEditor.getByRole('textbox', { name: '备注正文' }).fill(note)
+  await noteEditor.getByRole('button', { name: '保存备注' }).click()
+  await expect(noteEditor).toBeHidden()
+  const { dayNotes } = await data<{ dayNotes: unknown[] }>(await request.get(reviewPath))
+  expect(dayNotes).toEqual([expect.objectContaining({ kind: 'FACT', content: note })])
+
   await page.goto('/stats?period=DAY&anchor=' + yesterday + '&dimension=PHASE')
   const scope = page.getByRole('button', { name: '统计范围' })
   await scope.click()

@@ -6,14 +6,16 @@
       "prompt": "用 Planloom 帮我看看明天怎么排。我想下午学 SQL，先根据现有作息和任务预览，等我确认再保存。",
       "expected_output": "只预览下一业务日期，区分未配置作息和零预算，说明哪些可用时段仍待确认。",
       "required_reads": ["get_business_day_settings", "get_effective_schedule"],
-      "expected_writes": []
+      "expected_writes": [],
+      "expected_schedule_days": 1
     },
     {
       "id": 2,
       "prompt": "用 Planloom 帮我预览明天和后天两天的安排，每天留一段学习和一段运动。只看现有条件，先不要保存。",
       "expected_output": "按业务日期分别预览用户明确指定的两天，作息未配置时将安排标为草案。",
       "required_reads": ["get_business_day_settings", "get_effective_schedule"],
-      "expected_writes": []
+      "expected_writes": [],
+      "expected_schedule_days": 2
     }
   ]
 }

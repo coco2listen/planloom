@@ -1,10 +1,8 @@
 import { expect } from '@playwright/test'
-import { data, test } from './isolated-server'
+import { businessDays, test } from './isolated-server'
 
 test('核心入口可直接打开，移动端和桌面端均无横向溢出', async ({ page, request }) => {
-  const { currentBusinessDay } = await data<{ currentBusinessDay: { businessDate: string } }>(
-    await request.get('/api/settings/business-day'),
-  )
+  const { currentBusinessDay } = await businessDays(request)
   const day = '/day/' + currentBusinessDay.businessDate
   for (const path of [day, day + '/review', '/rules', '/stats']) {
     await page.goto(path)

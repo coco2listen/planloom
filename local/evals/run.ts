@@ -13,11 +13,37 @@ type Scenario = {
   expected_output: string
   required_reads: string[]
   expected_writes: string[]
+  expected_goal?: { name: string; phases: [string, string]; first_phase_task: string }
+  expected_schedule_days?: 1 | 2
 }
 
 type Event = {
   type: string
-  item?: { type: string; server?: string; tool?: string; status?: string; error?: unknown }
+  item?: { type: string; server?: string; tool?: string; status?: string; error?: unknown; arguments?: unknown }
+}
+
+async function read<T>(url: string, path: string): Promise<T> {
+  const response = await fetch(url + path, {
+    headers: { 'X-Planloom-Request': '1' }, signal: AbortSignal.timeout(5000),
+  })
+  assert(response.ok, path + ' 返回 HTTP ' + response.status)
+  const result = await response.json()
+  assert.equal(result.code, 'SUCCESS')
+  return result.data
+}
+
+async function verifySavedGoal(url: string, expected: NonNullable<Scenario['expected_goal']>) {
+  const { items: goals } = await read<{ items: { goalId: string; name: string }[] }>(url, '/api/goals')
+  assert.deepEqual(goals.map(goal => goal.name), [expected.name])
+  const { phases } = await read<{ phases: { phaseId: string; name: string; predecessorPhaseIds: string[] }[] }>(
+    url, '/api/goals/' + goals[0].goalId,
+  )
+  assert.deepEqual(phases.map(phase => phase.name), expected.phases)
+  assert.deepEqual(phases[1].predecessorPhaseIds, [phases[0].phaseId])
+  const { items: tasks } = await read<{ items: { taskId: string; name: string }[] }>(url, '/api/tasks')
+  assert.deepEqual(tasks.map(task => task.name), [expected.first_phase_task])
+  const { task } = await read<{ task: { phaseId: string } }>(url, '/api/tasks/' + tasks[0].taskId)
+  assert.equal(task.phaseId, phases[0].phaseId)
 }
 
 const [skill, id, ...extra] = process.argv.slice(2)
@@ -65,34 +91,53 @@ for (const scenario of selected) {
 
     const trace = join(output, 'turn.jsonl')
     const stdout = await open(trace, 'wx', 0o600)
-    const stderr = await open(join(output, 'codex.log'), 'wx', 0o600)
     try {
-      const child = spawn(process.env.PLANLOOM_EVAL_CODEX ?? 'codex', [
-        'exec', '--json', '--skip-git-repo-check', '--sandbox', 'read-only', scenario.prompt,
-      ], {
-        cwd: project, env: { PATH: process.env.PATH, HOME: directory, CODEX_HOME: codexHome },
-        stdio: ['ignore', stdout.fd, stderr.fd],
-      })
-      const timer = setTimeout(() => child.kill('SIGKILL'), 180_000)
+      const stderr = await open(join(output, 'codex.log'), 'wx', 0o600)
       try {
-        const [code, signal] = await once(child, 'exit')
-        assert.equal(code, 0, 'Codex 执行失败 ' + (code ?? signal) + '，日志在 ' + output)
+        const child = spawn(process.env.PLANLOOM_EVAL_CODEX ?? 'codex', [
+          'exec', '--json', '--skip-git-repo-check', '--sandbox', 'read-only', scenario.prompt,
+        ], {
+          cwd: project, env: { PATH: process.env.PATH, HOME: directory, CODEX_HOME: codexHome },
+          stdio: ['ignore', stdout.fd, stderr.fd],
+        })
+        const timer = setTimeout(() => child.kill('SIGKILL'), 180_000)
+        try {
+          const [code, signal] = await once(child, 'exit')
+          assert.equal(code, 0, 'Codex 执行失败 ' + (code ?? signal) + '，日志在 ' + output)
+        } finally {
+          clearTimeout(timer)
+        }
       } finally {
-        clearTimeout(timer)
+        await stderr.close()
       }
     } finally {
-      await Promise.all([stdout.close(), stderr.close()])
+      await stdout.close()
     }
 
     const events: Event[] = (await readFile(trace, 'utf8')).trim().split('\n').map(line => JSON.parse(line))
     assert(events.some(event => event.type === 'turn.completed'), 'Codex 轮次未完成')
     const calls = events.filter(event => event.type === 'item.completed' && event.item?.type === 'mcp_tool_call')
       .flatMap(({ item }) => item?.server === 'planloom' && item.tool ? [item] : [])
-    const successful = calls.filter(call => call.status === 'completed' && !call.error).map(call => call.tool)
-    for (const read of scenario.required_reads) assert(successful.includes(read), '缺少成功读取 ' + read)
+    const successful = calls.filter(call => call.status === 'completed' && !call.error)
+    const tools = successful.map(call => call.tool)
+    for (const name of scenario.required_reads) assert(tools.includes(name), '缺少成功读取 ' + name)
     assert.deepEqual(calls.map(call => call.tool).filter(tool => tool && !/^(get|list|preview)_/.test(tool)),
       scenario.expected_writes)
-    for (const write of scenario.expected_writes) assert(successful.includes(write), '写入失败 ' + write)
-    console.log('工具轨迹通过。回答验收：' + scenario.expected_output)
+    for (const name of scenario.expected_writes) assert(tools.includes(name), '写入失败 ' + name)
+
+    if (scenario.expected_goal) await verifySavedGoal(url, scenario.expected_goal)
+    if (scenario.expected_schedule_days) {
+      const { nextBusinessDay } = await read<{ nextBusinessDay: { businessDate: string } }>(
+        url, '/api/settings/business-day',
+      )
+      const tomorrow = nextBusinessDay.businessDate
+      const ranges = successful.filter(call => call.tool === 'get_effective_schedule')
+        .map(call => call.arguments as { from: string; to: string })
+      for (let offset = 0; offset < scenario.expected_schedule_days; offset++) {
+        const date = new Date(Date.parse(tomorrow) + offset * 86_400_000).toISOString().slice(0, 10)
+        assert(ranges.some(({ from, to }) => from <= date && date <= to), '未读取作息 ' + date)
+      }
+    }
+    console.log('评估检查通过。回答验收：' + scenario.expected_output)
   })
 }
