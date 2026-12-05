@@ -342,8 +342,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         if (item.getKind() == PlanItemKind.REVIEW && review != null) {
             long sequenceId = id(review.reviewSequenceId());
             ReviewSequenceFacts facts = reviewRounds.reference(sequenceId);
-            boolean knownRound = facts != null && review.round() <= facts.intervalDays().size();
-            if (knownRound && (taskId == null || Objects.equals(id(taskId), facts.taskId()))) {
+            if (matchesReview(facts, review.round(), taskId)) {
                 item.setReviewSequenceId(sequenceId);
                 item.setReviewRound(review.round());
                 item.setTaskId(facts.taskId());
@@ -354,6 +353,13 @@ public class DayPlanServiceImpl implements DayPlanService {
             }
         }
         throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "计划项类型与关联内容不匹配");
+    }
+
+    private static boolean matchesReview(ReviewSequenceFacts sequence, int round, String taskId) {
+        if (sequence == null || round > sequence.intervalDays().size()) {
+            return false;
+        }
+        return taskId == null || Objects.equals(id(taskId), sequence.taskId());
     }
 
     private TaskReferenceFacts taskFact(Long taskId) {
