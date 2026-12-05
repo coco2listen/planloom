@@ -13,12 +13,6 @@ import java.util.List;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/**
- * MCP 创建目标及初始路线。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Builder
 @Jacksonized
 public record CreateGoalDTO(

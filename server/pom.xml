@@ -104,7 +104,6 @@
         <configuration>
           <compilerArgs>
             <arg>-Xlint:all</arg>
-            <!-- 运行时框架注解无需由 Lombok 处理，保留其他 javac 警告。 -->
             <arg>-Xlint:-processing</arg>
           </compilerArgs>
           <annotationProcessorPaths>
@@ -150,7 +149,6 @@
         <artifactId>maven-pmd-plugin</artifactId>
         <version>3.21.2</version>
         <configuration>
-          <!-- p3c 规则使用 PMD 6 API，Java 19 preview 解析器支持仓库中用到的模式匹配。 -->
           <targetJdk>19-preview</targetJdk>
           <includeTests>true</includeTests>
           <linkXRef>false</linkXRef>
@@ -174,7 +172,6 @@
           </execution>
         </executions>
         <dependencies>
-          <!-- 让 PMD 6 的类型解析读取 Java 25 class 文件。 -->
           <dependency>
             <groupId>org.ow2.asm</groupId>
             <artifactId>asm</artifactId>

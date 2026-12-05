@@ -9,12 +9,6 @@ import jakarta.validation.constraints.Pattern;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/**
- * 记录计划外活动本次结果，可同时完成关联任务。
- *
- * @author silas
- * @since 2026-12-02
- */
 @Builder
 @Jacksonized
 public record RecordActivityResultDTO(

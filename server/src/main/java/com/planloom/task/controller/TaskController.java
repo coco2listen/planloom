@@ -52,35 +52,19 @@ import static com.planloom.common.web.ListQueryParameters.enumValue;
 import static com.planloom.common.web.ListQueryParameters.enumList;
 import static com.planloom.common.web.ListQueryParameters.invalid;
 
-/**
- * 任务创建和组合筛选的渠道入口。
- *
- * @author silas
- * @since 2026-11-20
- */
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class TaskController {
-    /** 名称过滤的最大长度。 */
     private static final int MAX_QUERY_LENGTH = 200;
-    /** URL 中允许的资源标识格式。 */
     private static final Pattern ID_PATTERN = Pattern.compile("[0-9]{1,19}");
 
-    /** URL 中状态过滤的参数名。 */
     private static final String STATUS = "status";
 
     private final TaskService tasks;
     private final TaskQueryService queries;
     private final TaskCompletionService completion;
 
-    /**
-     * 通过 MCP 创建具备父子、依赖或归属关系的任务。
-     *
-     * @param request 任务属性与关系
-     * @return 已创建任务
-     * @throws BusinessException 引用或图的校验失败时
-     */
     @PostMapping("/tasks")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<TaskVO> createTask(
@@ -89,13 +73,6 @@ public class TaskController {
         return Result.success(tasks.create(request));
     }
 
-    /**
-     * 从 Web 创建根任务。
-     *
-     * @param request 根任务字段
-     * @return 已创建任务
-     * @throws BusinessException 活动标签不可用时
-     */
     @PostMapping("/tasks/root")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<TaskVO> createRootTask(
@@ -104,13 +81,6 @@ public class TaskController {
         return Result.success(tasks.createRoot(request));
     }
 
-    /**
-     * 读取去重后的任务列表。
-     *
-     * @param query HTTP 查询参数
-     * @return 任务列表
-     * @throws BusinessException 筛选参数格式或组合不合法时
-     */
     @GetMapping("/tasks")
     public Result<TaskListVO> listTasks(
         @RequestParam MultiValueMap<String, String> query) {
@@ -139,26 +109,11 @@ public class TaskController {
         return Result.success(tasks.list(filters));
     }
 
-    /**
-     * 聚合读取任务详情。
-     *
-     * @param taskId 任务标识
-     * @return 任务及其关系和操作状态
-     * @throws BusinessException 任务不存在
-     */
     @GetMapping("/tasks/{taskId}")
     public Result<TaskDetailVO> getTaskDetail(@PathVariable String taskId) {
         return Result.success(queries.detail(taskId(taskId)));
     }
 
-    /**
-     * 查询候选任务的真实执行事实及有效备注。
-     *
-     * @param taskId 任务标识
-     * @param query 日期、字面文本及分页条件
-     * @return 匹配的执行载体
-     * @throws BusinessException 任务不存在或查询无效
-     */
     @GetMapping("/tasks/{taskId}/execution-facts")
     public Result<TaskExecutionFactsPageVO> searchTaskExecutionFacts(
         @PathVariable String taskId,
@@ -167,15 +122,6 @@ public class TaskController {
         return Result.success(tasks.searchExecutionFacts(taskId(taskId), query));
     }
 
-    /**
-     * Web 分页读取任务的有效执行历史，业务日内保持完整。
-     *
-     * @param taskId 任务标识
-     * @param before 上一页返回的游标
-     * @param limit 每页业务日期数量
-     * @return 该页历史、记录天数及后续游标
-     * @throws BusinessException 游标无效或任务不存在
-     */
     @GetMapping("/tasks/{taskId}/execution-history")
     public Result<TaskExecutionHistoryPageVO> listTaskExecutionHistory(
         @PathVariable String taskId,
@@ -185,14 +131,6 @@ public class TaskController {
         return Result.success(tasks.executionHistory(taskId(taskId), before, limit));
     }
 
-    /**
-     * 修改任务属性与结构。
-     *
-     * @param taskId 任务标识
-     * @param request 待合并的属性和结构
-     * @return 原操作标识及当前任务
-     * @throws BusinessException 字段锁定、结构冲突或图不合法
-     */
     @PatchMapping("/tasks/{taskId}")
     public Result<TaskVO> updateTask(
         @PathVariable String taskId,
@@ -201,14 +139,6 @@ public class TaskController {
         return Result.success(tasks.update(taskId(taskId), request));
     }
 
-    /**
-     * 修改 Web 可编辑的任务属性与执行详情。
-     *
-     * @param taskId 任务标识
-     * @param request 待合并的属性
-     * @return 原操作标识及当前任务
-     * @throws BusinessException 字段锁定或写入请求不合法
-     */
     @PatchMapping("/tasks/{taskId}/details")
     public Result<TaskVO> updateTaskDetails(
         @PathVariable String taskId,
@@ -217,106 +147,54 @@ public class TaskController {
         return Result.success(tasks.updateDetails(taskId(taskId), request));
     }
 
-    /**
-     * 暂停任务。
-     *
-     * @param taskId 任务标识
-     * @return 写入后的任务
-     * @throws BusinessException 状态转换或版本不合法
-     */
     @PostMapping("/tasks/{taskId}/pause")
     public Result<TaskVO> pauseTask(@PathVariable String taskId) {
         return Result.success(tasks.transition(taskId(taskId), TaskAction.PAUSE));
     }
 
-    /**
-     * 恢复暂停的任务。
-     *
-     * @param taskId 任务标识
-     * @return 写入后的任务
-     * @throws BusinessException 状态转换或版本不合法
-     */
     @PostMapping("/tasks/{taskId}/resume")
     public Result<TaskVO> resumeTask(@PathVariable String taskId) {
         return Result
             .success(tasks.transition(taskId(taskId), TaskAction.RESUME));
     }
 
-    /**
-     * 取消任务。
-     *
-     * @param taskId 任务标识
-     * @return 写入后的任务
-     * @throws BusinessException 状态转换或版本不合法
-     */
     @PostMapping("/tasks/{taskId}/cancel")
     public Result<TaskVO> cancelTask(@PathVariable String taskId) {
         return Result
             .success(tasks.transition(taskId(taskId), TaskAction.CANCEL));
     }
 
-    /**
-     * 将已取消任务恢复为待办。
-     *
-     * @param taskId 任务标识
-     * @return 写入后的任务
-     * @throws BusinessException 状态转换或版本不合法
-     */
     @PostMapping("/tasks/{taskId}/restore")
     public Result<TaskVO> restoreTask(@PathVariable String taskId) {
         return Result
             .success(tasks.transition(taskId(taskId), TaskAction.RESTORE));
     }
 
-    /**
-     * @param taskId 任务标识
-     * @return 任务完成预览
-     */
     @PostMapping("/tasks/{taskId}/complete/preview")
     public Result<TaskCompletionPreviewVO> previewTaskCompletion(@PathVariable String taskId) {
         return Result.success(completion.preview(taskId(taskId)));
     }
 
-    /**
-     * @param taskId 任务标识
-     * @return 任务完成确认结果
-     */
     @PostMapping("/tasks/{taskId}/complete")
     public Result<TaskCompletionResultVO> completeTask(@PathVariable String taskId) {
         return Result.success(completion.complete(taskId(taskId)));
     }
 
-    /**
-     * @param taskId 任务标识
-     * @return 撤销完成的预览
-     */
     @PostMapping("/tasks/{taskId}/undo-completion/preview")
     public Result<TaskCompletionUndoPreviewVO> previewTaskCompletionUndo(@PathVariable String taskId) {
         return Result.success(completion.previewUndo(taskId(taskId)));
     }
 
-    /**
-     * @param taskId 任务标识
-     * @return 恢复待办的任务
-     */
     @PostMapping("/tasks/{taskId}/undo-completion")
     public Result<TaskVO> undoTaskCompletion(@PathVariable String taskId) {
         return Result.success(completion.undo(taskId(taskId)));
     }
 
-    /**
-     * @param taskId 任务标识
-     * @return 归档后的任务
-     */
     @PostMapping("/tasks/{taskId}/archive")
     public Result<TaskVO> archiveTask(@PathVariable String taskId) {
         return Result.success(completion.setArchived(taskId(taskId), true));
     }
 
-    /**
-     * @param taskId 任务标识
-     * @return 取消归档后的任务
-     */
     @PostMapping("/tasks/{taskId}/unarchive")
     public Result<TaskVO> unarchiveTask(@PathVariable String taskId) {
         return Result.success(completion.setArchived(taskId(taskId), false));

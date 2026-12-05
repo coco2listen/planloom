@@ -13,12 +13,6 @@ import java.util.List;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/**
- * MCP 创建任务，包括父任务、依赖与根任务的目标归属。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Builder
 @Jacksonized
 public record CreateTaskDTO(

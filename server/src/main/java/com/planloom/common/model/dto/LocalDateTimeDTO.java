@@ -8,12 +8,6 @@ import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import org.openapitools.jackson.nullable.JsonNullable;
 
-/**
- * 本地日期时间及用于消歧的偏移。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Builder
 @Jacksonized
 public record LocalDateTimeDTO(

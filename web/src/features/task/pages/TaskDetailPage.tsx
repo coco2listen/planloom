@@ -309,7 +309,6 @@ function monthDay(date: string) {
 }
 
 function localTime(instant: string) {
-  // 服务按该条记录的业务时区返回偏移，直接显示记录的当地时刻。
   return instant.slice(11, 16);
 }
 

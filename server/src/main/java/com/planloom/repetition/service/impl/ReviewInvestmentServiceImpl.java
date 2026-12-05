@@ -15,12 +15,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 汇总正式、计划外和共享覆盖引用，保留时段原有归属与 UTC 时刻。
- *
- * @author silas
- * @since 2026-12-03
- */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)

@@ -60,16 +60,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 统一创建任务、校验整批关系并记录初始归属区间。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Service
 @RequiredArgsConstructor
 public class TaskServiceImpl implements TaskService {
-    /** 与 OpenAPI、MCP 一致，排除 Unicode 空白、C0/C1 控制符和 BOM。 */
     private static final Pattern DEPENDENCY_REASON_TEXT = Pattern.compile(
         "[^\\u0000-\\u0020\\u007f-\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]");
 
@@ -400,12 +393,6 @@ public class TaskServiceImpl implements TaskService {
             problem -> problem.setFieldErrors(List.of(new FieldError(field, "字段已锁定"))));
     }
 
-    /**
-     * 已规范化的任务关系变更。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     private record RelationEdits(Long parent, List<TaskDependency> oldEdges,
         List<TaskDependencyDTO> nextEdges) {
     }

@@ -19,12 +19,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 对计划外活动永久删除进行纯读预览与事务内复核。
- *
- * @author silas
- * @since 2026-11-21
- */
 @Service
 @RequiredArgsConstructor
 public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDeletionService {

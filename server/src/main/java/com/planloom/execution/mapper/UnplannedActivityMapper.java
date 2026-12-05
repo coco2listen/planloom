@@ -6,12 +6,6 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
 
-/**
- * 持久化未纳入正式计划的活动记录。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Mapper
 public interface UnplannedActivityMapper extends BaseMapper<UnplannedActivity> {
     @Update("UPDATE unplanned_activity SET task_name = #{name} WHERE task_id = #{id}")

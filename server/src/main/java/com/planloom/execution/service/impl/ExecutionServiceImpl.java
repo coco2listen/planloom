@@ -132,28 +132,14 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 
-/**
- * 维护执行层与计划外活动，并在写事务中校验全局计时及执行时段冲突。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ExecutionServiceImpl implements ExecutionService {
     private static final String SLEEP_CODE = "SLEEP";
-    /** 计划项承载外键列。 */
     private static final String PLAN_ITEM_ID_COLUMN = "plan_item_id";
-    /** 计划外活动承载外键列。 */
     private static final String ACTIVITY_ID_COLUMN = "unplanned_activity_id";
-    /**
-     * 执行时段单独作废时持久化的作废来源。
-     */
     private static final String SELF_VOIDED = "SELF";
-    /**
-     * 时段随计划外活动作废时持久化的作废来源。
-     */
     private static final String ACTIVITY_VOIDED = "ACTIVITY";
 
     private final BusinessDayService days;
@@ -1185,9 +1171,6 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
     }
 
-    /**
-     * 按用户提交的计时标识确认是否仍可切换，避免停止期间由其他操作开启的计时。
-     */
     private void bindRunningTimer(ExecutionSegment active, String boundId, ProblemCode whenMissing) {
         if (boundId == null && active != null) {
             throw timerConflict(whenMissing, active);
@@ -1319,7 +1302,6 @@ public class ExecutionServiceImpl implements ExecutionService {
     }
 
     private static Boolean timerPaused(List<ExecutionSegment> records) {
-        // 手工补录和修改实际时刻不改变最后一次计时操作的结果。
         return records.stream()
             .filter(segment -> segment.getTimerPaused() != null)
             .max(Comparator.comparing(ExecutionSegment::getId))
@@ -1608,17 +1590,11 @@ public class ExecutionServiceImpl implements ExecutionService {
             now);
     }
 
-    /**
-     * 客户端按分钟回传未更改的时刻时，保留原有秒和毫秒。
-     */
     private static Instant keepOriginalPrecision(Instant submitted, long originalMillis) {
         Instant original = Instant.ofEpochMilli(originalMillis);
         return submitted.equals(original.truncatedTo(ChronoUnit.MINUTES)) ? original : submitted;
     }
 
-    /**
-     * 时段按开始时刻归入业务日，结束可跨日且不得晚于本次操作时刻。
-     */
     private static SegmentRange validateRange(Instant start, Instant end, Day day, Instant now) {
         if (start.isBefore(day.start()) || !start.isBefore(day.end())) {
             throw BusinessException.legacyUnprocessableContent(START_OUTSIDE_BUSINESS_DATE, "开始时刻须属于记录的业务日期");
@@ -1645,12 +1621,6 @@ public class ExecutionServiceImpl implements ExecutionService {
         return ids.nextId(record).longValue();
     }
 
-    /**
-     * 解析后的执行时段范围，计时中可没有结束时刻。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     private record SegmentRange(Instant start, Instant end) {
     }
 }

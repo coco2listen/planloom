@@ -7,7 +7,6 @@ import { router } from './app/router';
 import { queryClient } from './app/providers';
 import './styles/main.css';
 
-// Portal 下的控件也按本次输入方式开合，键盘接管时立即结束过渡。
 function trackInput(event: Event) {
   if (!event.isTrusted) return;
   const input = event.type === 'keydown' ? 'keyboard' : 'pointer';

@@ -6,29 +6,11 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
 
-/**
- * 任务归属引用所需的目标路线摘要。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Mapper
 public interface GoalAttributionMapper {
-    /**
-     * 批量读取目标的名称和状态。
-     *
-     * @param ids 目标标识 JSON 列表
-     * @return 目标摘要
-     */
     @Select("SELECT id, name, status FROM goal WHERE id IN (SELECT value FROM json_each(#{ids}))")
     List<GoalRow> goals(String ids);
 
-    /**
-     * 批量读取指定阶段及其所属目标。
-     *
-     * @param ids 阶段标识 JSON 列表
-     * @return 阶段摘要
-     */
     @Select("SELECT id, goal_id, name, status FROM phase WHERE id IN (SELECT value FROM json_each(#{ids}))")
     List<PhaseRow> phases(String ids);
 

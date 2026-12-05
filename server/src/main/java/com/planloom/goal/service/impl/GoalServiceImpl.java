@@ -56,17 +56,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 保存初始目标路线并按当前业务时刻读取目标。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class GoalServiceImpl implements GoalService {
-    /** 分批聚合读取的每批目标数量上限。 */
     private static final int STATS_BATCH_SIZE = 1000;
 
     private final GoalMapper mapper;

@@ -4,12 +4,6 @@ import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import org.springframework.http.HttpStatus;
 
-/**
- * 日计划的 ID 解析及溢出诊断。
- *
- * @author silas
- * @since 2026-11-29
- */
 public final class DayPlanIds {
     private DayPlanIds() {}
 

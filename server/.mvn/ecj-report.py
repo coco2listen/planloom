@@ -30,7 +30,6 @@ def write_preferences(extension, compile_classpath, prefs, include_unchecked_nul
             class_names.update(archive.namelist())
 
     with prefs.open("w") as output:
-        # JDT LS 与 ECJ 批处理模式的默认检查级别有差异。
         print("org.eclipse.jdt.core.compiler.problem.redundantSuperinterface=warning", file=output)
         for option in ("missingSerialVersion", "unusedLambdaParameter", "unhandledWarningToken", "forbiddenReference"):
             print(f"org.eclipse.jdt.core.compiler.problem.{option}=ignore", file=output)
@@ -40,7 +39,6 @@ def write_preferences(extension, compile_classpath, prefs, include_unchecked_nul
             candidates = definitions[f"java.compile.nullAnalysis.{option}"]["default"]
             annotation = next(name for name in candidates if name.replace(".", "/") + ".class" in class_names)
             print(f"org.eclipse.jdt.core.compiler.annotation.{option}={annotation}", file=output)
-        # JDT LS 会在 automatic 模式下设置这些选项。
         for option in ("nullReference", "potentialNullReference", "nullSpecViolation", "nullAnnotationInferenceConflict"):
             print(f"org.eclipse.jdt.core.compiler.problem.{option}=warning", file=output)
         print("org.eclipse.jdt.core.compiler.problem.syntacticNullAnalysisForFields=enabled", file=output)

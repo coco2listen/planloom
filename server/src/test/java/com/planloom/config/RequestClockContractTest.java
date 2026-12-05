@@ -25,12 +25,6 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
-/**
- * 通过业务日期读取入口观察同一请求的采样次数和跨日结果。
- *
- * @author silas
- * @since 2026-11-29
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -69,12 +63,6 @@ class RequestClockContractTest {
         return response.at("/data/currentBusinessDay/businessDate").asString();
     }
 
-    /**
-     * 使用跨过日界的两个相邻源采样。
-     *
-     * @author silas
-     * @since 2026-11-29
-     */
     @TestConfiguration(proxyBeanMethods = false)
     static class ClockFixture {
         @Bean

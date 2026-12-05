@@ -12,12 +12,6 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 
-/**
- * RFC 9457 错误响应及当前业务使用的类型化细节。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Getter
 @Setter
 @RequiredArgsConstructor

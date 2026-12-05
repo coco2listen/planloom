@@ -19,39 +19,20 @@ import org.sqlite.SQLiteErrorCode;
 import org.sqlite.SQLiteException;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 验证含执行记录的规划空间升级后仍保留计时约束与物化归属。
- *
- * @author silas
- * @since 2026-11-27
- */
 class ExecutionMigrationTest {
-    /** 首个作息例外的夹具标识。 */
     private static final int FIRST_EXCEPTION = 1;
-    /** 第二个作息例外的夹具标识。 */
     private static final int SECOND_EXCEPTION = 2;
-    /** 两个例外共有的初始修订。 */
     private static final int INITIAL_REVISION = 0;
-    /** 首个例外独有的修订。 */
     private static final int FIRST_EXCEPTION_REVISION = 1;
-    /** 第二个例外独有的修订。 */
     private static final int SECOND_EXCEPTION_REVISION = 2;
-    /** 两个例外均未拥有的修订。 */
     private static final int ABSENT_REVISION = 3;
-    /** 时段夹具所在业务日的起点。 */
     private static final int DAY_START = 100;
-    /** 时段夹具所在业务日的终点。 */
     private static final int DAY_END = 200;
-    /** 已结束时段的起点。 */
     private static final int ENDED_START = 110;
-    /** 已结束时段的终点。 */
     private static final int ENDED_END = 120;
-    /** 运行中时段的起点。 */
     private static final int RUNNING_START = 155;
-    /** 从最短时段、邻接、越过运行起点到跨业务日和仍在运行。 */
     private static final List<Integer> SEGMENT_LENGTHS = List.of(1, 2, ENDED_END - ENDED_START,
         RUNNING_START - ENDED_END, RUNNING_START - ENDED_END + 1, DAY_END - DAY_START, DAY_END, 0);
-    /** 覆盖业务日边界及两个有效时段两侧的起点。 */
     private static final List<Integer> SEGMENT_STARTS = List.of(DAY_START, ENDED_START - 1, ENDED_START,
         (ENDED_START + ENDED_END) / 2, ENDED_END - 1, ENDED_END, RUNNING_START - 1, RUNNING_START, RUNNING_START + 1,
         DAY_END - 1);

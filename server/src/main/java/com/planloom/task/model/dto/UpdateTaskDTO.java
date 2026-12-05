@@ -12,12 +12,6 @@ import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import org.openapitools.jackson.nullable.JsonNullable;
 
-/**
- * MCP 提交的任务属性、父子及依赖修改。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Builder
 @Jacksonized
 public record UpdateTaskDTO(
@@ -37,11 +31,6 @@ public record UpdateTaskDTO(
     JsonNullable<@Pattern(regexp = "^[0-9]{1,19}$") String> phaseId,
     List<@NotNull @Valid TaskDependencyDTO> dependencies) {
 
-    /**
-     * 取出两种编辑入口共享的属性。
-     *
-     * @return 待合并的属性
-     */
     public UpdateTaskDetailsDTO details() {
         return new UpdateTaskDetailsDTO(name, description, activityTagId, priority, dueDate,
             estimatedMinutes, completionCriteria, executionScope, waitingFor, materials, steps, needsReview);

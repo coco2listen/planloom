@@ -23,26 +23,12 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/**
- * 任务结构在调用方的写事务中按完整变更后图校验并写入。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Service
 @RequiredArgsConstructor
 public class TaskGraphService {
     private final TaskGraphMapper graph;
     private final TaskMapper tasks;
 
-    /**
-     * 一次应用父任务变更与依赖变更。调用方先校验引用，并为新任务写入节点。
-     *
-     * @param parents 每个变更任务的新父节点，可清空
-     * @param dependencies 将要写入的依赖
-     * @param replacedSources 要整体替换依赖的任务
-     * @throws BusinessException 拟议父子图或依赖图不满足约束
-     */
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
     public void apply(List<ParentChange> parents, List<TaskDependency> dependencies, Set<Long> replacedSources) {
         if (TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {

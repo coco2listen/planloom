@@ -6,12 +6,6 @@ import com.planloom.common.exception.FieldError;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 
-/**
- * 执行与删除入口共用的记录标识解析。
- *
- * @author silas
- * @since 2026-11-29
- */
 public final class RecordIds {
     private RecordIds() {}
 

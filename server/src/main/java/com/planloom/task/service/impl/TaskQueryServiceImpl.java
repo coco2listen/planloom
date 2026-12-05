@@ -95,20 +95,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 从同一读事务的批量事实组装并筛选平铺任务。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class TaskQueryServiceImpl implements TaskQueryService {
-    /** 任务详情展示的最近执行日期数。 */
     private static final int RECENT_EXECUTION_DAYS = 7;
 
-    /** 业务日期范围包含今天在内连续七日。 */
     private static final int LAST_WEEK_OFFSET = 6;
 
     private final TaskMapper tasks;
@@ -591,12 +583,6 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         return new TaskListVO(rows, rows.size());
     }
 
-    /**
-     * 通过列表筛选的任务及其当前读取事实。
-     *
-     * @author silas
-     * @since 2026-11-25
-     */
     private record MatchedTask(TaskCatalogRow task, List<Assignment> attributions, boolean started,
         List<NotSchedulableReason> reasons) {
     }
@@ -627,7 +613,6 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             return candidateIds;
         }
 
-        // 子任务的执行事实可以使通过筛选的祖先标记为已开始。
         Map<Long, List<TaskCatalogRow>> children = records.values().stream().filter(row -> row.parentId() != null)
             .collect(Collectors.groupingBy(TaskCatalogRow::parentId));
         Set<Long> covered = new HashSet<>(candidateIds);

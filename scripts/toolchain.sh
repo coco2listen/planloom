@@ -15,7 +15,6 @@ planloom_prepare_toolchain() {
   npm_version=$("$npm_path" --version) || planloom_toolchain_fail "无法运行 npm：$npm_path"
   printf 'Node %s (%s)\nnpm %s (%s)\n' "$node_version" "$node_path" "$npm_version" "$npm_path"
 
-  # macOS 的交互式 shell 可能由 jenv 选中了其他 JDK。
   jdk=${PLANLOOM_VERIFY_JAVA_HOME:-}
   if [[ -z "$jdk" && -x /usr/libexec/java_home ]]; then
     jdk=$(/usr/libexec/java_home -v 25 2>/dev/null) || jdk=

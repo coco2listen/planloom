@@ -7,7 +7,6 @@
       task.materials, task.steps, task.needs_review, task.status, task.completed_business_date,
       task.archived_at, task.created_at, task.updated_at, task.waiting_for
   </sql>
-  <!-- 单次遍历计算各任务及祖先状态，避免逐行查询父节点。 -->
   <sql id="hierarchyChildren">
     SELECT child.id, tree.root_id, child.status,
       tree.blocked_ancestor OR tree.status IN ('PAUSED', 'CANCELLED')

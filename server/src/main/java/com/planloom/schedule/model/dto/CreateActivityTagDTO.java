@@ -8,12 +8,6 @@ import jakarta.validation.constraints.Size;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/**
- * 自定义活动标签的创建参数。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Builder
 @Jacksonized
 public record CreateActivityTagDTO(

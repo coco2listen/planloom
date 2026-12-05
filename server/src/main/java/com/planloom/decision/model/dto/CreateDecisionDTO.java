@@ -11,12 +11,6 @@ import java.util.List;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/**
- * 经 MCP 创建决策及其关联与依赖。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Builder
 @Jacksonized
 public record CreateDecisionDTO(

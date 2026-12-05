@@ -13,11 +13,9 @@ export function useAppShell(enabled: boolean, includeRunningTimer: boolean) {
     enabled,
     refetchInterval: 3000,
   });
-  // 切换顶栏投影期间沿用最近一次成功读取的计数，直到新投影读回。
   const other = client.getQueryState<AppShellVO>(['app-shell', !includeRunningTimer]);
   return {
     data: other && other.dataUpdatedAt > dataUpdatedAt ? other.data : data,
-    // 顶栏缓存仍可显示，计时信号失败时改读原日计划，恢复后只轮询顶栏。
     runningTimerRevision: isError ? undefined : data?.runningTimerRevision,
     legacyTimer: includeRunningTimer && (isError || (data !== undefined && data.runningTimerRevision === undefined)),
   };

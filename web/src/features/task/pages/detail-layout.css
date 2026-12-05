@@ -1,4 +1,3 @@
-/* L1 uses the goal detail reading width and a shared, quiet sidebar surface. */
 body:has(.task-detail-page) { background: var(--color-background); }
 .task-detail-page.page-frame {
   --detail-paper: #fcfbfa;
@@ -86,7 +85,6 @@ body:has(.task-detail-page) { background: var(--color-background); }
 .task-detail-empty { border: 0; padding-inline: 0; }
 .task-action-blockers .button { width: 100%; justify-content: start; }
 
-/* R4 separates hierarchy from the ordered chain of direct dependencies. */
 .task-dependency-chain { list-style: none; margin: 6px 0 8px 5px; padding: 0 0 0 17px; border-inline-start: 1px solid var(--detail-line); display: grid; gap: 15px; }
 .task-dependency-chain > li { position: relative; min-width: 0; }
 .task-dependency-chain > li::before { content: ""; position: absolute; inset-inline-start: -22px; top: 8px; width: 9px; height: 9px; background: var(--color-page-day-background); border: 1px solid var(--detail-accent); border-radius: 50%; }

@@ -17,7 +17,6 @@ local/evals/.runs/
 __pycache__/
 *.py[cod]
 
-# Archived design and ideation files may remain in existing working copies.
 /docs/design/frontend/planloom.fig
 /docs/design/frontend/prompts/goal-detail.md
 /docs/design/frontend/prompts/goal-detail-replica.md

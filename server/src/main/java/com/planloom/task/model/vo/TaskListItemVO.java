@@ -16,12 +16,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * 任务列表中的一行。
- *
- * @author silas
- * @since 2026-11-20
- */
 public record TaskListItemVO(
     String taskId, String name, @JsonInclude(ALWAYS) PreviewRefVO parent, TaskStatus status, boolean archived,
     boolean started, List<TaskListAttributionVO> attributions, @JsonInclude(ALWAYS) ActivityTagRefVO activityTag,

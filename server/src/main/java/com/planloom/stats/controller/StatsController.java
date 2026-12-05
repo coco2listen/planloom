@@ -21,33 +21,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 供 Web 和 MCP 读取相同统计事实的接口。
- *
- * @author silas
- * @since 2026-11-21
- */
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class StatsController {
-    /** 只接受业务日期的标准四位年格式。 */
     private static final Pattern BUSINESS_DATE = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
-    /** 允许的统计范围参数。 */
     private static final Pattern FILTER = Pattern.compile("ALL|UNASSIGNED|[0-9]{1,19}");
 
     private final StatsService stats;
 
-    /**
-     * 读取指定范围的统计聚合。
-     *
-     * @param period 要查看的周期粒度
-     * @param anchor 定位周期的业务日期
-     * @param dimension 目标或活动类别维度
-     * @param filter 全量、未归属或分类对象
-     * @return 统计页面的数据
-     * @throws BusinessException 参数不合法或引用的对象不存在
-     */
     @GetMapping("/stats")
     public Result<StatsVO> getStats(
         @RequestParam(required = false) String period,

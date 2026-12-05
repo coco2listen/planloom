@@ -68,7 +68,6 @@ export function dayTimelineEntries(items: DayPlanItemVO[], schedule: ScheduleTra
     .sort((a, b) => Date.parse(a.timeRange.startAt) - Date.parse(b.timeRange.startAt));
   for (const slot of schedule) {
     if (!slot.fixedOccupation && slot.activityTag.category === 'TASK') continue;
-    // 正式计划项占用的部分已有卡片，作息只显示剩余时段。
     entries.push(...uncoveredSchedule(slot, lifeItems));
   }
   for (const slot of free) entries.push({ kind: 'free', range: slot, slots: [slot] });
@@ -119,7 +118,6 @@ export function OrderedDayTimeline({ entries, zone, selectedId, selectedSchedule
   onKeyDown?: KeyboardEventHandler<HTMLElement>;
 }) {
   return <aside aria-label="业务日期时间轴" onKeyDown={onKeyDown}>
-    {/* ReUI Timeline D 的竖向节点与分隔线随业务行高度排列。 */}
     <ol className="day-ordered-timeline" data-slot="timeline" role="list">
       {entries.map(entry => {
         const item = entry.kind === 'task' ? entry.item : undefined;

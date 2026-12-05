@@ -15,12 +15,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 按承载项批量查询有效达标及对应序列的撤销条件。
- *
- * @author silas
- * @since 2026-11-21
- */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)

@@ -119,7 +119,6 @@ export function TaskListPage({ search, change }: {
     }
     link.focus({ preventScroll: true });
     const rect = link.getBoundingClientRect();
-    // 向外取整，避免浏览器忽略不足 1 像素的裁切。
     const clipped = rect.top < 0 ? Math.floor(rect.top) : Math.ceil(rect.bottom - window.innerHeight);
     if (rect.top < 0 || clipped > 0) window.scrollBy({ top: clipped, behavior: 'instant' });
   }

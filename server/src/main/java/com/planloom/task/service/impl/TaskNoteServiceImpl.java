@@ -20,12 +20,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 事务内维护任务和内部阶段的备注正文。
- *
- * @author silas
- * @since 2026-12-03
- */
 @Service
 @RequiredArgsConstructor
 public class TaskNoteServiceImpl implements TaskNoteService {

@@ -79,7 +79,6 @@
 .stats-composition .stats-legend { margin: 0; }
 .stats-composition small { margin-inline-start: auto; }
 .stats-trend-plot { position: relative; min-width: 0; height: 204px; }
-/* 缩窄容器后，绘图区约束暂留的旧尺寸，并留出键盘焦点环。 */
 .stats-main-plot, .stats-trend-plot { overflow-x: clip; overflow-clip-margin: 5px; }
 .stats-trend-plot .recharts-wrapper { translate: 0 -1px; }
 .stats-trend-plot .recharts-yAxis .recharts-cartesian-axis-tick-value { translate: -2px; }

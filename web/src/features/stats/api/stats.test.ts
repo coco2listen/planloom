@@ -2,7 +2,6 @@ import { expect, test, vi } from 'vitest';
 import { statsSearch } from './stats';
 import { statsDimensions, statsPeriods } from '../types/stats';
 
-// 模拟公开值新增成员，验证运行时入口随同切换。
 vi.mock('../types/stats', async load => {
   const original = await load<typeof import('../types/stats')>();
   return {

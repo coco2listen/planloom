@@ -18,12 +18,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 提供健康检查、顶栏与时区查询，以及业务日界和业务时区的读取与变更。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Validated
 @RestController
 @RequestMapping("/api")
@@ -32,11 +26,6 @@ public class SettingsController {
     private final RuntimeSettingsService runtime;
     private final BusinessDaySettingsService settings;
 
-    /**
-     * 检查本地服务是否可用。
-     *
-     * @return 进程标识与健康状态
-     */
     @GetMapping("/health")
     public Result<HealthVO> getHealth() {
 
@@ -50,11 +39,6 @@ public class SettingsController {
         return Result.success(runtime.appShell(includeRunningTimer));
     }
 
-    /**
-     * 列出业务日期设置表单可选的业务时区。
-     *
-     * @return 时区标识、中文显示名称及查询时刻的偏移
-     */
     @GetMapping("/time-zones")
     public Result<TimeZoneListVO> listTimeZones() {
 

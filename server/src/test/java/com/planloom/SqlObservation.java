@@ -16,30 +16,11 @@ import org.apache.ibatis.plugin.Invocation;
 import org.apache.ibatis.plugin.Signature;
 import org.apache.ibatis.reflection.SystemMetaObject;
 
-/**
- * 在测试请求所在的线程观测符合筛选条件的 MyBatis 语句和实际 JDBC 连接数。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Intercepts(@Signature(type = StatementHandler.class, method = "prepare", args = {Connection.class, Integer.class}))
 public class SqlObservation implements Interceptor {
-    /**
-     * 请求返回值与该请求内被观测到的语句数和不同 JDBC 连接数。
-     *
-     * @param <T> 请求返回值类型
-     * @author silas
-     * @since 2026-11-20
-     */
     public record Sample<T>(T response, int statements, int connections) {
     }
 
-    /**
-     * 保存当前线程单次观测的筛选条件、语句计数和按对象身份去重的连接。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     private static class Recording {
         private final Predicate<StatementSample> include;
         private final Consumer<StatementSample> observe;
@@ -54,12 +35,6 @@ public class SqlObservation implements Interceptor {
 
     private final ThreadLocal<Recording> active = new ThreadLocal<>();
 
-    /**
-     * 单条 SQL 及其使用的 JDBC 连接。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     public record StatementSample(String sql, Connection connection, String statementId) {
     }
 

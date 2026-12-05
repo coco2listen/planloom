@@ -12,12 +12,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 按业务日期读取执行事实。
- *
- * @author silas
- * @since 2026-11-21
- */
 @Validated
 @RestController
 @RequestMapping("/api")
@@ -25,13 +19,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class DayReviewController {
     private final DayReviewService reviews;
 
-    /**
-     * 读取指定业务日期的复盘聚合。
-     *
-     * @param date 待查询的业务日期
-     * @param request 当前请求，用于识别调用渠道
-     * @return 同一读快照中的复盘事实
-     */
     @GetMapping("/days/{businessDate}/review")
     public Result<DayReviewVO> getDayReview(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {

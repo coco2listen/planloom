@@ -39,12 +39,6 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 
-/**
- * 根据已固化区间与日界配置历史解析业务日期，并保证过渡日与相邻区间衔接。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor

@@ -10,12 +10,6 @@ import java.time.LocalDate;
 import lombok.Getter;
 import lombok.Setter;
 
-/**
- * 记录计划外活动的身份、业务日期及执行层数据。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Getter
 @Setter
 public class UnplannedActivity {

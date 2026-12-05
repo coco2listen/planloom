@@ -6,12 +6,6 @@ import jakarta.validation.constraints.Pattern;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/**
- * 同时确认计划项和任务完成时的版本、预览与计时依据。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Builder
 @Jacksonized
 public record CompletePlanItemWithTaskDTO(

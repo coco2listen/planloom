@@ -5,12 +5,6 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/**
- * 某一轮复习的新间隔。
- *
- * @author silas
- * @since 2026-11-21
- */
 @Builder
 @Jacksonized
 public record ReviewIntervalDTO(@NotNull @Min(1) Integer round, @NotNull @Min(0) Integer days) {

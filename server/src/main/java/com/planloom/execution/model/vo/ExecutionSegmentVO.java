@@ -11,12 +11,6 @@ import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
-/**
- * 执行时段的归属、起止时刻、版本和作废状态。
- *
- * @author silas
- * @since 2026-11-20
- */
 public record ExecutionSegmentVO(
     @NotNull @Valid LocalDate businessDate,
     @JsonInclude(JsonInclude.Include.NON_NULL) LocalDate ownerBusinessDate,

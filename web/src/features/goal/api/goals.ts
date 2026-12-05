@@ -47,7 +47,6 @@ const goalSortValue: Record<GoalSort, (item: GoalListItem) => string | number | 
 };
 
 function goalNameSortKey(name: string) {
-  // Match the server's Java case-insensitive comparison without expanding characters.
   let key = '';
   for (const character of name) {
     const upper = character.toUpperCase();
@@ -58,8 +57,6 @@ function goalNameSortKey(name: string) {
 }
 
 function reverseGoalOrder(data: GoalList, sort: GoalSort): GoalList {
-  // The API returns the complete list in the field's default direction.
-  // Reverse groups of equal values so the server's secondary ordering is preserved.
   const groups = new Map<string | number, GoalListItem[]>();
   const missing: GoalListItem[] = [];
   for (const item of data.items) {

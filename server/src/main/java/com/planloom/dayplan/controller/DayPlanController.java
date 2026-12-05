@@ -30,12 +30,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import static com.planloom.dayplan.service.DayPlanIds.id;
 
-/**
- * 提供日计划的 HTTP 接口。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Validated
 @RestController
 @RequestMapping("/api")

@@ -139,7 +139,6 @@
   --spacing-micro: 2px;
 }
 
-/* 公共组件的颜色、尺寸、文字和阴影令牌。 */
 @theme static {
   --color-ui-canvas: #FAF7F2;
   --color-ui-surface: #FFFFFF;

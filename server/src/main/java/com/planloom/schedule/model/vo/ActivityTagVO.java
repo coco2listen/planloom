@@ -11,12 +11,6 @@ import jakarta.validation.constraints.Pattern;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-/**
- * 活动标签详情及其可执行操作。
- *
- * @author silas
- * @since 2026-11-20
- */
 @JsonPropertyOrder({
     "activityTagId",
     "allowedActions",

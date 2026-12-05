@@ -27,7 +27,6 @@ function routeColumns(phases: Phase[]) {
   }
   const columns: Phase[][] = [];
   const unresolved: Phase[] = [];
-  // 同列沿用服务端顺序，包括环及受环阻塞的阶段。
   for (const phase of phases) {
     const { rank, remaining } = nodes.get(phase.phaseId)!;
     if (remaining === 0) (columns[rank] ??= []).push(phase);

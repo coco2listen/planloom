@@ -3,7 +3,6 @@ import { createContext, useContext, useId, useLayoutEffect, useRef, type MouseEv
 let pointerOpening = false;
 let clearTrigger: number | undefined;
 
-// 只在当前真实点击触发的打开动作中使用淡入。
 export function captureDialogTrigger(event: MouseEvent<HTMLElement>) {
   const insideDialog = event.target instanceof Element && Boolean(event.target.closest('dialog[open]'));
   pointerOpening = event.nativeEvent.isTrusted && event.detail > 0 && !insideDialog;

@@ -54,7 +54,6 @@ export function StatsPage() {
   const [previousRead, setPreviousRead] = useState<{ data: StatsVO; zone?: string; time: number }>();
   const currentRead = result && (!coordinateDate || queriedZone)
     ? { data: result, zone: queriedZone, time: stats.dataUpdatedAt } : undefined;
-  // 统计事实和时区都齐备后一起替换视图，等待读回时主图保留原来的数据和位置。
   if (currentRead && (previousRead?.data !== currentRead.data || previousRead.zone !== queriedZone || previousRead.time !== currentRead.time)) {
     setPreviousRead(currentRead);
   }

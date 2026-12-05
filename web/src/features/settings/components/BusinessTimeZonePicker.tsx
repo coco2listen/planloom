@@ -28,7 +28,6 @@ function groupTimeZones(items: TimeZone[]) {
   return Array.from(groups, ([value, items]) => ({ value, items }));
 }
 
-// ReUI c-combobox-6 按地区组织结果，时区标识仍用作保存值。
 export function BusinessTimeZonePicker({ items, value, disabled, loading, inputRef, open, onOpenChange, onChange, children }: {
   items: TimeZone[]; value: string; disabled: boolean; loading: boolean;
   inputRef: RefObject<HTMLInputElement | null>; children: ReactNode;
@@ -48,7 +47,6 @@ export function BusinessTimeZonePicker({ items, value, disabled, loading, inputR
     onOpenChange={(next, details) => {
       const target = details.event.target;
       const button = target instanceof Element ? target.closest('button') : null;
-      // 同一表单的按钮应先收到点击，避免按下时关闭列表导致按钮移位。
       if (details.reason === 'outside-press' && button?.form && button.form === inputRef.current?.form) {
         details.cancel();
         return;

@@ -29,28 +29,14 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import static com.planloom.common.web.RecordIds.recordId;
 
-/**
- * 任务共用的条目集合及实际处理记录。
- *
- * @author silas
- * @since 2026-12-03
- */
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class ItemCollectionController {
-    /** URL 中允许的资源标识格式。 */
     private static final String ID_PATTERN = "[0-9]{1,19}";
 
     private final ItemCollectionService collections;
 
-    /**
-     * 查找条目集合。
-     *
-     * @param taskId 可选的任务标识
-     * @return 对应业务结果
-     * @throws BusinessException 请求不符合业务约束时
-     */
     @GetMapping("/item-collections")
     public Result<ItemCollectionListVO> listItemCollections(
         @RequestParam(required = false) @Pattern(regexp = ID_PATTERN) String taskId) {
@@ -58,14 +44,6 @@ public class ItemCollectionController {
         return Result.success(collections.list(taskId == null ? null : recordId(taskId)));
     }
 
-    /**
-     * 新建条目集合。
-     *
-     * @param input 集合名称和首个任务
-     * @param request 用于判定调用渠道的请求
-     * @return 对应业务结果
-     * @throws BusinessException 请求不符合业务约束时
-     */
     @PostMapping("/item-collections")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ItemCollectionVO> createItemCollection(
@@ -74,13 +52,6 @@ public class ItemCollectionController {
         return Result.success(collections.create(input));
     }
 
-    /**
-     * 读取条目集合。
-     *
-     * @param collectionId 集合标识
-     * @return 对应业务结果
-     * @throws BusinessException 请求不符合业务约束时
-     */
     @GetMapping("/item-collections/{collectionId}")
     public Result<ItemCollectionDetailVO> getItemCollection(
         @PathVariable @Pattern(regexp = ID_PATTERN) String collectionId) {
@@ -88,15 +59,6 @@ public class ItemCollectionController {
         return Result.success(collections.get(recordId(collectionId)));
     }
 
-    /**
-     * 关联已有条目集合。
-     *
-     * @param taskId 任务标识
-     * @param collectionId 集合标识
-     * @param request 用于判定调用渠道的请求
-     * @return 空成功结果
-     * @throws BusinessException 请求不符合业务约束时
-     */
     @PutMapping("/tasks/{taskId}/item-collections/{collectionId}")
     public Result<Void> linkTaskItemCollection(
         @PathVariable @Pattern(regexp = ID_PATTERN) String taskId,
@@ -106,15 +68,6 @@ public class ItemCollectionController {
         return Result.success(null);
     }
 
-    /**
-     * 新增集合条目。
-     *
-     * @param collectionId 集合标识
-     * @param input 共享内容
-     * @param request 用于判定调用渠道的请求
-     * @return 对应业务结果
-     * @throws BusinessException 请求不符合业务约束时
-     */
     @PostMapping("/item-collections/{collectionId}/items")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<CollectionItemVO> createCollectionItem(
@@ -124,16 +77,6 @@ public class ItemCollectionController {
         return Result.success(collections.addItem(recordId(collectionId), input));
     }
 
-    /**
-     * 修改集合条目。
-     *
-     * @param collectionId 集合标识
-     * @param itemId 条目标识
-     * @param input 需要更新的字段
-     * @param request 用于判定调用渠道的请求
-     * @return 对应业务结果
-     * @throws BusinessException 请求不符合业务约束时
-     */
     @PatchMapping("/item-collections/{collectionId}/items/{itemId}")
     public Result<CollectionItemVO> updateCollectionItem(
         @PathVariable @Pattern(regexp = ID_PATTERN) String collectionId,
@@ -144,16 +87,6 @@ public class ItemCollectionController {
             collections.updateItem(recordId(collectionId), recordId(itemId), input));
     }
 
-    /**
-     * 查询条目处理记录。
-     *
-     * @param collectionId 集合标识
-     * @param itemId 条目标识
-     * @param taskId 可选的来源任务标识
-     * @param before 分页游标
-     * @return 对应业务结果
-     * @throws BusinessException 请求不符合业务约束时
-     */
     @GetMapping("/item-collections/{collectionId}/items/{itemId}/processing-records")
     public Result<ItemProcessingHistoryVO> listItemProcessingRecords(
         @PathVariable @Pattern(regexp = ID_PATTERN) String collectionId,
@@ -165,16 +98,6 @@ public class ItemCollectionController {
             taskId == null ? null : recordId(taskId), before));
     }
 
-    /**
-     * 记下实际处理。
-     *
-     * @param collectionId 集合标识
-     * @param itemId 条目标识
-     * @param input 实际处理的来源与结果
-     * @param request 用于判定调用渠道的请求
-     * @return 对应业务结果
-     * @throws BusinessException 请求不符合业务约束时
-     */
     @PostMapping("/item-collections/{collectionId}/items/{itemId}/processing-records")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ItemProcessingRecordVO> recordItemProcessing(

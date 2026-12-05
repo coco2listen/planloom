@@ -15,15 +15,8 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-/**
- * 配置业务时钟并在请求开始时采样。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Configuration(proxyBeanMethods = false)
 public class BusinessClockConfig {
-    /** 存放单次请求采样时刻的请求属性名。 */
     private static final String SAMPLE = BusinessClockConfig.class.getName() + ".sample";
 
     @Bean
@@ -47,12 +40,6 @@ public class BusinessClockConfig {
         };
     }
 
-    /**
-     * 请求内复用首次采样的时刻，请求外直接读取时钟来源。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     static final class RequestClock extends Clock {
         private final Supplier<Instant> source;
         private final ZoneId zone;

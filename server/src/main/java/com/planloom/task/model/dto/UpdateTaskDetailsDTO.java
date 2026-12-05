@@ -9,12 +9,6 @@ import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import org.openapitools.jackson.nullable.JsonNullable;
 
-/**
- * Web 提交的任务属性与执行详情。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Builder
 @Jacksonized
 public record UpdateTaskDetailsDTO(

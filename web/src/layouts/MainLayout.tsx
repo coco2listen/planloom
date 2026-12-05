@@ -29,7 +29,6 @@ export function MainLayout() {
   const watchingAggregates = ['/goals', '/tasks', '/rules'].some(matchesSection);
   const shell = useAppShell(true, watchingAggregates);
   const businessDate = shell.data?.currentBusinessDate;
-  // 投影发生错误或旧服务不支持投影时，沿用原日计划轮询。
   const legacyTimer = useGetDayPlan(businessDate ?? '', {
     enabled: Boolean(businessDate && shell.legacyTimer),
     refetchInterval: 5000,

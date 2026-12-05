@@ -31,23 +31,13 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class DecisionController {
-    /** Snowflake 标识的契约格式。 */
     private static final Pattern ID = Pattern.compile("^[0-9]{1,19}$");
-    /** 筛选决策时提供的关联类型。 */
     private static final String TARGET_TYPE = "targetType";
-    /** 筛选决策时提供的关联标识。 */
     private static final String TARGET_ID = "targetId";
-    /** 决策状态筛选参数。 */
     private static final String STATUS = "status";
 
     private final DecisionService decisions;
 
-    /**
-     * 读取按状态分组的决策。
-     *
-     * @param query 可选状态及成对的关联对象参数
-     * @return 决策列表与计数
-     */
     @GetMapping("/decisions")
     public Result<DecisionListVO> listDecisions(
         @RequestParam MultiValueMap<String, String> query) {
@@ -67,12 +57,6 @@ public class DecisionController {
         return Result.success(decisions.list(statuses, type, id));
     }
 
-    /**
-     * 创建决策并返回写入状态。
-     *
-     * @param input 决策内容
-     * @return 已保存的当前决策
-     */
     @PostMapping("/decisions")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<DecisionVO> createDecision(

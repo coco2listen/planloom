@@ -38,27 +38,17 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/**
- * 在任务详情的读事务内批读执行来源，聚合子树及按日期分页的执行历史。
- *
- * @author silas
- * @since 2026-11-21
- */
 @Service
 @RequiredArgsConstructor
 public class TaskExecutionReadServiceImpl implements TaskExecutionReadService {
-    /** 按业务日期和执行载体确定稳定的顺序，同日先列计划项。 */
     private static final Comparator<FactPosition> FACT_ORDER =
         Comparator.comparing(FactPosition::date).reversed().thenComparing(FactPosition::kind)
             .thenComparing(Comparator.comparingLong(FactPosition::id).reversed());
 
-    /** 规划查询默认每页的执行载体数量。 */
     private static final int DEFAULT_SEARCH_LIMIT = 10;
 
-    /** 当前规划查询游标格式。 */
     private static final String FACT_CURSOR_PREFIX = "f1";
 
-    /** 游标包含格式、任务、业务日期、范围种类和载体标识。 */
     private static final int FACT_CURSOR_PARTS = 5;
     private final TaskExecutionMapper source;
     private final BusinessDayMapper days;

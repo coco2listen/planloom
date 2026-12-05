@@ -8,12 +8,6 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
-/**
- * 持久化正式计划的计划项标识。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Mapper
 public interface PlanItemMapper extends BaseMapper<PlanItem> {
     @Select("SELECT published_at FROM business_day WHERE business_date = #{date}")

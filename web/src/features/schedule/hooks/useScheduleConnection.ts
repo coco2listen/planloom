@@ -19,7 +19,6 @@ export function useScheduleConnection({ error, dataUpdatedAt, reload }: {
       setLastOfflineRead(dataUpdatedAt);
       setRestored(false);
     } else if (lastOfflineRead !== undefined && dataUpdatedAt > lastOfflineRead) {
-      // 主导航在服务重新可用时读回活动查询，读回成功前维持只读。
       setLastOfflineRead(undefined);
       setRestored(true);
     }

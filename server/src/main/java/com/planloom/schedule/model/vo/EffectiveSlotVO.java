@@ -7,12 +7,6 @@ import com.planloom.schedule.model.enums.EffectiveScheduleSource;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
-/**
- * 有效作息中已解析为实际时刻的时段。
- *
- * @author silas
- * @since 2026-11-20
- */
 @JsonPropertyOrder({
     "activityTag",
     "continuedFrom",

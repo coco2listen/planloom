@@ -11,12 +11,6 @@ import java.time.LocalDate;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/**
- * Web 根任务的创建字段。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Builder
 @Jacksonized
 public record CreateRootTaskDTO(

@@ -10,12 +10,6 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
-/**
- * 任务的持久化读写。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Mapper
 public interface TaskMapper extends BaseMapper<Task> {
     @Select("""
@@ -50,114 +44,37 @@ public interface TaskMapper extends BaseMapper<Task> {
         """)
     List<TaskReferenceRow> names(@Param("ids") Set<Long> ids);
 
-    /**
-     * 读取当前对象，软删除后仍可用原始读取解析历史。
-     *
-     * @param id 对象标识
-     * @return 未删除的对象，缺失或已删除时为空
-     */
     default Task selectActiveById(long id) {
         return selectById(id);
     }
 
-    /**
-     * 从根任务沿父子关系读取各任务的根标识和祖先阻断状态。
-     *
-     * @return 一条任务对应一条层级记录
-     */
     List<HierarchyRow> hierarchy();
 
-    /**
-     * 批量读取所选任务的直接前置。
-     *
-     * @param ids 任务标识 JSON 列表
-     * @return 当前前置关系与实际状态
-     */
     List<PlanPredecessorRow> planPredecessors(String ids);
 
-    /**
-     * 输入任务及其直接前置的读取行。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     record PlanPredecessorRow(long taskId, long id, String name, TaskStatus status) {
     }
 
-    /**
-     * 任务的最近一次状态修订时刻。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     record StatusChangeRow(long taskId, long occurredAt) {
     }
 
-    /**
-     * 统计带引用的任务是否都已存在。
-     *
-     * @param ids 任务标识 JSON 列表
-     * @return 已存在的任务数
-     */
     long countReferences(String ids);
 
-    /**
-     * 批量读取指定任务的后代，含本身。
-     *
-     * @param taskId 子树根标识
-     * @return 子树中的任务
-     */
     List<Task> subtree(long taskId);
 
-    /**
-     * 任务标识及当前名称。
-     *
-     * @author silas
-     * @since 2026-12-03
-     */
     record TaskReferenceRow(long id, String name) {
     }
 
-    /**
-     * 批量读取一项任务的全部直接前置与后续。
-     *
-     * @param taskId 任务标识
-     * @return 关系与当前目标状态
-     */
     List<DependencyRow> related(long taskId);
 
-    /**
-     * 读取指定任务当前持有的直接依赖边。
-     *
-     * @param taskId 任务标识
-     * @return 按前置任务标识排序的依赖
-     */
     List<TaskDependency> dependencies(long taskId);
 
-    /**
-     * 读取自身、父任务及所有祖先，由近及远。
-     *
-     * @param taskId 任务标识
-     * @return 自身与全部祖先
-     */
     List<Task> ancestors(long taskId);
 
-    /**
-     * 任务直接依赖关系的读取行。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     record DependencyRow(long id, String name, TaskStatus status, boolean predecessor, String unmetReason,
         Long unmetReasonAt) {
     }
 
-    /**
-     * 任务所属根节点和祖先阻断状态。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     record HierarchyRow(long taskId, long rootId, boolean blockedAncestor) {
     }
 

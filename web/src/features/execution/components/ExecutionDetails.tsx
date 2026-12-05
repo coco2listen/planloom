@@ -54,7 +54,6 @@ function deleteExecutionFact(
 }
 
 function executionCommand<Payload>(endpoint: api.ExecutionWrite<Payload, unknown>, payload: (data: DayFields) => Payload | null) {
-  // 保留已提交的字段，后台读回仍可刷新表单的干净字段。
   let prepared: { attempt: symbol; body: Payload | null } | undefined;
   function bodyFor(attempt: symbol) {
     if (attempt !== prepared?.attempt) throw new Error('缺少本次提交的数据，请重新保存。');
@@ -372,7 +371,6 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
         confirmReview={canConfirmReview} setCompletion={value => { completion = value; }} />,
       prepare: async (input) => {
         const result: 'COMPLETED' | 'INCOMPLETE' = input.executionResult === 'COMPLETED' ? 'COMPLETED' : 'INCOMPLETE';
-        // 未有作息载体时，结果基于新载体的初始版本。ensure 只用于解析标识。
         const execution = { baseVersion: owner?.version ?? 0, stopRunningSegmentId };
         if (result === 'COMPLETED' && requiresReview) {
           if (!review || !reviewCarrier || !canConfirmReview) throw new Error('本轮复习当前无法确认达标。');

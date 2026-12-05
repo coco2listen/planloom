@@ -52,7 +52,6 @@ function buildCells(slots: GridCell[]): GridCell[] {
   let cursor = 0;
   for (const slot of slots.filter(slot => slot.start < slot.end).sort((a, b) => a.start - b.start)) {
     if (slot.start > cursor) cells.push(...splitHours({ start: cursor, end: slot.start, activity: null }));
-    // 保留时段边界，避免读回时拆开跨整点合并的格子。
     cells.push(slot);
     cursor = slot.end;
   }
@@ -107,7 +106,6 @@ export function mergeAdjacentCell(cells: GridCell[], cell: GridCell, direction: 
   const index = cells.findIndex(item => item.start === cell.start);
   const activity = cells[index]?.activity;
   const neighborIndex = index + (direction === 'up' ? -1 : 1);
-  // 未安排格不会保存为时段，合并后的边界无法读回。
   if (!activity || !cells[neighborIndex]) return cells;
 
   const first = Math.min(index, neighborIndex);

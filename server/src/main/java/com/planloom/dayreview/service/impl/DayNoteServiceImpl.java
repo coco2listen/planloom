@@ -20,19 +20,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 维护按业务日期定位的备注，供复盘和跨日规划读取。
- *
- * @author silas
- * @since 2026-12-03
- */
 @Service
 @RequiredArgsConstructor
 public class DayNoteServiceImpl implements DayNoteService {
-    /** 搜索正文的最大长度。 */
     private static final int MAX_QUERY_LENGTH = 200;
 
-    /** ISO 业务日期的最大四位数年份。 */
     private static final int MAX_DATE_YEAR = 9999;
 
     private final DayNoteMapper notes;

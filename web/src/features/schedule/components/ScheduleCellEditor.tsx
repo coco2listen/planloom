@@ -46,11 +46,9 @@ export function ScheduleCellEditor({ selected, cells, boundary, tags, draft, cha
     if (!buttons.length) return;
 
     const alignToChips = () => {
-      // 先按原始宽度换行，再将面板收紧到最宽的标签行。
       surface.style.removeProperty('--schedule-editor-chip-width');
       const left = chips.getBoundingClientRect().left;
       const right = Math.max(...buttons.map(button => button.getBoundingClientRect().right));
-      // 浮层开合时的缩放只影响呈现，按实际布局宽度对齐。
       const scale = Number.parseFloat(getComputedStyle(surface).scale) || 1;
       surface.style.setProperty('--schedule-editor-chip-width', `${Math.ceil((right - left) / scale)}px`);
     };

@@ -8,12 +8,6 @@ import jakarta.validation.constraints.Size;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/**
- * 强制前置目标及原因。整组替换中保留既有边时可省略其原因。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Builder
 @Jacksonized
 public record TaskDependencyDTO(

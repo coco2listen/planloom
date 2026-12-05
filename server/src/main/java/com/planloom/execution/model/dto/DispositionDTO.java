@@ -10,12 +10,6 @@ import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import org.openapitools.jackson.nullable.JsonNullable;
 
-/**
- * 记录处置意愿及其说明的请求数据。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Builder
 @Jacksonized
 public record DispositionDTO(
@@ -25,9 +19,6 @@ public record DispositionDTO(
         notBeforeDate = notBeforeDate == null ? JsonNullable.undefined() : notBeforeDate;
     }
 
-    /**
-     * @return 不早于日期是否仅用于延期
-     */
     @AssertTrue(message = "不早于日期仅适用于延期")
     @JsonIgnore
     public boolean isNotBeforeDateApplicable() {

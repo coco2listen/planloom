@@ -9,12 +9,6 @@ import java.time.LocalDate;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/**
- * 初始阶段可前向引用同一请求中的阶段和里程碑。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Builder
 @Jacksonized
 public record CreateGoalPhaseDTO(

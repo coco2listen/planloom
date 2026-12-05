@@ -43,17 +43,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static com.planloom.common.web.RecordIds.recordId;
 
-/**
- * 在共享内容与来源任务的处理事实之间保持一致的持久化边界。
- *
- * @author silas
- * @since 2026-12-03
- */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ItemCollectionServiceImpl implements ItemCollectionService {
-    /** 每次读取的处理记录数。 */
     private static final int HISTORY_PAGE_SIZE = 50;
 
     private final TaskMapper tasks;

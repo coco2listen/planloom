@@ -18,12 +18,6 @@ import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/**
- * 从当前进程、数据源和业务时钟生成健康状态、顶栏信息及业务时区候选。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Service
 @RequiredArgsConstructor
 public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {

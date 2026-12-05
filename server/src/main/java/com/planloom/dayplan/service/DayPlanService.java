@@ -12,12 +12,6 @@ import com.planloom.dayplan.model.vo.PlanItemChangeVO;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/**
- * 提供日计划读取和正式计划管理能力。
- *
- * @author silas
- * @since 2026-11-20
- */
 public interface DayPlanService {
     public CreateDayPlanVO createDayPlan(LocalDate date, CreateDayPlanDTO request);
 
