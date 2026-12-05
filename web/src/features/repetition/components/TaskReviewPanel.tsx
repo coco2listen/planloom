@@ -21,15 +21,14 @@ function shortDate(date: string) {
   return `${Number(month)}月${Number(day)}日`;
 }
 
-type ReviewCommand = { baseVersion: number } & (
-  { action: 'append'; round: number; days: number } | { action: 'end' }
-  | { action: 'pause' | 'resume' } | { action: 'intervals'; intervals: ReviewInterval[] }
-);
-type IntervalBaseline = Pick<ReviewSequence, 'version' | 'rounds'>;
+type ReviewCommand =
+  { action: 'append'; days: number } | { action: 'end' }
+  | { action: 'pause' | 'resume' } | { action: 'intervals'; intervals: ReviewInterval[] };
+type IntervalBaseline = Pick<ReviewSequence, 'rounds'>;
 type ReviewDraft = { base: IntervalBaseline; appending: boolean; intervals: Record<number, string>; days: string };
 
 function intervalBaseline(sequence: ReviewSequence): IntervalBaseline {
-  return { version: sequence.version, rounds: sequence.rounds.map(({ investments: _investments, ...round }) => round) };
+  return { rounds: sequence.rounds.map(({ investments: _investments, ...round }) => round) };
 }
 
 
@@ -116,10 +115,10 @@ function SequenceCard({ sequence, taskName, refresh }: {
     setError(undefined);
     try {
       switch (command.action) {
-        case 'append': await appendReviewRound(sequenceId, command.baseVersion, command.days); break;
-        case 'end': await endReviewSequence(sequenceId, command.baseVersion); break;
-        case 'intervals': await updateReviewIntervals(sequenceId, command.baseVersion, command.intervals); break;
-        default: await transitionReviewSequence(sequenceId, command.action, command.baseVersion);
+        case 'append': await appendReviewRound(sequenceId, command.days); break;
+        case 'end': await endReviewSequence(sequenceId); break;
+        case 'intervals': await updateReviewIntervals(sequenceId, command.intervals); break;
+        default: await transitionReviewSequence(sequenceId, command.action);
       }
       updateDraft();
       await refresh();
@@ -137,11 +136,11 @@ function SequenceCard({ sequence, taskName, refresh }: {
   const editingBlocked = disconnected || submitting;
 
   function transition(action: 'pause' | 'resume') {
-    return submitCommand({ action, baseVersion: sequence.version });
+    return submitCommand({ action });
   }
 
-  function saveIntervals(baseVersion: number, intervals: ReviewInterval[]) {
-    return submitCommand({ action: 'intervals', baseVersion, intervals });
+  function saveIntervals(intervals: ReviewInterval[]) {
+    return submitCommand({ action: 'intervals', intervals });
   }
 
   return <section className="task-review-sequence">
@@ -189,18 +188,18 @@ function SequenceCard({ sequence, taskName, refresh }: {
           {appending ? <AppendRoundForm round={draft.base.rounds.length + 1} error={error}
             days={draft.days} setDays={days => updateDraft({ ...draft, days })} pending={false} submitting={submitting}
             close={() => updateDraft()}
-            save={days => void submitCommand({ action: 'append', baseVersion: draft.base.version, round: draft.base.rounds.length + 1, days })} />
+            save={days => void submitCommand({ action: 'append', days })} />
             : <>
               <IntervalForm sequence={draft.base} taskName={taskName} error={error}
                 values={draft.intervals} setValues={intervals => updateDraft({ ...draft, intervals })}
                 locked={!adjusting} submitting={submitting}
                 close={() => updateDraft()}
-                save={intervals => void saveIntervals(draft.base.version, intervals)} />
+                save={intervals => void saveIntervals(intervals)} />
               <div className="task-review-actions">
                 {canAppend && <Button type="button" variant="ghost" disabled={editingBlocked}
                   onClick={() => updateDraft({ ...draft, appending: true })}>追加一轮</Button>}
                 {canEnd && <Button type="button" variant="outline" disabled={editingBlocked}
-                  onClick={() => void submitCommand({ action: 'end', baseVersion: draft.base.version })}>结束复习</Button>}
+                  onClick={() => void submitCommand({ action: 'end' })}>结束复习</Button>}
               </div>
             </>}
         </PopoverContent>}

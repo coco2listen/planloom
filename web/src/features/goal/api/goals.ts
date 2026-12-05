@@ -1,11 +1,11 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { z } from 'zod';
-import { goalNature, milestoneResponse, phaseResponse, updatedGoalResponse } from '../../../../../local/src/protocol/goal.js';
+import { goalNature } from '../../../../../local/src/protocol/goal.js';
 import { parseDeadlineRange } from '../../../lib/business-time-validation';
 import { request } from '../../../lib/http';
 import { taskUnmetPredecessorSchema } from '../../task/api/tasks';
-import { deadlines, goalSortDirections, goalStatuses, priorities, sorts, type GoalDetail, type GoalList, type GoalListItem, type GoalSearch, type GoalSort, type GoalUpdateResult, type Milestone, type Phase } from '../types/goal';
+import { deadlines, goalSortDirections, goalStatuses, priorities, sorts, type GoalDetail, type GoalList, type GoalListItem, type GoalSearch, type GoalSort, type GoalHeader, type Phase } from '../types/goal';
 
 function enumValue<T extends string>(value: unknown, values: Record<T, string>): T | undefined {
   return typeof value === 'string' && Object.hasOwn(values, value) ? value as T : undefined;
@@ -94,7 +94,7 @@ export function useListGoals(search: GoalSearch & { includeDependencyBlockers?: 
     select,
     queryFn: async ({ signal }) => {
       const { data: { data } } = await request<GoalList>('/api/goals?' + query, { signal });
-      if (search.includeDependencyBlockers && data.items.some(item => !goalDependencyBlockers.safeParse(item.dependencyBlockers).success)) {
+      if (search.includeDependencyBlockers && data.items.some(item => item.dependencyBlockers && !goalDependencyBlockers.safeParse(item.dependencyBlockers).success)) {
         throw new Error('服务未返回目标的依赖锁定信息。');
       }
       return data;
@@ -107,9 +107,10 @@ export function useListGoals(search: GoalSearch & { includeDependencyBlockers?: 
 
 export const goalDetailKey = (id: string) => ['goals', 'detail', id] as const;
 
-export function useGoalDetail(id: string) {
+export function useGoalDetail(id: string, enabled = true) {
   return useQuery({
     queryKey: goalDetailKey(id),
+    enabled,
     refetchOnWindowFocus: 'always',
     queryFn: ({ signal }) => request<GoalDetail>('/api/goals/' + encodeURIComponent(id), { signal })
       .then(response => response.data.data),
@@ -120,7 +121,7 @@ const infoFields = {
   name: z.string().min(1).max(200).optional(),
   description: z.string().max(4000).nullable().optional(),
 };
-const infoPatch = z.strictObject(infoFields);
+const phasePatch = z.strictObject({ ...infoFields, expectedDate: z.iso.date().nullable().optional() });
 const goalPatch = z.strictObject({
   ...infoFields,
   currentLevel: z.string().max(4000).nullable().optional(),
@@ -134,58 +135,23 @@ const goalPatch = z.strictObject({
   progressNote: z.string().max(4000).nullable().optional(),
 });
 
-function matchesEdit<T extends object>(detail: T, input: Partial<T>) {
-  return (Object.keys(input) as (keyof T)[]).every(field => detail[field] === input[field]);
-}
+export type GoalEditTarget = { kind: 'goal' | 'phase' | 'new-phase'; id: string };
 
-export type GoalEditTarget =
-  | { kind: 'goal'; id: string }
-  | { kind: 'phase'; id: string }
-  | { kind: 'milestone'; id: string };
-
-export function useSaveGoalEdit(goalId: string) {
-  const query = useQueryClient();
-  const detailKey = goalDetailKey(goalId);
-  const refresh = () => query.invalidateQueries({ queryKey: ['goals'] });
-  async function save(target: GoalEditTarget, values: Record<string, unknown>) {
-    let updated: GoalUpdateResult | Phase | Milestone;
-    const input = (target.kind === 'goal' ? goalPatch : infoPatch).parse(values);
-    const options = { method: 'PATCH', expectedStatus: 200, json: input };
-    const id = encodeURIComponent(target.id);
-    switch (target.kind) {
-      case 'goal':
-        updated = (await request<GoalUpdateResult>('/api/goals/' + id, {
-          ...options,
-          validateData: value => updatedGoalResponse.safeParse(value).success && value.goal.goalId === target.id
-            && matchesEdit(value.goal, input),
-        })).data.data;
-        break;
-      case 'phase':
-        updated = (await request<Phase>('/api/phases/' + id + '/info', {
-          ...options,
-          validateData: value => phaseResponse.safeParse(value).success && value.phaseId === target.id && matchesEdit(value, input),
-        })).data.data;
-        break;
-      case 'milestone':
-        updated = (await request<Milestone>('/api/milestones/' + id + '/info', {
-          ...options,
-          validateData: value => milestoneResponse.safeParse(value).success && value.milestoneId === target.id && matchesEdit(value, input),
-        })).data.data;
-        break;
-    }
-    query.setQueryData<GoalDetail>(detailKey, detail => {
-      if (!detail) return detail;
-      const result = updated;
-      if ('goal' in result) return detail.goal.version > result.goal.version ? detail : { ...detail, goal: result.goal };
-      if ('milestoneId' in result) return { ...detail,
-        milestones: detail.milestones.map(item => item.milestoneId === result.milestoneId && item.version <= result.version ? result : item) };
-      return { ...detail, phases: detail.phases.map(item => item.phaseId === result.phaseId && item.version <= result.version ? result : item) };
+export async function saveGoalEdit(target: GoalEditTarget, values: Record<string, unknown>) {
+  const id = encodeURIComponent(target.id);
+  if (target.kind === 'goal') {
+    const { data } = await request<{ goal: GoalHeader }>(`/api/goals/${id}`, {
+      method: 'PATCH', json: goalPatch.parse(values), expectedStatus: 200,
+      validateData: value => value.goal?.goalId === target.id,
     });
-    void refresh();
-    if (typeof values.name === 'string') void query.invalidateQueries({ queryKey: ['tasks'] });
-    if ('goal' in updated) return { name: updated.goal.name, impact: updated.impact };
-    return { name: updated.name };
+    return data.data.goal.name;
   }
-
-  return { save, refresh };
+  const creating = target.kind === 'new-phase';
+  const { data } = await request<Phase>(creating ? `/api/goals/${id}/phases` : `/api/phases/${id}`, {
+    method: creating ? 'POST' : 'PATCH',
+    json: phasePatch.parse(values),
+    expectedStatus: creating ? 201 : 200,
+    validateData: value => creating ? typeof value.phaseId === 'string' : value.phaseId === target.id,
+  });
+  return data.data.name;
 }

@@ -1,19 +1,19 @@
 import { useId, useImperativeHandle, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { DesignAlert, DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { DateField } from '../../../components/common/DateField';
+import { Field as FormField, FieldGroup, FieldLabel, FieldSet } from '../../../components/ui/field';
 import { Input } from '../../../components/ui/input';
 import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select';
 import { Textarea } from '../../../components/ui/textarea';
 import { useServiceUnavailable } from '../../../app/service-health';
 import { ProblemError } from '../../../lib/http';
-import { useSaveGoalEdit, type GoalEditTarget } from '../api/goals';
-import { useGoalMenuDialog, type GoalMenuDialog } from './GoalActionsMenu';
-import { goalNatures, priorities, type GoalHeader, type GoalImpact, type Milestone, type Phase } from '../types/goal';
+import { saveGoalEdit, type GoalEditTarget } from '../api/goals';
+import { goalNatures, priorities, type GoalHeader, type Phase } from '../types/goal';
 
 const labels = {
   name: '名称',
@@ -22,6 +22,7 @@ const labels = {
   expectedOutcome: '期望成果',
   completionCriteria: '完成标准',
   deadlineDate: '截止日期',
+  expectedDate: '预计完成日期',
   resourceLimits: '资源限制',
   priority: '优先级',
   nature: '目标性质',
@@ -31,34 +32,29 @@ const labels = {
 
 type Field = keyof typeof labels;
 
-type EditFeedback = { message: string; impact?: string };
+type EditFeedback = { message: string };
 type Props = {
   target: GoalEditTarget;
-  data: GoalHeader | Milestone | Phase;
-  goalId: string;
+  data: GoalHeader | Phase | undefined;
   title: string;
   triggerText: string;
-  menu?: GoalMenuDialog;
   onSaved?: (feedback: EditFeedback) => void;
-  triggerHidden?: boolean;
 };
-type EditFormProps = Omit<Props, 'triggerText' | 'menu' | 'triggerHidden'> & {
+type EditFormProps = Omit<Props, 'triggerText'> & {
   leaveRef: RefObject<GoalEditFormHandle | null>;
   onDismiss: () => void;
 };
 
 export type GoalEditFormHandle = { requestLeave: () => void };
 
-const impactFields: Field[] = ['deadlineDate', 'priority', 'completionCriteria'];
-
 function initialValues(data: Props['data']): Partial<Record<Field, string>> {
-  const core = { name: data.name, description: data.description ?? '' };
-  if (!('goalId' in data)) return core;
+  const core = { name: data?.name ?? '', description: data?.description ?? '' };
+  if (!data || !('goalId' in data)) return { ...core, expectedDate: data?.expectedDate ?? '' };
   return {
     ...core,
     currentLevel: data.currentLevel ?? '',
     expectedOutcome: data.expectedOutcome ?? '',
-    ...(data.status === 'COMPLETED' ? {} : { completionCriteria: data.completionCriteria ?? '' }),
+    completionCriteria: data.completionCriteria ?? '',
     resourceLimits: data.resourceLimits ?? '',
     deadlineDate: data.deadlineDate ?? '',
     priority: data.priority,
@@ -68,35 +64,33 @@ function initialValues(data: Props['data']): Partial<Record<Field, string>> {
   };
 }
 
-export function GoalEditDialog({ triggerText, menu, onSaved, triggerHidden, ...editor }: Props) {
+export function GoalEditDialog({ triggerText, onSaved, ...editor }: Props) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const form = useRef<GoalEditFormHandle>(null);
   const { toast, showToast, dismissToast } = useDesignToast();
   function dismiss() {
     setOpen(false);
-    menu?.close();
   }
   function openEditor() {
     dismissToast();
     setOpen(true);
   }
 
-  useGoalMenuDialog(menu, openEditor);
   return <>
     <Dialog open={open} onOpenChange={next => {
       if (next) openEditor();
       else form.current?.requestLeave();
     }}>
-      {!menu && <DialogTrigger asChild><Button ref={trigger} hidden={triggerHidden} type="button" variant="outline" className="goal-edit-trigger">{triggerText}</Button></DialogTrigger>}
+      <DialogTrigger asChild><Button ref={trigger} type="button" variant="outline" className="goal-edit-trigger">{triggerText}</Button></DialogTrigger>
       <DialogContent className="ui-theme ui-dialog goal-edit-dialog" overlayClassName="ui-dialog-scrim"
         data-target={editor.target.kind} aria-describedby={undefined} showCloseButton={false}
         onCloseAutoFocus={event => {
           event.preventDefault();
-          (menu?.trigger ?? trigger).current?.focus({ preventScroll: true });
+          trigger.current?.focus({ preventScroll: true });
         }}>
         <GoalEditForm {...editor} leaveRef={form} onDismiss={dismiss} onSaved={feedback => {
-          showToast({ kind: 'success', message: feedback.message, detail: onSaved ? undefined : feedback.impact });
+          showToast({ kind: 'success', message: feedback.message });
           onSaved?.(feedback);
         }} />
       </DialogContent>
@@ -105,15 +99,16 @@ export function GoalEditDialog({ triggerText, menu, onSaved, triggerHidden, ...e
   </>;
 }
 
-export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, onDismiss }: EditFormProps) {
+export function GoalEditForm({ target, data, title, onSaved, leaveRef, onDismiss }: EditFormProps) {
   const formId = useId();
   const [error, setError] = useState<unknown>();
   const [pending, setPending] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const writing = useRef(false);
   const disconnected = useServiceUnavailable();
-  const { save, refresh } = useSaveGoalEdit(goalId);
-  const mutation = useMutation({ mutationFn: (payload: Record<string, unknown>) => save(target, payload) });
+  const query = useQueryClient();
+  const refresh = () => query.invalidateQueries({ queryKey: ['goals'] });
+  const mutation = useMutation({ mutationFn: (payload: Record<string, unknown>) => saveGoalEdit(target, payload) });
   const [baseline] = useState(() => initialValues(data));
   const form = useForm({ defaultValues: baseline });
   const values = useWatch({ control: form.control });
@@ -143,9 +138,10 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
     setPending(true);
     setError(undefined);
     try {
-      const { name, impact } = await mutation.mutateAsync(payload);
-      const detail = impact ? goalImpactMessage(impact, changed) : undefined;
-      onSaved?.({ message: `已保存「${name}」`, impact: detail });
+      const name = await mutation.mutateAsync(payload);
+      await refresh();
+      void query.invalidateQueries({ queryKey: ['tasks'] });
+      onSaved?.({ message: `已保存「${name}」` });
       onDismiss();
     } catch (cause) {
       setError(cause);
@@ -167,14 +163,15 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
     <form className="goal-edit-form" onSubmit={submit} aria-busy={pending}>
       <Feedback error={error} />
       <div className="goal-edit-scroll">
-        <fieldset className="goal-edit-fields" data-target={target.kind} disabled={pending}>
+        <FieldSet disabled={pending}>
+          <FieldGroup className="goal-edit-fields" data-target={target.kind}>
           {fields.map(field => {
             const label = labels[field];
             const id = formId + field;
-            const shortField = field === 'deadlineDate' || field === 'priority' || field === 'nature' || field === 'recentFocus';
+            const shortField = (field === 'deadlineDate' || field === 'expectedDate') || field === 'priority' || field === 'nature' || field === 'recentFocus';
             const value = values[field] ?? '';
-            return <div className="goal-edit-field" key={field} data-half={shortField || undefined}>
-              <label htmlFor={id}>{label}</label>
+            return <FormField className="goal-edit-field" key={field} data-half={shortField || undefined}>
+              <FieldLabel htmlFor={id}>{label}</FieldLabel>
               {field === 'priority' ? <NativeSelect id={id} value={value} onChange={event => change(field, event.target.value)}>
                 {Object.entries(priorities).map(([value, name]) => <NativeSelectOption key={value} value={value}>{name}</NativeSelectOption>)}
               </NativeSelect> : field === 'nature'
@@ -185,16 +182,17 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
                 ? <NativeSelect id={id} value={value} onChange={event => change(field, event.target.value)}>
                   <NativeSelectOption value="false">否</NativeSelectOption>
                   <NativeSelectOption value="true">是</NativeSelectOption>
-                </NativeSelect> : field === 'deadlineDate'
+                </NativeSelect> : (field === 'deadlineDate' || field === 'expectedDate')
                 ? <DateField id={id} editField={field} value={value ?? ''} onChange={next => change(field, next)} />
                 : field === 'name'
                 ? <Input id={id} data-edit-field={field} value={value} type="text" required
                   autoFocus maxLength={200} onChange={event => change(field, event.target.value)} />
                 : <Textarea id={id} data-edit-field={field} value={value} rows={target.kind === 'goal' && field !== 'progressNote' ? 1 : 3}
                   maxLength={4000} onChange={event => change(field, event.target.value)} />}
-            </div>;
+            </FormField>;
           })}
-        </fieldset>
+          </FieldGroup>
+        </FieldSet>
       </div>
       <footer>
         {changed.length > 0 && <small className="muted">
@@ -206,9 +204,4 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
     </form>
     {leaveConfirmation}
   </>;
-}
-
-function goalImpactMessage(impact: GoalImpact, fields: Field[]): string {
-  const edited = impactFields.filter(field => fields.includes(field)).map(field => labels[field]).join('、');
-  return `已保存。${edited}变更可能影响未达成的里程碑 ${impact.openMilestoneCount} 个、待办任务 ${impact.todoTaskCount} 个。`;
 }

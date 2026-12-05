@@ -1,4 +1,4 @@
-import { Calendar, CalendarOff, CircleAlert, Clock, Flag, Minus } from 'lucide-react';
+import { Calendar, CalendarOff, CircleAlert, Clock, Minus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { TaskDependencyLock } from '../../task/components/TaskDependencyLock';
@@ -38,19 +38,18 @@ export function GoalPriorityMetric({ priority }: { priority: Priority }) {
   return <GoalMetric label="优先级" value={priorities[priority]}><PriorityGlyph priority={priority} /></GoalMetric>;
 }
 
-export function GoalProgressMetric({ tasks, milestones }: { tasks: ProgressRatio; milestones: ProgressRatio }) {
+export function GoalProgressMetric({ tasks, phases }: { tasks: ProgressRatio; phases: ProgressRatio }) {
   const hasTasks = tasks.total > 0;
-  const { done, total } = hasTasks ? tasks : milestones;
+  const { done, total } = hasTasks ? tasks : phases;
   const value = total > 0 ? Math.max(0, Math.min(done, total)) : 0;
-  const detail = total > 0 ? `${hasTasks ? '任务' : '里程碑'}完成 ${value} / ${total}` : '暂无任务或里程碑';
-  const reading = total > 0 ? `${value} / ${total}${hasTasks ? ' 任务' : ''}` : '';
+  const detail = total > 0 ? `${hasTasks ? '任务' : '阶段'}完成 ${value} / ${total}` : '暂无任务或阶段';
+  const reading = total > 0 ? `${value} / ${total}${hasTasks ? ' 任务' : ' 阶段'}` : '';
   return <GoalMetric label="完成计数" value={detail}>
     <span className="goal-progress-graphic" data-zero={total > 0 && value === 0 || undefined}>
       {total > 0 ? <>
         <span className="goal-metric-reading">{reading}</span>
         <progress className="goal-progress-native" value={value} max={total} />
-        {!hasTasks && <Flag size={12} />}
-      </> : <Minus className="goal-progress-missing" size={12} />}
+          </> : <Minus className="goal-progress-missing" size={12} />}
     </span>
   </GoalMetric>;
 }

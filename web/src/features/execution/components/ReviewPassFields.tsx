@@ -11,8 +11,8 @@ import { previewReviewPassDate, type ReviewPassCarrier } from '../../repetition/
 export function reviewCoveragePayload(value?: string) {
   if (!value) return undefined;
   return value.split(',').map(key => {
-    const [reviewSequenceId, round, baseVersion] = key.split(':');
-    return { reviewSequenceId, round: Number(round), baseVersion: Number(baseVersion) };
+    const [reviewSequenceId, round] = key.split(':');
+    return { reviewSequenceId, round: Number(round) };
   });
 }
 
@@ -44,7 +44,7 @@ export function ReviewPassFields({ review, taskId, carrier, stopRunningSegmentId
     if (!next?.dueDate || !completionDate || next.dueDate > completionDate) return [];
     const topic = sequence.learningCompletion?.topic;
     return [{
-      key: [sequence.reviewSequenceId, next.round, sequence.version].join(':'),
+      key: [sequence.reviewSequenceId, next.round].join(':'),
       label: `${topic ? `主题「${topic}」` : '整项'} · 第 ${next.round} 轮（${displayMonthDay(next.dueDate)}到期）`,
     }];
   }) ?? [];

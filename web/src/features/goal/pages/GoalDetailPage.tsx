@@ -2,38 +2,31 @@ import { ConnectionReadStatus } from '../../../components/common/ConnectionReadS
 import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { DeletionNoticeContext, DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
-import { Badge } from '../../../components/reui/badge';
 import { StickySidebar } from '../../../components/common/StickySidebar';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { ProblemError } from '../../../lib/http';
 import { statsQueryKey } from '../../stats/api/stats';
-import { archivePending, useGoalArchive } from '../api/archive';
 import { useGoalDetail } from '../api/goals';
-import { GoalCompletionAction, goalCompletionMenuEntry } from '../components/GoalCompletionAction';
 import { GoalEditDialog } from '../components/GoalEditDialog';
-import { GoalArchiveAction, GoalArchiveFeedback } from '../components/GoalArchiveAction';
-import { GoalActionsMenu, type GoalMenuEntry } from '../components/GoalActionsMenu';
+import { GoalActionsMenu } from '../components/GoalActionsMenu';
 import { PhaseRoute } from '../components/PhaseRoute';
 import { GoalPhasePanel } from '../components/GoalPhasePanel';
-import { GoalLifecycleActions, goalLifecycleMenuEntries } from '../components/GoalLifecycleActions';
-import { GoalDeletionDialog } from '../components/GoalDeletionDialog';
+import { goalLifecycleMenuEntries } from '../components/GoalLifecycleActions';
+import { ResourceDeletionDialog } from '../../../components/common/ResourceDeletionDialog';
 import { GoalInvestment } from '../components/GoalInvestment';
 import { GoalSummary } from '../components/GoalSummary';
 import { GoalTasks } from '../components/GoalTasks';
-import { EvidenceConditions } from '../components/OutcomeEvidence';
-import { MilestoneEvidenceActions } from '../components/MilestoneEvidenceActions';
 import {
-  goalNatures, goalStatuses, milestoneStatuses, priorities, type GoalDetail, type GoalList, type Milestone, type Phase,
+  goalNatures, goalStatuses, priorities, type GoalDetail, type GoalList,
 } from '../types/goal';
 import { readGoalListView } from './goal-list-state';
 import './goal.css';
 import './goal-detail.css';
 
-type RouteDeleted = (target: { kind: 'phase' | 'milestone'; name: string }) => void;
 
 export function GoalDetailPage({ goalId }: { goalId: string }) {
   const detail = useGoalDetail(goalId);
@@ -42,12 +35,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
   const router = useRouter();
   const locationKey = useLocation({ select: location => location.state.__TSR_key });
   const announceDeletion = useContext(DeletionNoticeContext);
-  const archive = useGoalArchive();
   const { toast, showToast, dismissToast } = useDesignToast();
-
-  function focusArchive() {
-    (document.getElementById('goal-archive-action') ?? heading.current)?.focus({ preventScroll: true });
-  }
 
   function onLifecycleApplied(message: string) {
     showToast({ kind: 'success', message });
@@ -72,21 +60,9 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [goalId]);
   const heading = useRef<HTMLHeadingElement>(null);
   const sidebar = useRef<HTMLDivElement>(null);
-  const [expandedMilestones, setExpandedMilestones] = useState<Record<string, boolean>>({});
-  function toggleMilestone(id: string, open: boolean) {
-    setExpandedMilestones(current => ({ ...current, [id]: open }));
-  }
-
-  function viewMilestone(id: string) {
-    toggleMilestone(id, true);
-    document.getElementById(milestoneTriggerId(id))?.focus();
-  }
-
-  function onRouteDeleted({ kind, name }: Parameters<RouteDeleted>[0]) {
-    const label = kind === 'phase' ? '阶段' : '里程碑';
-    announceDeletion('已永久删除' + label + '「' + name + '」');
+  function onRouteDeleted(name: string) {
+    announceDeletion('已删除阶段「' + name + '」');
     void cache.invalidateQueries({ queryKey: ['decisions'] });
-    void cache.invalidateQueries({ queryKey: ['app-shell'] });
     void cache.invalidateQueries({ queryKey: ['goals'] }).then(() => {
       if (router.history.location.state.__TSR_key === locationKey && document.activeElement === document.body) {
         heading.current?.focus({ preventScroll: true });
@@ -112,24 +88,13 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
       </section> : detail.error ? <Feedback error={detail.error} retry={() => void detail.refetch()} /> : <GoalDetailLoading />}
     </main>;
   }
-  const { goal: currentGoal, phases, milestones } = detail.data;
-  const pendingArchive = archivePending(archive.entries[goalId]);
-  const goal = pendingArchive ?? currentGoal;
-  const goalTarget = { kind: 'goal' as const, id: goalId, name: goal.name, version: goal.version };
-  const primaryActions = goal.allowedActions.filter(action => action === 'RESUME');
-  const secondaryActions = goal.allowedActions.filter(action => action !== 'RESUME');
-  const menuEntries = goalLifecycleMenuEntries({ goalId, target: goalTarget, allowed: secondaryActions, onApplied: onLifecycleApplied });
-  if (goal.allowedActions.includes('COMPLETE')) {
-    menuEntries.unshift(goalCompletionMenuEntry({ goal, onApplied: onLifecycleApplied }));
-  }
-  if (goal.allowedActions.includes('DELETE') || goal.blockedActions?.some(item => item.action === 'DELETE')) {
-    const blockedSuggestion = goal.allowedActions.includes('CANCEL') ? '可先取消目标，再归档。'
-      : goal.allowedActions.includes('ARCHIVE') ? '可归档此目标。' : undefined;
+  const { goal, phases, progress } = detail.data;
+  const goalTarget = { kind: 'goal' as const, id: goalId, name: goal.name };
+  const menuEntries = goalLifecycleMenuEntries(goalId, goal.name, goal.allowedActions, onLifecycleApplied);
+  if (goal.allowedActions.includes('DELETE')) {
     menuEntries.push({ id: 'DELETE', label: '删除目标', render: menu =>
-      <GoalDeletionDialog target={goalTarget} menu={menu} blockedSuggestion={blockedSuggestion}
-        onDeleted={({ name }) => void onGoalDeleted(name)} /> });
+      <ResourceDeletionDialog target={goalTarget} control={{ open: menu.active, close: menu.close, trigger: menu.trigger }} onDeleted={() => void onGoalDeleted(goal.name)} /> });
   }
-  const routeIsEmpty = phases.length === 0 && milestones.length === 0;
   return <main className="page-frame goal-page goal-detail-page" data-goal-status={goal.status}>
     <title>{`${goal.name} · 目标 · Planloom`}</title>
     <nav aria-label="当前位置" className="goal-breadcrumb">
@@ -152,32 +117,23 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
           </div>
         </div>
         <GoalActionsMenu key={goalId} label="目标更多操作" entries={menuEntries} />
-        <div className="goal-lifecycle-controls">
-          <GoalLifecycleActions goalId={goalId} target={goalTarget} allowed={primaryActions} onApplied={onLifecycleApplied} />
-          <GoalArchiveAction archive={archive} goal={goal} fallbackFocus={focusArchive} />
-          <GoalCompletionAction key={goalId} goal={goal} disabled={Boolean(pendingArchive)} onApplied={message => {
-            onLifecycleApplied(message);
-            window.setTimeout(() => heading.current?.focus({ preventScroll: true }), 0);
-          }} />
-        </div>
       </div>
+      {goal.blockedActions.some(action => action.reason === 'HAS_TASKS') && <p className="muted text-sm">移走或删除所属任务后可删除此目标。</p>}
     </header>
     <div className="goal-detail-grid">
       <div className="goal-detail-main">
         <GoalSummary goal={goal} />
-        {!routeIsEmpty && <div className="goal-detail-main" role="region" aria-label="目标路线">
-          {phases.length > 0 &&
-            <section className="goal-route-section" aria-label="阶段路线">
-              <header className="goal-route-heading ui-theme">
-                <h2>阶段路线</h2>
-              </header>
-              <PhaseRoute phases={phases} renderPhase={phase => <GoalPhasePanel goalId={goalId} phase={phase}
-                phases={phases} milestones={milestones} sidebar={sidebar} onViewMilestone={viewMilestone} onDeleted={onRouteDeleted}
-                onApplied={onLifecycleApplied} />} />
-            </section>}
-          {milestones.length > 0 && <Milestones goalId={goalId} phases={phases} milestones={milestones}
-            expanded={expandedMilestones} onToggle={toggleMilestone} onDeleted={onRouteDeleted} onApplied={onLifecycleApplied} />}
-        </div>}
+        <section className="goal-route-section" aria-label="阶段路线">
+          <header className="goal-route-heading ui-theme">
+            <h2>阶段路线</h2>
+            {goal.allowedActions.includes('UPDATE') && <GoalEditDialog title="新建阶段" triggerText="新建阶段"
+              target={{ kind: 'new-phase', id: goalId }} data={undefined} />}
+          </header>
+          <p className="muted text-sm">阶段完成 {progress.phaseCounts.completed} / {phases.length - progress.phaseCounts.cancelled}
+            {' · '}任务完成 {progress.tasks.done} / {progress.tasks.total}</p>
+          {phases.length > 0 && <PhaseRoute phases={phases} renderPhase={phase =>
+            <GoalPhasePanel phase={phase} phases={phases} sidebar={sidebar} onDeleted={onRouteDeleted} />} />}
+        </section>
         <GoalTasks goalId={goalId} />
       </div>
       <StickySidebar className="goal-detail-sidebar" label="目标属性">
@@ -186,9 +142,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
         </div>
       </StickySidebar>
     </div>
-    <GoalArchiveFeedback archive={archive} goalId={goalId} prepareFocus={() => focusArchive}>
-      <DesignToast toast={toast} dismiss={dismissToast} />
-    </GoalArchiveFeedback>
+    <DesignToast toast={toast} dismiss={dismissToast} />
   </main>;
 }
 
@@ -212,15 +166,13 @@ function GoalDetailLoading() {
 }
 
 function GoalAttributes({ data, progress }: { data: GoalDetail['goal']; progress: GoalDetail['progress'] }) {
-  const [impact, setImpact] = useState<string>();
   const headingId = useId();
   const empty = !data.currentLevel?.trim() && !data.resourceLimits?.trim() && !progress.totalInvestmentSeconds;
   return <section className="goal-detail-attributes" data-empty={empty || undefined} aria-labelledby={headingId}>
     <div className="goal-edit-heading">
       <h2 id={headingId}>目标属性</h2>
       {data.allowedActions.includes('UPDATE') && <GoalEditDialog title="编辑目标属性" triggerText="编辑目标属性"
-        target={{ kind: 'goal', id: data.goalId }} data={data} goalId={data.goalId}
-        onSaved={({ impact }) => setImpact(impact)} />}
+        target={{ kind: 'goal', id: data.goalId }} data={data} />}
     </div>
     <div className="goal-attribute-content">
       <dl className="goal-attributes">
@@ -228,7 +180,6 @@ function GoalAttributes({ data, progress }: { data: GoalDetail['goal']; progress
         <Attribute label="资源限制" value={data.resourceLimits} />
         <GoalInvestment total={progress.totalInvestmentSeconds} month={progress.monthInvestmentSeconds} />
       </dl>
-      {impact && <Feedback>{impact}</Feedback>}
     </div>
   </section>;
 }
@@ -241,88 +192,4 @@ function Attribute({ label, value }: { label: string; value: string | null }) {
   return <div className="goal-attribute-field" data-stacked={stacked || undefined}><dt>{label}</dt><dd>
     {paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
   </dd></div>;
-}
-
-function milestoneTriggerId(id: string) {
-  return 'goal-milestone-trigger-' + id;
-}
-
-function Milestones({ goalId, phases, milestones, expanded, onToggle, onDeleted, onApplied }: {
-  goalId: string;
-  phases: Phase[];
-  milestones: Milestone[];
-  expanded: Record<string, boolean>;
-  onToggle: (id: string, open: boolean) => void;
-  onDeleted: RouteDeleted;
-  onApplied: (message: string) => void;
-}) {
-  return <section className="goal-milestone-section" aria-labelledby="goal-milestone-title">
-    <h2 id="goal-milestone-title">里程碑</h2>
-    {milestones.map((milestone, index) => <MilestoneDetails key={milestone.milestoneId}
-      goalId={goalId} phases={phases} milestones={milestones} milestone={milestone}
-      open={expanded[milestone.milestoneId] ?? index === 0}
-      onToggle={() => onToggle(milestone.milestoneId, !(expanded[milestone.milestoneId] ?? index === 0))}
-      onDeleted={onDeleted} onApplied={onApplied} />)}
-  </section>;
-}
-
-function MilestoneDetails({ goalId, phases, milestones, onDeleted, onApplied, milestone, open, onToggle }: {
-  goalId: string;
-  phases: Phase[];
-  milestones: Milestone[];
-  onDeleted: RouteDeleted;
-  onApplied: (message: string) => void;
-  milestone: Milestone;
-  open: boolean;
-  onToggle: () => void;
-}) {
-  const [opened, setOpened] = useState(open);
-  if (open && !opened) setOpened(true);
-  const target = { kind: 'milestone' as const, id: milestone.milestoneId, name: milestone.name, version: milestone.version };
-  const entries: GoalMenuEntry[] = [];
-  if (milestone.allowedActions.includes('UPDATE_INFO')) {
-    entries.push({ id: 'UPDATE_INFO', label: '编辑名称与说明', restoreOnMount: true, render: menu =>
-      <GoalEditDialog goalId={goalId} target={target} data={milestone} title="编辑里程碑" triggerText="编辑名称与说明" menu={menu} /> });
-  }
-  entries.push(...goalLifecycleMenuEntries({ goalId, target, allowed: milestone.allowedActions, onApplied }));
-  if (milestone.allowedActions.includes('UNDO_ACHIEVEMENT')) {
-    entries.push({ id: 'UNDO_ACHIEVEMENT', label: '纠正达成', render: menu => <MilestoneEvidenceActions milestone={milestone} phases={phases} menu={menu} onApplied={onApplied} /> });
-  }
-  if (milestone.allowedActions.includes('DELETE') || milestone.blockedActions.some(action => action.action === 'DELETE' && action.reason !== 'GOAL_CANCELLED')) {
-    entries.push({ id: 'DELETE', label: '永久删除', render: menu => <GoalDeletionDialog
-      target={target} onDeleted={onDeleted} menu={menu} /> });
-  }
-  const triggerId = milestoneTriggerId(milestone.milestoneId);
-  const bodyId = triggerId + '-body';
-  const phase = phases.find(item => item.phaseId === milestone.phaseId);
-  const date = milestone.expectedDate?.split('-').map(Number);
-  return <div className="goal-milestone" role="group" aria-labelledby={triggerId} data-open={open || undefined}>
-    <div className="goal-milestone-overview">
-      <button type="button" className="goal-milestone-toggle" id={triggerId} aria-controls={bodyId}
-        aria-expanded={open} onClick={onToggle}>
-        <strong>{milestone.name}</strong>
-        <ChevronRight className="goal-milestone-chevron" size={14} aria-hidden="true" />
-      </button>
-      <div className="goal-milestone-status">
-        {milestone.status === 'NOT_ACHIEVED'
-          ? <span className="sr-only">{milestoneStatuses[milestone.status]}</span>
-          : <Badge variant={milestone.status === 'ACHIEVED' ? 'success-light' : milestone.status === 'PAUSED' ? 'warning-light' : 'outline'}
-            radius="full">{milestoneStatuses[milestone.status]}</Badge>}
-        {milestone.evidenceModifiedAfterAchievement && <Badge variant="warning-light" radius="full">证明有修改</Badge>}
-        {milestone.status !== 'ACHIEVED' && date && <time className="muted goal-milestone-date" dateTime={milestone.expectedDate ?? undefined}>
-          预计 {date[1]} 月 {date[2]} 日</time>}
-      </div>
-      <GoalActionsMenu label={'里程碑「' + milestone.name + '」更多操作'} entries={entries} />
-    </div>
-    <div className="goal-milestone-body" id={bodyId} hidden={!open}>
-      {(open || opened) && <>
-        <p className={phase ? 'sr-only' : 'muted'}>{phase?.name ?? '未归入阶段'}</p>
-        {milestone.description && <p>{milestone.description}</p>}
-        <EvidenceConditions conditions={milestone.conditions} milestone={milestone} milestones={milestones} onApplied={onApplied} />
-        {milestone.evidenceProblem && <p><Badge variant="warning-light">当前证明存在问题；已达成状态不会自动撤销</Badge></p>}
-        {!milestone.allowedActions.includes('UNDO_ACHIEVEMENT')
-          && <div className="goal-milestone-actions"><MilestoneEvidenceActions milestone={milestone} phases={phases} onApplied={onApplied} /></div>}
-      </>}
-    </div>
-  </div>;
 }

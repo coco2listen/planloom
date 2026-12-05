@@ -1,7 +1,7 @@
 import type { TaskExecutionHistoryPage } from '../types/task';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { taskPlanningScope, taskWriteResult } from '../../../../../local/src/protocol/task.js';
+import { taskPlanningScope } from '../../../../../local/src/protocol/task.js';
 import { parseDeadlineRange } from '../../../lib/business-time-validation';
 import { request, TransportError } from '../../../lib/http';
 import { priorities } from '../../goal/types/goal';
@@ -78,7 +78,7 @@ export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: t
 
 export async function createRootTask(values: RootTaskInput) {
   const { data: result, status } = await request<TaskView>('/api/tasks/root', {
-    method: 'POST', json: values, validateData: data => taskWriteResult.safeParse(data).success,
+    method: 'POST', json: values, validateData: data => typeof data?.taskId === 'string' && typeof data?.name === 'string',
   });
   if (status !== 201 || result.code !== 'SUCCESS') throw new TransportError(true);
   return result.data;
@@ -125,24 +125,26 @@ export const taskDetailsSchema = z.object({
   materials: z.string().max(4000).nullable().optional(),
   steps: z.string().max(4000).nullable().optional(),
   needsReview: z.boolean().optional(),
+  phaseId: z.string().regex(/^\d{1,19}$/).nullable().optional(),
 });
 
 export type TaskDetailsInput = z.infer<typeof taskDetailsSchema>;
 
 export async function updateTaskDetails(taskId: string, input: TaskDetailsInput) {
-  const response = await request<TaskView>('/api/tasks/' + taskId + '/details', {
+  const structurallyChanged = input.phaseId !== undefined;
+  const response = await request<TaskView>('/api/tasks/' + taskId + (structurallyChanged ? '' : '/details'), {
     method: 'PATCH', json: taskDetailsSchema.parse(input),
   });
   const { data: { code, data }, status } = response;
-  if (status !== 200 || code !== 'SUCCESS' || data?.taskId !== taskId || !taskWriteResult.safeParse(data).success) {
+  if (status !== 200 || code !== 'SUCCESS' || data?.taskId !== taskId) {
     throw new TransportError(true);
   }
   return data;
 }
 
-export async function transitionTask(taskId: string, action: TaskTransition | 'ARCHIVE' | 'UNARCHIVE', baseVersion: number) {
+export async function transitionTask(taskId: string, action: TaskTransition | 'ARCHIVE' | 'UNARCHIVE') {
   return (await request<TaskView>('/api/tasks/' + taskId + '/' + action.toLowerCase(), {
-    method: 'POST', json: { baseVersion },
+    method: 'POST',
   })).data.data;
 }
 
@@ -150,22 +152,22 @@ export function readTaskDetail(taskId: string, signal?: AbortSignal) {
   return request<TaskDetail>('/api/tasks/' + taskId, { signal }).then(result => result.data.data);
 }
 
-export function previewTaskCompletion(taskId: string, baseVersion: number, signal?: AbortSignal) {
+export function previewTaskCompletion(taskId: string, signal?: AbortSignal) {
   return request<TaskCompletionPreview>(`/api/tasks/${taskId}/complete/preview`, {
-    method: 'POST', json: { baseVersion }, signal,
+    method: 'POST', signal,
   }).then(result => result.data.data);
 }
 
-export function previewTaskCompletionUndo(taskId: string, baseVersion: number, signal?: AbortSignal) {
+export function previewTaskCompletionUndo(taskId: string, signal?: AbortSignal) {
   return request<TaskCompletionUndoPreview>(`/api/tasks/${taskId}/undo-completion/preview`, {
-    method: 'POST', json: { baseVersion }, signal,
+    method: 'POST', signal,
   }).then(result => result.data.data);
 }
 
-export function completeTask(taskId: string, input: { baseVersion: number }) {
-  return request<TaskCompletionResult>(`/api/tasks/${taskId}/complete`, { method: 'POST', json: input });
+export function completeTask(taskId: string) {
+  return request<TaskCompletionResult>(`/api/tasks/${taskId}/complete`, { method: 'POST' });
 }
 
-export function undoTaskCompletion(taskId: string, input: { baseVersion: number }) {
-  return request<TaskView>(`/api/tasks/${taskId}/undo-completion`, { method: 'POST', json: input });
+export function undoTaskCompletion(taskId: string) {
+  return request<TaskView>(`/api/tasks/${taskId}/undo-completion`, { method: 'POST' });
 }

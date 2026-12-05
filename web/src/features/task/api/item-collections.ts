@@ -1,9 +1,15 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import {
-  collectionItem, itemCollection, itemCollectionDetail, itemCollectionList, itemProcessingHistory, itemProcessingRecord,
+  collectionItem as legacyItem, itemCollection, itemCollectionList,
+  itemProcessingRecord as legacyRecord, itemProcessingHistory as legacyHistory,
 } from '../../../../../local/src/protocol/item-collections.js';
 import { request, TransportError } from '../../../lib/http';
+
+const collectionItem = legacyItem.omit({ version: true });
+const itemCollectionDetail = itemCollection.extend({ items: z.array(collectionItem) });
+const itemProcessingRecord = legacyRecord.extend({ taskId: legacyRecord.shape.taskId.nullish() });
+const itemProcessingHistory = legacyHistory.extend({ items: z.array(itemProcessingRecord) });
 
 const path = '/api/item-collections';
 const collectionPath = (id: string) => path + '/' + encodeURIComponent(id);
