@@ -13,7 +13,7 @@ Codex 调用与直接工具调用都使用实际 stdio 进程，调用轨迹或�
 | `adapter-errors.ts` | 隔离服务的参数、认证和版本冲突等明确拒绝 | `MCP-error-*` |
 | `service-response.ts` | 真实 MCP stdio 与隔离服务的三种响应异常，以及升级后保留旧进程和重启后的健康结果 | `MCP-response-*` |
 | `discovery.ts`、`context-cost.ts` | 从客户端原生状态查询工具发现。衡量大任务结果的实际大小与会话开销 | `MCP-discovery`、`context-cost-*` |
-| `resume.ts`、`world-check.ts`、`installed-journey.ts` | 验证会话续接、真实 API 种子与独立克隆，以及脚本安装与正常审批下的目标和正式首版 | `resume-*`、`world-*`、`installed-journey` |
+| `resume.ts`、`world-check.ts`、`installed-journey.ts` | 验证会话续接、真实 API 种子与独立克隆，以及源码 MCP 与正常审批下的目标和正式首版 | `resume-*`、`world-*`、`installed-journey` |
 
 运行各入口需 Node 24、Java 25、Codex 0.169.0、已构建的 MCP 和后端 JAR。支持按入口选择场景。发布入口与正式客户端审批在独立目录联验。
 

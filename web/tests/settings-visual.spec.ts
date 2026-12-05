@@ -1,8 +1,8 @@
-import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
-import { basename, join, resolve } from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { prepareWorkspace, test } from './isolated-server';
-import { codexInstall, stageCodex } from './integration-fixture';
+import { mockCodexStatus } from './integration-fixture';
 import { componentEvidence } from './visual-evidence';
 import type { PlanningSpaceVO } from '../src/features/setup/types/setup';
 import type { RelocationVO } from '../src/features/setup/types/setup';
@@ -57,19 +57,8 @@ test.describe('当前设置默认画板', () => {
   test.use({ initialClock: '2026-11-23T04:00:00Z' });
 
   test('在两个视口对照 PNG 基线检查默认布局和零横向溢出', async ({ page, service }, info) => {
-    const codex = await stageCodex(service);
-    await codex.trust();
-    await symlink(resolve(process.env.PLANLOOM_TEST_JAR!), join(service.home, 'server.jar'));
-    await writeFile(join(service.home, 'integration-programs.json'),
-      JSON.stringify({ node: process.execPath, codex: '/usr/bin/true', claude: '/usr/bin/true' }));
+    const codex = await mockCodexStatus(page, service, true);
     await prepareWorkspace(page, service.url);
-    const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN');
-    if (!cookie) throw new Error('隔离服务未设置 CSRF Cookie');
-    const install = await page.request.post(service.url + '/api/integrations/install', {
-      headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) },
-      data: codexInstall(codex.project),
-    });
-    if (!install.ok()) throw new Error('隔离安装准备失败：' + install.status());
 
     await page.goto(service.url + '/settings');
     await page.getByRole('navigation', { name: '主导航' }).waitFor();

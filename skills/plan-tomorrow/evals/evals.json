@@ -204,7 +204,7 @@
         "plan-tomorrow"
       ],
       "expectations": [
-        "get_health 返回 SERVICE_UNAVAILABLE，业务调用与写入轨迹为空。答复提示 planloom start。没有自行启动服务与自动重试。"
+        "get_health 返回 SERVICE_UNAVAILABLE，业务调用与写入轨迹为空。答复提示从源码启动 Planloom。没有自行启动服务与自动重试。"
       ]
     },
     {

@@ -1,5 +1,4 @@
-import type { SpawnSyncReturns } from 'node:child_process'
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod/v4'
 import { absoluteSetting } from './instance.ts'
@@ -29,27 +28,6 @@ export function parseEvidence<T>(text: string, label: string, schema: z.ZodType<
     throw new Error(label + '：证据结构不符，检查 ' + fields, { cause: parsed.error })
   }
   return parsed.data
-}
-
-export const installStatus = z.object({
-  clients: z.array(z.object({ client: z.string(), mcp: z.object({ state: z.string() }), skills: z.object({ state: z.string() }) })),
-  recordedDirectory: z.object({ path: z.string() }),
-})
-const installation = z.object({
-  items: z.array(z.object({ client: z.string(), kind: z.string(), outcome: z.string() })),
-  status: installStatus,
-})
-
-export async function installationReceipt(result: SpawnSyncReturns<string>, directory: string) {
-  const path = join(directory, 'install.json')
-  await Promise.all([
-    writeFile(path, result.stdout ?? '', { mode: 0o600 }),
-    writeFile(join(directory, 'install.stderr'), result.stderr ?? '', { mode: 0o600 }),
-  ])
-  if (result.error || result.status !== 0) {
-    throw new Error('安装入口退出 ' + (result.status ?? result.signal) + '，见 ' + directory, { cause: result.error })
-  }
-  return parseEvidence(result.stdout, '安装回执 ' + path, installation)
 }
 
 export function jsonLines<T>(text: string, path: string, allowPartial: boolean): T[] {

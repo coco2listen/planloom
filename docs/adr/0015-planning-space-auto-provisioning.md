@@ -13,7 +13,7 @@
 - 自动建库的初始值：业务时区取建库时从设备读取的本机时区，日界 00:00 自当前业务日起生效，默认十类活动标签，专注 50 分钟、休息 10 分钟，复习间隔 1、3、7、14、30 天。
 - 原阶段计划曾提出清空规划空间和重走首次引导。该计划已结束。正式发布升级保留用户数据，现行启动流程见 [ADR 0018](0018-remove-first-run-guide.md) 和[产品需求 F01–F02](../product/requirements.md#f01--首次启动和自动建库)。
 - `planning_space.setup_completed_at` 保留为「初始配置已写入」的幂等标记。
-- [隔离 launchd 启动测试](../../server/src/test/runtime/workspace_startup.py)记录从启动到首个健康响应的时间，并通过[期望快照](../../server/src/test/runtime/workspace-startup.expected.json)验证进程在建库、升级、搬迁期间的就绪和中断恢复。
+隔离 launchd 启动与恢复验证已随 [#87 T03](https://github.com/coco2listen/planloom/issues/91) 退役。
 
 ## Considered Options
 

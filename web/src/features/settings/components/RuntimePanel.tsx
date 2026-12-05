@@ -183,7 +183,7 @@ export function RuntimePanel({ connected }: { connected: boolean }) {
                     choose(target, mode);
                   }
                 }}>
-                {choices.map(option => <ToggleGroup.Item key={option.value} value={option.value}
+                {choices.map(option => <ToggleGroup.Item key={option.value} value={option.value} disabled={option.value === 'LOGIN'}
                   aria-disabled={pending ? true : undefined}>
                   {option.value === pending && <LoaderCircle size={14} aria-hidden="true"
                     className="animate-spin motion-reduce:animate-none" />}

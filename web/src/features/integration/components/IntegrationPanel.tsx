@@ -43,7 +43,7 @@ const directoryLabels: Record<string, string> = {
 const checkTime = new Intl.DateTimeFormat('zh-CN', {
   month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
-const installerHelp = '请运行安装包内的「安装 AI 集成.command」。';
+const installerHelp = '请在 AI 客户端配置 Planloom MCP 和 Skill。';
 
 type DirectoryDraft = { input: string; revision: number };
 type DirectoryEdit = {

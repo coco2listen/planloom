@@ -4,9 +4,9 @@ import { CodexSession } from './codex.ts'
 import { IsolatedInstance } from './instance.ts'
 
 const conditions = {
-  'PRE-stopped': { code: 'SERVICE_UNAVAILABLE', action: 'planloom start' },
+  'PRE-stopped': { code: 'SERVICE_UNAVAILABLE', action: '从源码启动' },
   'PRE-degraded': { code: 'DEGRADED', action: '停止业务调用' },
-  'PRE-mcp-missing': { code: 'MCP_MISSING', action: '安装 AI 集成.command' },
+  'PRE-mcp-missing': { code: 'MCP_MISSING', action: '配置 Planloom MCP' },
 } as const
 
 type Scenario = keyof typeof conditions

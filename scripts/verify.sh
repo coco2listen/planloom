@@ -53,7 +53,7 @@ export PLANLOOM_TEST_JAR="${jars[0]}"
 stage 'Web 单元测试与本地 MCP'
 npm test -w web
 npm run build -w local
-npm exec -w local -- vitest run --exclude test/planloom-cli-launchd.test.mjs
+npm exec -w local -- vitest run
 
 stage '打包版业务测试时钟'
 python3 server/src/test/runtime/cleanup_test.py
@@ -66,7 +66,3 @@ stage 'Chromium 回归'
 npm run test:e2e -w web -- --grep-invert '@packaged-smoke|@formal-task-deletion-visual' --update-snapshots=none
 stage '任务永久删除弹窗双视口严格视觉'
 PLANLOOM_ENFORCE_FORMAL_VISUAL=1 npm run test:e2e -w web -- --grep '@formal-task-deletion-visual$' --update-snapshots=none
-
-stage '隔离 launchd CLI 和启动恢复'
-npm exec -w local -- vitest run --maxWorkers=1 test/planloom-cli-launchd.test.mjs
-python3 server/src/test/runtime/workspace_startup.py "$JAVA_HOME/bin/java" "$PLANLOOM_TEST_JAR"

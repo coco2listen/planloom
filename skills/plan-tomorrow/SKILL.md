@@ -7,7 +7,7 @@ description: 用户主动要求在 Planloom 中选择下一业务日的事项、
 
 ## 1. 确定日期和本次操作
 
-1. 用 Planloom MCP 的 `get_health` 检查连接。工具未注册时，引导用户在「设置 → AI 集成」安装当前项目的 MCP。遇到 `SERVICE_UNAVAILABLE` 时提示用户启动本地服务（`planloom start`），`DEGRADED` 时等待数据库恢复。服务正常后继续。业务对象 ID 按工具 schema 传十进制字符串。
+1. 用 Planloom MCP 的 `get_health` 检查连接。工具未注册时，引导用户在客户端配置当前项目的 Planloom MCP。遇到 `SERVICE_UNAVAILABLE` 时提示用户从源码启动本地服务，`DEGRADED` 时等待数据库恢复。服务正常后继续。业务对象 ID 按工具 schema 传十进制字符串。
 2. 用 `get_business_day_settings` 取得 `currentBusinessDay.businessDate` 和 `nextBusinessDay.businessDate`。前者用来读今天的事实，后者是本次唯一的排程日期。用该日的实际起止和 `get_day_plan` 中 `day.zoneId` 解释时段。自然日与业务日不同或跨午夜时，标明实际日期、时间和业务日。请求指向今天时保留原日期，需修改则给出当天的 Web 日计划入口 `/day/<业务日期>`。
 3. 先用目标 `businessDate` 调用 `get_day_plan`，再读该日作息。只查事实时回答查询。只选事项时停在第 3 节，只看怎么排时预览至第 4 节。有正式计划时，已有明确授权的指定项修改按第 5 节直接处理，整天重排才形成整日差异。计划首版和整天重排均需用户确认所见方案。涉及长期路线的取舍交给 Goal Planning。
 

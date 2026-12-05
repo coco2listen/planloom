@@ -40,7 +40,7 @@ function unavailable(): PlanloomError {
     title: "Planloom 服务不可用",
     status: 503,
     code: "SERVICE_UNAVAILABLE",
-    detail: "请运行 planloom start 启动本地服务后重试。",
+    detail: "请从源码启动 Planloom 后重试。",
   });
 }
 
@@ -60,7 +60,7 @@ function uncertain(): PlanloomError {
     title: "Planloom 服务不可用",
     status: 503,
     code: "SERVICE_UNAVAILABLE",
-    detail: "与 Planloom 服务的连接中断或超时，请检查服务状态。服务已停止时可运行 planloom start。",
+    detail: "与 Planloom 服务的连接中断或超时，请检查服务状态。服务已停止时请从源码启动 Planloom。",
   });
 }
 

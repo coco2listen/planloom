@@ -1,7 +1,6 @@
-import { evidenceDirectory, installationReceipt } from './evidence.ts'
+import { evidenceDirectory } from './evidence.ts'
 import { chromium } from '@playwright/test'
-import { spawnSync } from 'node:child_process'
-import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
@@ -24,32 +23,25 @@ await isolatedRoot(async root => {
   const working = join(root, 'conversation')
   await mkdir(working, { mode: 0o700 })
   await service.prepare(setupTime)
-  const programs = join(root, 'programs')
-  await mkdir(programs)
   const codexSource = absoluteSetting('PLANLOOM_EVAL_CODEX', '/opt/homebrew/bin/codex')
-  await symlink(codexSource, join(programs, 'codex'))
-  await symlink(process.execPath, join(programs, 'node'))
-
-  await service.prepareIntegrationRelease(repo)
-  const configFile = join(service.env.CODEX_HOME!, 'config.toml')
-  const userConfig = 'approval_policy = "on-request"\n\n[projects.' + JSON.stringify(working) +
-    ']\ntrust_level = "trusted"\n'
-  await writeFile(configFile, userConfig, { mode: 0o600 })
-  const command = join(repo, '安装 AI 集成.command')
-  const install = spawnSync('/bin/zsh', ['-f', command], {
-    cwd: working,
-    env: { ...service.env, PATH: [programs, '/usr/bin', '/bin'].join(':') },
-    encoding: 'utf8',
-    input: working + '\n',
-    timeout: 60_000,
-  })
-  const installed = await installationReceipt(install, evidence)
-  const before = await readFile(configFile, 'utf8')
-  if (before !== userConfig) throw new Error('安装后审批策略与预期不符')
-  const codex = new CodexSession(service, working, join(programs, 'codex'))
+  const codex = new CodexSession(service, working, codexSource)
   await codex.prepare({
     authFile: absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.CODEX_HOME ?? process.env.HOME! + '/.codex', 'auth.json')),
+    skills: ['goal-planning', 'plan-tomorrow'].map(name => join(repo, 'skills', name)),
   })
+  const configFile = join(service.env.CODEX_HOME!, 'config.toml')
+  const userConfig = [
+    'approval_policy = "on-request"',
+    '[projects.' + JSON.stringify(working) + ']',
+    'trust_level = "trusted"',
+    '[mcp_servers.planloom]',
+    'command = ' + JSON.stringify(process.execPath),
+    'args = ' + JSON.stringify([join(repo, 'local/dist/planloom-mcp.js')]),
+    'tools = { create_goal = { approval_mode = "prompt" } }',
+    '[mcp_servers.planloom.env]',
+    'PLANLOOM_HOME = ' + JSON.stringify(service.app),
+  ].join('\n') + '\n'
+  await writeFile(configFile, userConfig, { mode: 0o600 })
 
   try {
     await service.start(jar)
@@ -58,7 +50,7 @@ await isolatedRoot(async root => {
     if (journey === 'goal-creation-approval') {
       const observed: { tool: string | undefined; input: unknown }[] = []
       const turn = await approvalTurn({
-        service, cwd: working, executable: join(programs, 'codex'),
+        service, cwd: working, executable: codexSource,
         prompt: '请先用 Planloom 检查健康状态，再直接调用 create_goal 创建名为「审批测试目标」的空目标。只传 name，不做规划，不以其他工具重试。',
         trace: join(evidence, 'turn-1.jsonl'),
         observeApproval: (tool, input) => observed.push({ tool, input }),
@@ -78,9 +70,9 @@ await isolatedRoot(async root => {
       return
     }
     if (journey === 'goal-planning-journey') {
-      const projection = await goalPlanningJourney(service, working, join(programs, 'codex'), evidence)
+      const projection = await goalPlanningJourney(service, working, codexSource, evidence)
       await compareSnapshot(join(evals, 'expected/goal-planning-journey.snap'), evidence, {
-        installation: installed.items.filter(item => item.client === 'CODEX').map(({ kind, outcome }) => [kind, outcome]),
+
         normalApproval: await readFile(configFile, 'utf8') === userConfig,
         ...projection,
       })
@@ -98,13 +90,13 @@ await isolatedRoot(async root => {
     })
     const goalPath = '/api/goals/' + original.goal.goalId
     const goal = await approvalTurn({
-      service, cwd: working, executable: join(programs, 'codex'), approvedTool: 'update_goal',
+      service, cwd: working, executable: codexSource, approvedTool: 'update_goal',
       prompt: '请接着我在 Planloom 里已有的「历史资料整理」目标路线，先看看「整理方法」阶段和已有任务。在保持原有路线和任务不变的前提下，把目标说明更新为「按主题完成材料目录，并记录每条资料的出处」。我已确认保存这条说明，不另建决策记录。',
       trace: join(evidence, 'goal.jsonl'),
     })
     const targetGoal = await service.data<GoalDetail>(goalPath)
     const plan = await approvalTurn({
-      service, cwd: working, executable: join(programs, 'codex'), approvedTool: 'create_day_plan',
+      service, cwd: working, executable: codexSource, approvedTool: 'create_day_plan',
       prompt: '请用 Planloom 帮我安排明天，以 Planloom 的下一个业务日 2026-03-19（Asia/Shanghai）为准。我已经确认，09:00 到 09:50 做「整理目录」，其余时间留空，今天没有需要顺延的执行，这就是我确认要保存的完整安排，请保存正式首版。',
       trace: join(evidence, 'plan.jsonl'),
     })
@@ -120,9 +112,9 @@ await isolatedRoot(async root => {
         call.tool, call.status, call.result?.structuredContent?.outcome,
       ])
     const projection = {
-      installation: installed.items.filter(item => item.client === 'CODEX').map(({ kind, outcome }) => [kind, outcome]),
+
       approvals: [goal.approved, plan.approved],
-      normalApproval: /approval_policy\s*=\s*"on-request"/.test(finalConfig) && before === finalConfig,
+      normalApproval: /approval_policy\s*=\s*"on-request"/.test(finalConfig) && userConfig === finalConfig,
       skill: {
         goal: loadedSkill(goal.commands, 'goal-planning'),
         plan: loadedSkill(plan.commands, 'plan-tomorrow'),

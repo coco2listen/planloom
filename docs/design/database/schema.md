@@ -1741,4 +1741,3 @@ AI 经 MCP 提议的重大操作；`payload` 为拟执行变更，`preview` 为�
 
 - [规划空间启动测试](../../../server/src/test/java/com/planloom/setup/PlanningSpaceStartupTest.java) 使用真实 SQLite 文件，覆盖空库、既有库、V1 旧周模板保护与恢复、升级失败及保留原库等行为。
 - [执行迁移测试](../../../server/src/test/java/com/planloom/setup/ExecutionMigrationTest.java) 检查旧执行记录和归属，以及例外时段及其新外键。
-- [打包版启动与恢复测试](../../../server/src/test/runtime/workspace_startup.py) 以发行 JAR 验证新建、升级、启动中断与恢复等路径，由 [验证脚本](../../../scripts/verify.sh) 调用。

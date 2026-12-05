@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -28,10 +28,8 @@ function deadlineChecks(log: string) {
 
 
 async function captureNotifications(home: string) {
-  const helper = join(home, 'local/Planloom Notifications.app/Contents/MacOS');
-  await mkdir(helper, { recursive: true });
   const log = join(home, 'notifications.log');
-  await writeFile(join(helper, 'planloom-notification'),
+  await writeFile(join(home, 'test-notification'),
     '#!/bin/sh\nprintf "%s %s %s\\n" "$1" "$3" "$4" >> ' + JSON.stringify(log) + '\n', { mode: 0o700 });
   return () => readFile(log, 'utf8').catch(error => {
     if (error.code === 'ENOENT') return '';

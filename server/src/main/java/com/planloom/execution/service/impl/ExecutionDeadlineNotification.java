@@ -1,6 +1,5 @@
 package com.planloom.execution.service.impl;
 
-import com.planloom.config.LocalEnvironment;
 import com.planloom.config.WorkspaceDataSource;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
 import com.planloom.execution.mapper.ExecutionSegmentMapper;
@@ -17,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -24,12 +24,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.sqlite.SQLiteErrorCode;
 
-/**
- * 本地服务在连续走时期间检查原定结束边界，并委托已安装的 macOS 通知应用送达。
- *
- * @author silas
- * @since 2026-12-02
- */
 @Component
 @EnableScheduling
 @Slf4j
@@ -49,20 +43,21 @@ public class ExecutionDeadlineNotification {
     private long lastTick = Long.MIN_VALUE;
     private long checkedThrough = Long.MIN_VALUE;
 
-    public ExecutionDeadlineNotification(LocalEnvironment local, WorkspaceDataSource database, Clock clock,
+    public ExecutionDeadlineNotification(WorkspaceDataSource database, Clock clock,
         ExecutionSegmentMapper segments, UnplannedActivityMapper activities, DayPlanItemLookupService items,
-        PlatformTransactionManager transactions) {
+        PlatformTransactionManager transactions,
+        @Value("${planloom.notification.executable:local/notification/build/Planloom Notifications.app/"
+            + "Contents/MacOS/planloom-notification}") Path helper) {
 
         this.database = database;
         this.clock = clock;
         this.segments = segments;
         this.activities = activities;
         this.items = items;
-        this.helper = local.home().resolve("local/Planloom Notifications.app/Contents/MacOS/planloom-notification");
+        this.helper = helper.toAbsolutePath();
         this.transaction = new TransactionTemplate(transactions);
     }
 
-    /** 仅在已安装的通知入口和规划空间可用时观察边界。 */
     @Scheduled(fixedDelay = 400)
     public void check() {
         if (!Files.isExecutable(helper) || !database.available()) {

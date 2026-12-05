@@ -1,8 +1,3 @@
-# 由 Bash 验证脚本与 Zsh 发行脚本共同加载。
-planloom_project_version() {
-  sed -n 's/^[[:space:]]*<revision>\([^<]*\)<\/revision>[[:space:]]*$/\1/p' server/pom.xml
-}
-
 planloom_toolchain_fail() {
   printf '%s\n' "$1" >&2
   exit 1

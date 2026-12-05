@@ -22,7 +22,7 @@
 
 ## 正式安装后的规划与 Web 联验
 
-先构建 Web、打包服务 JAR、构建 MCP，再准备 Playwright Chromium。运行 `node local/evals/installed-journey.ts goal-planning-journey`。正式安装器在临时项目注册 MCP 和 Skill，Codex 使用 `on-request` 保持同一线程的三轮规划、确认和授权。客户端只审批授权轮与确认版一致的 `create_goal`，随后对照 MCP stdio 读回、同一服务的独立 HTTP 读回及 Chromium 中的目标详情、任务页和任务详情。快照见 [goal-planning-journey.snap](../expected/goal-planning-journey.snap)。运行目录保留分轮轨迹、服务读回和页面截图。
+先构建 Web、打包服务 JAR、构建 MCP，再准备 Playwright Chromium。运行 `node local/evals/installed-journey.ts goal-planning-journey`。评估夹具在临时项目配置源码 MCP 和 Skill，Codex 使用 `on-request` 保持同一线程的三轮规划、确认和授权。客户端只审批授权轮与确认版一致的 `create_goal`，随后对照 MCP stdio 读回、同一服务的独立 HTTP 读回及 Chromium 中的目标详情、任务页和任务详情。快照见 [goal-planning-journey.snap](../expected/goal-planning-journey.snap)。运行目录保留分轮轨迹、服务读回和页面截图。
 
 运行 `node local/evals/installed-journey.ts goal-creation-approval` 验证 Codex 的独立创建审批。测试驱动从真实请求读取 `create_goal` 参数并拒绝，通过独立 HTTP 读回验证目标和任务数量仍为零。此用例分别检验客户端审批与服务端写入，工作流用例仍单独检验模型是否在确认前发起调用。
 

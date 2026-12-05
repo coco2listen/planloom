@@ -125,7 +125,7 @@ server/
    4. 实际 Spring Bean 依赖图必须无环，不能只看接口声明或包依赖；禁止用 `@Lazy`、`allow-circular-references`、从 `ApplicationContext` 动态取 Bean 等方式掩盖循环依赖。
    5. 不新增业务编排模块、通用工作流框架或事件总线；只在确有职责划分与依赖问题时拆分，不为每个 Service 机械增加接口层或执行器。
    6. 实现切片必须用真实 Spring 容器启动测试与跨模块事务回滚测试验证，重点覆盖目标永久删除、待确认变更确认、任务完成自动开启复习序列、撤销任务完成与 execution 的组合完成。
-   7. 初始化、启动方式与 AI 集成的外部操作（文件、launchctl、安装器子进程）不在数据库事务中执行，都设超时；复用 JDK 进程与文件 API、Spring 与 Flyway 的现有能力，不新增任务调度、工作流或备份框架。
+   7. 初始化、数据搬迁与本地重启的文件或子进程操作不在数据库事务中执行，都设超时；复用 JDK 进程与文件 API、Spring 与 Flyway 的现有能力，不新增任务调度、工作流或备份框架。
 14. **业务当前时刻**（[ADR 0013](../adr/0013-test-business-clock.md)）：业务代码只经注入的 `java.time.Clock` bean 取当前时刻，每次请求取一次并复用；`MetaObjectHandler` 填充与依赖当前时间的后台任务同样从它采样，不直接调用 `Instant.now()`、`LocalDateTime.now()` 或依赖数据库时间默认值。测试时钟（`PLANLOOM_HOME` 下的 `test-clock.json`）只在测试 profile 中生效，不新增 HTTP 端点或通用时间框架。
 
 ## 4. 前端（`web/`）

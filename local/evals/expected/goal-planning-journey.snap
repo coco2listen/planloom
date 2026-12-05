@@ -1,14 +1,4 @@
 {
-  "installation": [
-    [
-      "MCP",
-      "INSTALLED"
-    ],
-    [
-      "SKILL",
-      "INSTALLED"
-    ]
-  ],
   "normalApproval": true,
   "conversation": {
     "sessions": 1,

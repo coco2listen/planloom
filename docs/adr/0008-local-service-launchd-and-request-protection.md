@@ -1,5 +1,7 @@
 # 本地服务由 launchd 管理，只监听 127.0.0.1
 
+> 进程管理及安装相关条款已由 [#87 T03](https://github.com/coco2listen/planloom/issues/91) 取代。当前操作见 [README](../../README.md)。
+
 Planloom 是仅 macOS、单用户的本地服务。服务形态与启动方式的业务规则已在 [HTML 快照与本地服务](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/07-snapshot-and-service.md) 确定，本文记录其技术落地，细节见 [技术选型确认](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/13-tech-selection.md) Q4、Q10–Q12、Q14 与 Q19。
 
 原快照写入规则随 [HTML 只读快照移除](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/settings-redesign/issues/03-remove-html-snapshot.md) 废止。

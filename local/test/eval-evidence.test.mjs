@@ -1,10 +1,10 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { expect, test, vi } from 'vitest'
-import { installationReceipt, jsonLines } from '../evals/evidence.ts'
+import { jsonLines } from '../evals/evidence.ts'
 import { readWorldIds } from '../evals/world.ts'
 
 async function message(op, directory) {
@@ -15,23 +15,16 @@ async function message(op, directory) {
   }
 }
 
-test('安装进程失败、无效回执及缓存映射损坏都能定位证据', async () => {
+test('缓存映射损坏时定位证据', async () => {
   const root = await mkdtemp(join(tmpdir(), 'planloom-evidence-'))
   try {
-    const receipts = []
-    for (const [status, stdout] of [[17, ''], [2, 'bad'], [0, 'bad'], [0, '{"items":[]}'],
-      [0, '{"items":[],"status":{"clients":[],"recordedDirectory":{"path":"fixture"}}}']]) {
-      const outcome = await message(() => installationReceipt({ status, stdout, stderr: '原日志' }, root), root)
-      receipts.push([status, await readFile(join(root, 'install.json'), 'utf8'),
-        await readFile(join(root, 'install.stderr'), 'utf8'), outcome])
-    }
     const ids = []
     for (const rows of [[['一项', 42]], [[false, '1']], [['一项', '1'], ['二项', null]], [['一项', '1'], ['二项', '2']]]) {
       await writeFile(join(root, 'ids.json'), JSON.stringify(rows))
       const outcome = await message(() => readWorldIds(join(root, 'template.db')), root)
       ids.push(outcome instanceof Map ? [...outcome] : outcome)
     }
-    expect({ receipts, ids }).toMatchInlineSnapshot(`
+    expect({ ids }).toMatchInlineSnapshot(`
       {
         "ids": [
           "检查或重新生成种子缓存 <目录>/ids.json：证据结构不符，检查 0.1",
@@ -46,46 +39,6 @@ test('安装进程失败、无效回执及缓存映射损坏都能定位证据',
               "二项",
               "2",
             ],
-          ],
-        ],
-        "receipts": [
-          [
-            17,
-            "",
-            "原日志",
-            "安装入口退出 17，见 <目录>",
-          ],
-          [
-            2,
-            "bad",
-            "原日志",
-            "安装入口退出 2，见 <目录>",
-          ],
-          [
-            0,
-            "bad",
-            "原日志",
-            "安装回执 <目录>/install.json：无效 JSON",
-          ],
-          [
-            0,
-            "{"items":[]}",
-            "原日志",
-            "安装回执 <目录>/install.json：证据结构不符，检查 status",
-          ],
-          [
-            0,
-            "{"items":[],"status":{"clients":[],"recordedDirectory":{"path":"fixture"}}}",
-            "原日志",
-            {
-              "items": [],
-              "status": {
-                "clients": [],
-                "recordedDirectory": {
-                  "path": "fixture",
-                },
-              },
-            },
           ],
         ],
       }

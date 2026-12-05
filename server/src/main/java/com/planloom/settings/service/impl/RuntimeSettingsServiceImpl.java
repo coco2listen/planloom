@@ -1,11 +1,15 @@
 package com.planloom.settings.service.impl;
 
+import com.planloom.common.exception.BusinessException;
+import com.planloom.common.exception.ProblemCode;
+import com.planloom.config.LocalEnvironment;
 import com.planloom.config.WorkspaceDataSource;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.pendingchange.mapper.PendingChangeMapper.Counts;
 import com.planloom.pendingchange.service.PendingChangeService;
 import com.planloom.settings.model.enums.HealthServiceName;
 import com.planloom.settings.model.enums.HealthStatus;
+import com.planloom.settings.model.enums.LaunchMode;
 import com.planloom.settings.model.dto.UpdateLaunchModeDTO;
 import com.planloom.settings.model.vo.AppShellVO;
 import com.planloom.settings.model.vo.RuntimeStatusVO;
@@ -15,6 +19,7 @@ import com.planloom.settings.model.vo.TimeZoneVO;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.settings.service.RuntimeSettingsService;
 import com.planloom.setup.service.PlanningSpaceService;
+import java.lang.management.ManagementFactory;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -23,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
@@ -35,7 +41,9 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
     private final WorkspaceDataSource workspaceDataSource;
-    private final LaunchConfiguration launch;
+    private final LocalEnvironment environment;
+    private final Instant startedAt = ProcessHandle.current().info().startInstant()
+        .orElseGet(() -> Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime()));
     private final RuntimeRestart restart;
     private final Clock clock;
     private final BusinessDayService days;
@@ -45,12 +53,18 @@ public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
 
     @Override
     public RuntimeStatusVO status() {
-        return launch.status();
+        String serviceUrl = "http://127.0.0.1:" + environment.port();
+        return new RuntimeStatusVO("UNMANAGED", ProcessHandle.current().pid(), serviceUrl, startedAt, null, null,
+            LaunchMode.MANUAL, null, Instant.now());
     }
 
     @Override
     public RuntimeStatusVO updateLaunchMode(UpdateLaunchModeDTO body) {
-        return launch.update(body);
+        if (LaunchMode.MANUAL.name().equals(body.mode().name())) {
+            return status();
+        }
+        throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.LAUNCH_MODE_UPDATE_FAILED,
+            "请从源码手动启动 Planloom。");
     }
 
     @Override

@@ -2,26 +2,32 @@
 
 Planloom 是一个在 macOS 上运行的个人规划工具。你可以记录目标和任务，设置每周作息，把任务排进日计划，再用实际投入和复盘结果调整后续安排。日常操作在浏览器里完成，也可以连接 Codex 或 Claude Code，让 AI 协助配置作息、拆解目标和安排下一业务日。
 
-## 安装并打开
+## 从源码运行
 
-你需要 macOS、JDK 25 和 Node.js 24（最低 `24.22.1`）。从 [Planloom Releases](https://github.com/coco2listen/planloom/releases) 下载对应版本的发行包与 `SHA256SUMS`，在下载目录用 `shasum -a 256 -c SHA256SUMS` 校验后解包。已有完整的 `Planloom-<版本>` 发行目录时，可直接从第 1 步开始。只有源码时，先按文末的[从源码打包](#从源码打包)生成发行目录。
+在 macOS 上准备 Git、JDK 25、Node.js 24（最低 `24.22.1`）和 Maven，在仓库根目录执行：
 
-1. 打开「终端」，进入发行目录，运行下面的命令。若脚本询问 `codex` 或 `claude` 的路径，可以直接回车跳过，稍后再配置 AI。
+```sh
+export JAVA_HOME="$(/usr/libexec/java_home -v 25)"
+export PATH="$JAVA_HOME/bin:$PATH"
+npm ci
+npm run build -w web
+npm run build -w local
+mvn -f server/pom.xml -DskipTests package
+java --enable-native-access=ALL-UNNAMED -jar server/target/planloom-0.1.0.jar
+```
 
-   ```sh
-   ./安装\ Planloom.command
-   ```
+在浏览器打开 `http://127.0.0.1:18080`。首次启动会自动建立规划空间，首页打开当前业务日期的「日计划」。在启动服务的终端按 `Ctrl+C` 停止服务。
 
-2. 安装完成后，启动服务并查询状态。
+### 系统通知
 
-   ```sh
-   "$HOME/.local/bin/planloom" start
-   "$HOME/.local/bin/planloom" status
-   ```
+需要原定结束提醒时，安装 Xcode 命令行工具，在仓库根目录编译通知助手并打开它，允许「Planloom」发送通知。
 
-3. 在浏览器打开 `http://127.0.0.1:18080`。若 `status` 显示了其他端口，以它打印的服务地址为准。首次启动会自动建立规划空间，首页打开当前业务日期的「日计划」。
+```sh
+./local/notification/build.sh
+open "local/notification/build/Planloom Notifications.app"
+```
 
-到点需要系统提醒时，运行 `open "$HOME/Library/Application Support/Planloom/local/Planloom Notifications.app"`，然后允许「Planloom」发送通知。也可以在「系统设置 → 通知 → Planloom」调整权限。Mac 保持唤醒且本地服务仍在运行时，退出浏览器仍可收到原定结束提醒。
+从仓库根目录启动服务时会自动调用构建后的助手。也可通过 `PLANLOOM_NOTIFICATION_EXECUTABLE` 指定助手可执行文件的绝对路径。Mac 保持唤醒且服务仍在运行时，退出浏览器仍可收到原定结束提醒。
 
 ## 第一次使用
 
@@ -36,9 +42,9 @@ Planloom 是一个在 macOS 上运行的个人规划工具。你可以记录目�
 
 ## 用 AI 配置作息、规划目标和明天
 
-1. 安装并登录 Codex，确认终端可运行 `codex --version`。保持 Planloom 服务运行。
-2. 打开「设置 → AI 集成」，点「设置目录」，输入你准备在 Codex 中使用的项目目录的**绝对路径**，点「校验」，然后在 Codex 一栏点「安装」。这会为该项目安装本发行包中的 Planloom MCP，以及 Goal Planning、Routine Setup、Plan Tomorrow 三项 Skill。若显示「待信任目录」，在 Codex 打开并信任该目录，再回到设置重新检查。
-3. 在同一个项目目录打开新的 Codex 会话。先发「请调用 Planloom 的 `get_health` 检查连接」，看到 `UP` 后再开始规划。客户端弹出工具审批时，核对操作内容后决定是否批准。
+1. 保持 Planloom 服务运行，使用客户端的 MCP 配置把 `planloom` 注册为 stdio 服务。命令为 Node.js 24 的绝对路径，唯一参数为本仓库 `local/dist/planloom-mcp.js` 的绝对路径。
+2. 将仓库 `skills/` 中的 `goal-planning`、`routine-setup` 和 `plan-tomorrow` 添加到客户端的 Skill 目录。例如 Codex 项目使用 `.agents/skills/`。
+3. 在已配置的项目目录打开新的 AI 会话，用 Planloom 的 `get_health` 检查连接。看到 `UP` 后即可开始规划。客户端弹出工具审批时，核对操作内容。
 
 可以直接使用下面的示例。
 
@@ -50,32 +56,12 @@ Planloom 是一个在 macOS 上运行的个人规划工具。你可以记录目�
 
 日期已有正式计划时，可以在 Web 调整，也可以请 Plan Tomorrow 移动、排入或移出下一业务日期的指定项。要重排整天，先在对话中查看新增、移动和移出的项目，确认后一次保存。在 Web 日计划的版本历史可追溯保存结果。「规则与决策」中生效的规则会参与 AI 排程。每次安排前，先确认目标日期有可分配的作息时段。
 
-使用 Claude Code 时，在设置页选择 Claude Code 安装，再从同一项目目录打开客户端。若客户端显示项目 MCP 为「Pending approval」，请核对后在客户端批准，再检查连接状态。若安装器找不到客户端，使用终端从发行目录运行 `./安装\ AI\ 集成.command`，按提示输入项目目录，再回到设置检查。
-
 ## 服务与数据
 
-| 要做什么 | 在哪里操作 |
-| --- | --- |
-| 查看服务地址、状态和日志位置 | `"$HOME/.local/bin/planloom" status` |
-| 停止服务 | `"$HOME/.local/bin/planloom" stop` |
-| 让服务随 macOS 登录启动 | 「设置 → 本地服务」，选择「登录后自动启动」。 |
-| 查看或更换业务数据的位置 | 「设置 → 数据存储」。首次启动默认使用 `~/Planloom`，数据库为 `planloom.db`。更换路径时选择「搬迁当前数据」，填入空目录或尚未创建的目录，重启后核对新位置。 |
-| 升级已有安装 | 在「数据存储」查看当前规划空间的位置，停止服务后把整个目录复制一份作为备份。然后运行同一新版发行目录里的安装脚本并重新启动。已配置 AI 集成的项目在设置中点「重新安装」，再打开新会话检查连接。 |
+首次启动默认使用 `~/Planloom/planloom.db`。可在「设置 → 数据存储」查看当前数据位置。更新前先停服并备份当前规划空间目录，再用 Git 更新源码并重新构建运行。
 
-浏览器打不开时，先查 `status`，再按它打印的地址访问。若提示端口被占用，先确认占用端口的是哪个程序。若页面提示数据库不可用，打开「设置 → 数据存储」查看具体原因。若命令行入口未创建，使用 `"$HOME/Library/Application Support/Planloom/local/bin/planloom"` 运行相同的命令。
+浏览器打不开时，查看服务终端输出，并核对监听地址和端口。若页面提示数据库不可用，在「设置 → 数据存储」查看具体原因。
 
 如果设置页提示「数据库包含 V1 旧周模板」，升级已暂停，原来的固定作息仍在旧库中。可继续用原版本打开旧库，也可在设置中选另一个空目录新建规划空间。新版暂不支持将这类旧作息导入新空间。其他受支持的旧库会在启动时自动升级。需回退时，先停止新版服务并另存升级后的规划空间，再恢复旧程序及与它兼容的升级前备份。写入结果显示「待核实」时，先读回当前状态和历史。仍需操作时，核对重复风险和当前状态后再明确确认一次新写入。
-
-## 从源码打包
-
-在 macOS 上安装 Git、JDK 25、Node.js 24（最低 `24.22.1`）、Maven 和 Xcode 命令行工具，然后在仓库根目录运行以下命令。发行脚本会调用 `local/release/build.sh`，并在 `dist/release/Planloom-<版本>/` 写入压缩包、`SHA256SUMS` 和 `source.txt`。
-
-```sh
-npm ci --engine-strict
-./local/release/release.sh 0.1.0-local
-cd dist/Planloom-0.1.0-local
-```
-
-打包完成后，从当前目录按[安装并打开](#安装并打开)操作。如果同版本的发行目录已存在，给发行脚本传入一个新版本号，并进入相应的输出目录。
 
 业务范围与规则见 [Planloom 产品需求](https://github.com/coco2listen/planloom/blob/main/docs/product/requirements.md)。

@@ -1,35 +1,4 @@
 {
-  "install": {
-    "codexWrites": [
-      [
-        "MCP",
-        "INSTALLED"
-      ],
-      [
-        "SKILL",
-        "INSTALLED"
-      ]
-    ],
-    "beforeTrust": [
-      [
-        "WRITTEN_UNTRUSTED",
-        "INSTALLED"
-      ]
-    ],
-    "afterTrust": [
-      [
-        "INSTALLED",
-        "INSTALLED"
-      ]
-    ],
-    "recordedProject": true,
-    "preservedApproval": true,
-    "approvalRule": "prompt",
-    "skills": [
-      true,
-      true
-    ]
-  },
   "inspector": {
     "version": "2.16.0",
     "count": 54,

@@ -1,14 +1,29 @@
 """重建含正式计划、执行和复习历史的 V19 SQLite 测试母本。"""
 
 import argparse
+import json
+import os
 from contextlib import closing
 from pathlib import Path
 import shutil
+import socket
 import sqlite3
 import subprocess
 import tempfile
+import time
+from urllib.request import Request, urlopen
+from zipfile import ZipFile
 
-from workspace_startup import Job, install_fixture
+def build_fixture(root, java, jar):
+    fixture = Path(__file__).with_name("WorkspaceStartupFixture.java")
+    with ZipFile(jar) as archive:
+        for entry in archive.namelist():
+            if entry.startswith(("BOOT-INF/lib/", "BOOT-INF/classes/db/migration/")) and not entry.endswith("/"):
+                archive.extract(entry, root)
+    classpath = os.pathsep.join(str(root / entry) for entry in ("BOOT-INF/lib/*", "BOOT-INF/classes"))
+    subprocess.run([java.with_name("javac"), "-cp", classpath, "-d", root, fixture], check=True, timeout=15)
+    return [java, "--enable-native-access=ALL-UNNAMED", "-cp",
+            str(root) + os.pathsep + classpath, "WorkspaceStartupFixture"]
 
 
 def prepare(java, jar, output):
@@ -16,7 +31,7 @@ def prepare(java, jar, output):
     with tempfile.TemporaryDirectory(prefix="planloom-v19-") as directory:
         root = Path(directory)
         database = root / "planloom.db"
-        fixture = install_fixture(root, java, jar)
+        fixture = build_fixture(root, java, jar)
         subprocess.run([*fixture, str(database), "19"], check=True, timeout=15)
         with closing(sqlite3.connect(database)) as connection, connection:
             connection.executescript("PRAGMA foreign_keys = ON;\n" + seed.read_text(encoding="utf-8"))
@@ -32,17 +47,45 @@ def prepare(java, jar, output):
 
 def serve_copy(java, jar, baseline):
     with tempfile.TemporaryDirectory(prefix="planloom-upgrade-") as directory:
-        job = Job(Path(directory), "isolated", java, jar, [])
-        job.workspace.mkdir()
-        shutil.copyfile(baseline, job.workspace / "planloom.db")
-        try:
-            status, _ = job.ready()
-            if status != "UP":
-                raise RuntimeError(f"隔离服务未就绪：{status}")
-            print(f"http://127.0.0.1:{job.port}/day/2026-11-20", flush=True)
-            input("按回车结束本次验证。")
-        finally:
-            job.unload()
+        root = Path(directory).resolve()
+        workspace = root / "workspace"
+        workspace.mkdir()
+        shutil.copyfile(baseline, workspace / "planloom.db")
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            port = listener.getsockname()[1]
+        (root / "config.json").write_text(json.dumps({"port": port, "workspace": str(workspace)}))
+        env = {**os.environ, "PLANLOOM_HOME": str(root)}
+        url = f"http://127.0.0.1:{port}"
+        with (root / "server.log").open("w+") as log, subprocess.Popen(
+            [java, "--enable-native-access=ALL-UNNAMED", f"-Duser.home={root}", "-jar", jar],
+            env=env, stdout=log, stderr=subprocess.STDOUT,
+        ) as child:
+            try:
+                deadline = time.monotonic() + 20
+                request = Request(url + "/api/health", headers={"Sec-Fetch-Site": "same-origin"})
+                while time.monotonic() < deadline and child.poll() is None:
+                    try:
+                        with urlopen(request, timeout=1) as response:
+                            data = json.load(response)["data"]
+                            if data["pid"] == child.pid and data["status"] == "UP":
+                                break
+                    except OSError:
+                        pass
+                    time.sleep(0.1)
+                else:
+                    log.seek(0)
+                    raise RuntimeError(f"隔离服务未就绪：\n{log.read()}")
+                print(url + "/day/2026-11-20", flush=True)
+                input("按回车结束本次验证。")
+            finally:
+                if child.poll() is None:
+                    child.terminate()
+                    try:
+                        child.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        child.kill()
+                        child.wait(timeout=5)
 
 
 if __name__ == "__main__":

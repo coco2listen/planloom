@@ -1,34 +1,30 @@
-import { cp, mkdir, symlink, writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import type { Page } from '@playwright/test';
+import type { IntegrationClientStatusVO, IntegrationStatusVO } from '../src/features/integration/types/integration';
 
-type IntegrationFixture = { home: string; userHome: string; codexHome: string };
+type IntegrationFixture = { userHome: string };
 
-const installerEntry = process.env.PLANLOOM_TEST_INSTALLER
-  ?? fileURLToPath(new URL('../../local/dist/planloom-integrations.js', import.meta.url));
-
-export async function stageInstallerFiles(service: IntegrationFixture) {
-  const dist = resolve(service.home, 'local', 'dist');
-  const project = resolve(service.userHome, '项目 & 对话');
-  await mkdir(dist, { recursive: true });
-  await mkdir(project);
-  await symlink(installerEntry, resolve(dist, 'planloom-integrations.js'));
-  await symlink(resolve(dirname(installerEntry), 'planloom-mcp.js'), resolve(dist, 'planloom-mcp.js'));
-  await writeFile(resolve(service.home, 'local/package.json'), '{"type":"module"}');
-  await cp(new URL('../../skills', import.meta.url), resolve(service.home, 'skills'), { recursive: true });
-  return project;
-}
-
-export async function stageCodex(service: IntegrationFixture) {
-  const project = await stageInstallerFiles(service);
-  await writeFile(resolve(service.home, 'integration-programs.json'),
-    JSON.stringify({ node: process.execPath, codex: '/usr/bin/true' }));
-  return {
-    project,
-    trust: () => writeFile(resolve(service.codexHome, 'config.toml'), `[projects.${JSON.stringify(project)}]\ntrust_level = "trusted"\n`),
-  };
-}
-
-export function codexInstall(project: string) {
-  return { directory: project, items: [{ client: 'CODEX', kind: 'MCP' }, { client: 'CODEX', kind: 'SKILL' }] };
+export async function mockCodexStatus(page: Page, service: IntegrationFixture, installed = false) {
+  const project = service.userHome + '/项目 & 对话';
+  await page.route(url => url.pathname === '/api/integrations', route => {
+    const client = (name: IntegrationClientStatusVO['client']): IntegrationClientStatusVO => {
+      const isCodex = name === 'CODEX';
+      const ready = isCodex && installed;
+      const state = ready ? 'INSTALLED' : 'NOT_INSTALLED';
+      return {
+        client: name, program: 'AVAILABLE', programPath: { displayPath: '/usr/bin/true', path: '/usr/bin/true' },
+        compatibility: isCodex ? 'VERIFIED' : 'UNVERIFIED',
+        mcp: { state }, skills: { state, installedCount: ready ? 2 : 0, expectedCount: 2, conflicts: [] },
+      };
+    };
+    const directory = { displayPath: '~/项目 & 对话', path: project };
+    const data: IntegrationStatusVO = {
+      clients: [client('CODEX'), client('CLAUDE_CODE')],
+      checkedAt: '2026-11-23T04:00:00Z',
+      directory: installed || new URL(route.request().url()).searchParams.has('directory') ? directory : null,
+      recordedDirectory: installed ? directory : null,
+      releaseVersion: null,
+    };
+    return route.fulfill({ json: { code: 'SUCCESS', message: '成功', data } });
+  });
+  return { project };
 }

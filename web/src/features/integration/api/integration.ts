@@ -31,10 +31,6 @@ export function installIntegrations(input: InstallIntegrationsDTO) {
   });
 }
 
-export function hasInstalledPlanningIntegration(status?: IntegrationStatusVO) {
-  return status?.clients.some(client => client.mcp.state === 'INSTALLED' && client.skills.state === 'INSTALLED') ?? false;
-}
-
 export function isPlanningIntegrationPartiallyInstalled(client: IntegrationClientStatusVO) {
   const states = [client.mcp.state, client.skills.state];
   return states.includes('PARTIAL') || (states.includes('INSTALLED') && states.includes('NOT_INSTALLED'));

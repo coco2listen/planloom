@@ -8,7 +8,6 @@ import { DesignToast, useDesignToast } from '../../../components/common/DesignFe
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
-import { hasInstalledPlanningIntegration, useGetIntegrationStatus } from '../../integration/api/integration';
 import { useGoalArchive } from '../api/archive';
 import { useListGoals } from '../api/goals';
 import { TaskDependencyLockIcon, taskDependencyMessage } from '../../task/components/TaskDependencyLock';
@@ -191,8 +190,6 @@ function GoalCard({ item, selected, deadlineWindow, onNavigate, onFocus }: {
 }
 
 function GoalsEmptyGuide() {
-  const integration = useGetIntegrationStatus();
-  const installed = hasInstalledPlanningIntegration(integration.data?.data.data);
   const [copyStatus, setCopyStatus] = useState('');
 
   async function copyPlanningInstruction() {
@@ -206,21 +203,10 @@ function GoalsEmptyGuide() {
 
   return <section className="goal-list-empty" aria-label="建立第一个目标">
     <h2>还没有任何目标</h2>
-    {integration.isPending && <div role="status" className="grid w-full max-w-sm justify-items-center gap-3">
-      <span className="sr-only">正在检查 AI 集成…</span>
-      <Skeleton className="h-5 w-full motion-reduce:animate-none" />
-      <Skeleton className="h-9 w-32 motion-reduce:animate-none" />
-    </div>}
-    {integration.error && <Feedback error={integration.error} retry={() => void integration.refetch()} />}
-    {integration.isSuccess && (installed ? <>
-      <p>在 Claude 或 Codex 里说「{planningInstruction}」。</p>
-      <Button type="button" variant="outline" onClick={() => void copyPlanningInstruction()}>
-        <Copy size={16} aria-hidden="true" />复制规划指令
-      </Button>
-      {copyStatus && <p role="status">{copyStatus}</p>}
-    </> : <>
-      <p>先为 Claude 或 Codex 安装 AI 集成，就可以在对话中建立目标。</p>
-      <Button asChild><Link to="/settings" search={{ category: 'ai' }}>去设置页安装</Link></Button>
-    </>)}
+    <p>在客户端配置 Planloom MCP 和 Skill 后，可以在对话中建立目标。</p>
+    <Button type="button" variant="outline" onClick={() => void copyPlanningInstruction()}>
+      <Copy size={16} aria-hidden="true" />复制规划指令
+    </Button>
+    {copyStatus && <p role="status">{copyStatus}</p>}
   </section>;
 }

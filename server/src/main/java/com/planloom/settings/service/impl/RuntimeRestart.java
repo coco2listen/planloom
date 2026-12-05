@@ -59,7 +59,6 @@ class RuntimeRestart {
         exit 1
         """;
 
-    private final LaunchConfiguration launch;
     private final LocalEnvironment environment;
     private Runnable prepared;
 
@@ -68,12 +67,11 @@ class RuntimeRestart {
             return prepared;
         }
         try {
-            String target = launch.restartTarget();
-            Process handoff = target == null ? prepareUnmanaged() : null;
+            Process handoff = prepareHandoff();
             AtomicBoolean started = new AtomicBoolean();
             prepared = () -> {
                 if (started.compareAndSet(false, true)) {
-                    Thread.ofPlatform().name("planloom-restart").start(() -> restart(target, handoff));
+                    Thread.ofPlatform().name("planloom-restart").start(() -> restart(handoff));
                 }
             };
             return prepared;
@@ -85,7 +83,7 @@ class RuntimeRestart {
         }
     }
 
-    private Process prepareUnmanaged() throws IOException, InterruptedException, TimeoutException {
+    private Process prepareHandoff() throws IOException, InterruptedException, TimeoutException {
         ProcessHandle current = ProcessHandle.current();
         ProcessHandle.Info info = current.info();
         Path java = Path.of(info.command().orElseThrow(() -> new IOException("无法读取当前进程的可执行文件")));
@@ -178,24 +176,15 @@ class RuntimeRestart {
         }
     }
 
-    private void restart(String target, Process handoff) {
+    private void restart(Process handoff) {
         try {
-            if (target != null) {
-                launch.kickstart(target);
-                return;
-            }
             try (OutputStream input = handoff.getOutputStream()) {
                 input.write(new byte[] {'1', '\n'});
             }
             // 在请求线程之外触发 JVM 的 Spring Boot 关闭钩子。
             Runtime.getRuntime().exit(0);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            reset(e);
-        } catch (IOException | TimeoutException e) {
-            if (handoff != null) {
-                handoff.destroy();
-            }
+        } catch (IOException e) {
+            handoff.destroy();
             reset(e);
         }
     }

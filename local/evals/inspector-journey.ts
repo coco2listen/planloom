@@ -1,13 +1,12 @@
-import { evidenceDirectory, installationReceipt, installStatus, parseEvidence } from './evidence.ts'
+import { evidenceDirectory } from './evidence.ts'
 import { chromium } from '@playwright/test'
 import { execFile, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readFile, readlink, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { parse } from 'smol-toml'
 import { evaluationJar, absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 
@@ -16,9 +15,6 @@ type ToolCall<T> = { exit: number; result: ToolResponse<T> }
 type Goal = { goal: { goalId: string; name: string; version: number; description: string; status: string };
   phases: { phaseId: string; name: string }[] }
 type Pending = { pendingChangeId: string; status: string; changeType: string; webPath: string; proposedBy: { channel: string } }
-type InstallState = { clients: { client: string; mcp: { state: string }; skills: { state: string } }[];
-  recordedDirectory: { path: string } }
-
 const evals = fileURLToPath(new URL('.', import.meta.url))
 const repo = resolve(evals, '../..')
 const jar = evaluationJar()
@@ -32,34 +28,12 @@ await isolatedRoot(async root => {
   await mkdir(join(root, 'replacement'))
   await service.prepare(anchorTime)
   await replacement.prepare(anchorTime)
-  await service.prepareIntegrationRelease(repo)
   const project = join(root, 'project')
-  const programs = join(root, 'programs')
   await mkdir(project)
-  await mkdir(programs)
-  await symlink(process.execPath, join(programs, 'node'))
-  await symlink('/usr/bin/true', join(programs, 'codex'))
-  const defaultConfig = 'approval_policy = "on-request"\n'
-  const userConfig = join(service.env.CODEX_HOME!, 'config.toml')
-  await writeFile(userConfig, defaultConfig, { mode: 0o600 })
-
-  const installation = spawnSync('/bin/zsh', ['-f', join(repo, '安装 AI 集成.command')], {
-    cwd: project, env: { ...service.env, PATH: [programs, '/usr/bin', '/bin'].join(':') },
-    input: project + '\n', encoding: 'utf8', timeout: 30_000,
-  })
-  const installationResult = await installationReceipt(installation, evidence)
-  const preservedApproval = await readFile(userConfig, 'utf8') === defaultConfig
-  // 由夹具控制项目的信任状态，安装器只读该状态。
-  await writeFile(userConfig, defaultConfig + `[projects.${JSON.stringify(project)}]\ntrust_level = "trusted"\n`)
-  const checked = await exec(process.execPath, [join(service.app, 'local/dist/planloom-integrations.js'), 'status', project],
-    { env: service.env, cwd: project, timeout: 20_000 })
-  const configuration = parse(await readFile(join(project, '.codex/config.toml'), 'utf8')) as {
-    mcp_servers: { planloom: { command: string; args: string[]; tools: { create_goal: { approval_mode: string } } } };
-  }
-  const registered = configuration.mcp_servers.planloom
+  const mcpEntry = join(repo, 'local/dist/planloom-mcp.js')
   const mcp = async <T,>(method: string, args: string[], mcpHome = service.app): Promise<{ exit: number; result: T }> => {
     const command = ['--cli', '--quiet', '--format', 'json', '--method', method, ...args,
-      '-e', 'PLANLOOM_HOME=' + mcpHome, registered.command, ...registered.args]
+      '-e', 'PLANLOOM_HOME=' + mcpHome, process.execPath, mcpEntry]
     try {
       const { stdout } = await exec(inspector, command, { env: service.env, cwd: project, timeout: 40_000 })
       return { exit: 0, result: JSON.parse(stdout).result }
@@ -94,7 +68,7 @@ await isolatedRoot(async root => {
 
     const goals = await read<{ items: { name: string; goalId: string }[] }>('list_goals', { q: '安装旅程规划目标' })
     const previous = await read<Goal>('get_goal_detail', { goalId: goals.items[0].goalId })
-    const progress = join(project, '.agents/skills/goal-planning/scripts/planning-progress.mjs')
+    const progress = join(repo, 'skills/goal-planning/scripts/planning-progress.mjs')
     const confirmedPlan = {
       goals: [{ name: previous.goal.name, disposition: 'open', next: '确认保存范围' }],
       focus: previous.goal.name, current: 9, activity: '核对目录和保存范围', status: '待用户确认',
@@ -104,7 +78,7 @@ await isolatedRoot(async root => {
       const rendered = spawnSync(process.execPath, [progress], {
         input: JSON.stringify(input), cwd: project, env: service.env, encoding: 'utf8', timeout: 10_000,
       })
-      if (rendered.status !== 0) throw new Error('安装的规划进度脚本未能完成：' + rendered.stderr)
+      if (rendered.status !== 0) throw new Error('规划进度脚本未能完成：' + rendered.stderr)
       return rendered.stdout.trim().split('\n').at(-1)
     }
     const confirmation = transition(confirmedPlan)
@@ -164,17 +138,7 @@ await isolatedRoot(async root => {
     }[] }>('/api/days/' + date)
     const reviewTaskDetail = await service.data<{ review: { sequences: { reviewSequenceId: string;
       rounds: { round: number; passBusinessDate: string | null }[] }[] } }>('/api/tasks/' + taskId)
-    const installed = (status: InstallState) => status.clients.filter(item => item.client === 'CODEX')
-      .map(item => [item.mcp.state, item.skills.state])
     await compareSnapshot(join(evals, 'expected/inspector-journey.snap'), evidence, {
-      install: {
-        codexWrites: installationResult.items.filter(item => item.client === 'CODEX').map(item => [item.kind, item.outcome]),
-        beforeTrust: installed(installationResult.status), afterTrust: installed(parseEvidence(checked.stdout, '核对安装状态', installStatus)),
-        recordedProject: installationResult.status.recordedDirectory.path === project,
-        preservedApproval, approvalRule: registered.tools.create_goal.approval_mode,
-        skills: await Promise.all(['goal-planning', 'plan-tomorrow'].map(async name =>
-          await readlink(join(project, '.agents/skills', name)) === join(service.app, 'skills', name))),
-      },
       inspector: { version: inspectorVersion.stdout.trim(), count: toolNames.length, service: health.status,
         verifiedPid: health.pid === (await service.health()).pid,
         nextCallReadsReplacement: replacementHealth.pid === (await replacement.health()).pid && replacementHealth.pid !== health.pid,
