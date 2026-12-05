@@ -14,7 +14,6 @@ export interface ActivityTagRefVO {
 }
 
 export interface ActivityTagVO extends ActivityTagRefVO {
-  version: number;
   colorKey: ColorKey | null;
   includeInPlan: boolean;
   disabledAt: string | null;
@@ -34,7 +33,6 @@ export interface CreateActivityTagDTO {
 }
 
 export interface UpdateActivityTagDTO {
-  baseVersion: number;
   name?: string;
   colorKey?: ColorKey;
   includeInPlan?: boolean;

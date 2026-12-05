@@ -105,7 +105,7 @@ export function BusinessDayPanel({ canChange }: { canChange: boolean }) {
         change={change} cancel={clearDraft} cancelScheduled={stageCancellation}
         submit={() => {
           if (!edit) return;
-          save.mutate({ ...edit.value, baseVersion: edit.base.version });
+          save.mutate(edit.value);
         }} />}
     </section>
     {notice && <DesignAlert open={noticeOpen} kind="error" className="settings-surface" title={notice.title}
@@ -193,7 +193,6 @@ function saveFailure(error: unknown): Notice {
         return { title: dates.length ? `${dates.length} 条作息例外与新设置冲突` : '作息例外与新设置冲突', dates };
       }
       case 'INVALID_INTERVAL': return { title: '业务日区间不合法' };
-      case 'VERSION_CONFLICT': return { title: '设置已在别处修改' };
       case 'NO_CHANGE': return { title: '设置没有变化' };
     }
   }

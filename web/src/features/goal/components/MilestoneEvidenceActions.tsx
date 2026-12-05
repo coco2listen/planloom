@@ -52,27 +52,27 @@ function MilestoneConfirmation({ action, title, milestone, menu, undo, onApplied
   onApplied: () => void;
   children: ReactNode;
 }) {
-  const [version, setVersion] = useState<number>();
+  const [open, setOpen] = useState(false);
   const state = useOutcomeEvidenceWrite();
   function toggle(next: boolean) {
     if (state.pending) return;
     state.resetError();
-    setVersion(next ? milestone.version : undefined);
+    setOpen(next);
     if (!next) menu?.close();
   }
 
   async function submit() {
-    if (version === undefined) return;
+    if (!open) return;
     if (await state.run(() =>
-      state.api.achievement(milestone.milestoneId, version, undo ? 'undo-achievement' : 'achieve'))) {
-      setVersion(undefined);
+      state.api.achievement(milestone.milestoneId, undo ? 'undo-achievement' : 'achieve'))) {
+      setOpen(false);
       menu?.close();
       onApplied();
     }
   }
 
   useGoalMenuDialog(menu, () => toggle(true));
-  return <Dialog open={version !== undefined} onOpenChange={toggle}>
+  return <Dialog open={open} onOpenChange={toggle}>
     {!menu && <DialogTrigger asChild><Button size="sm" type="button">{action}</Button></DialogTrigger>}
     <DialogContent className="ui-theme ui-dialog goal-evidence-dialog goal-evidence-confirm"
       overlayClassName="ui-dialog-scrim" showCloseButton={false}

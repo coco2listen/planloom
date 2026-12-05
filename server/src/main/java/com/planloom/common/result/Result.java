@@ -15,7 +15,4 @@ public record Result<T>(ResultCode code, String message, @JsonInclude(JsonInclud
         return new Result<>(ResultCode.SUCCESS, "操作成功", data);
     }
 
-    public static <T> Result<T> pending(T data) {
-        return new Result<>(ResultCode.PENDING_CHANGE_CREATED, "已生成待确认变更", data);
-    }
 }

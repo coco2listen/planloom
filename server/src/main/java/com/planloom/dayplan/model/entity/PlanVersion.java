@@ -7,12 +7,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/**
- * 记录正式日计划的一个版本及触发该版本的操作。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -23,6 +17,5 @@ public class PlanVersion {
     private Long dayPlanId;
     private String businessDate;
     private Integer versionNo;
-    private Long operationId;
     private Long createdAt;
 }

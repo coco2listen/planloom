@@ -59,14 +59,6 @@ public interface TaskMapper extends BaseMapper<Task> {
     List<PlanPredecessorRow> planPredecessors(String ids);
 
     /**
-     * 批量读取所选任务的最近一次状态修订。
-     *
-     * @param ids 任务标识 JSON 列表
-     * @return 有状态修订的任务及修订时刻
-     */
-    List<StatusChangeRow> planStatusChanges(String ids);
-
-    /**
      * 输入任务及其直接前置的读取行。
      *
      * @author silas
@@ -133,21 +125,6 @@ public interface TaskMapper extends BaseMapper<Task> {
      * @return 按任务汇总的开始事实
      */
     List<ExecutionRow> plannedStates(String taskIds);
-
-    /**
-     * 读取任务最近一次状态修订的时刻。
-     *
-     * @param taskId 任务标识
-     * @return 修改时刻，无修订时为空
-     */
-    Long statusChangedAt(long taskId);
-
-    /**
-     * 读取标记为待确认变更主目标的任务。
-     *
-     * @return 任务标识列表
-     */
-    List<Long> pendingTaskIds();
 
     /**
      * 批量读取指定任务的后代，含本身。
@@ -247,22 +224,6 @@ public interface TaskMapper extends BaseMapper<Task> {
      * @return 是否存在对应的保留事实
      */
     boolean hasUnplannedActivityOrItemProcessing(long taskId);
-
-    /**
-     * 判断任务有无待确认变更。
-     *
-     * @param taskId 任务标识
-     * @return 是否存在至少一条待确认变更
-     */
-    boolean hasPendingChange(long taskId);
-
-    /**
-     * 判断指定任务是否已经永久删除。
-     *
-     * @param taskId 任务标识
-     * @return 是否存在整行删除记录
-     */
-    boolean wasDeleted(long taskId);
 
     /**
      * 任务树之外的强制依赖关系与来源任务名称。

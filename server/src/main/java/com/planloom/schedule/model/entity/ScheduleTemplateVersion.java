@@ -20,7 +20,6 @@ public class ScheduleTemplateVersion {
     private Long id;
     private Long effectiveAt;
     private Integer weekdayMask;
-    private Long operationId;
     private Long savedAt;
     private Boolean superseded;
 }

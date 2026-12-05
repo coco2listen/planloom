@@ -60,7 +60,6 @@ export const createActivityTagSchema = z.object({
 });
 
 export const updateActivityTagSchema = z.object({
-  baseVersion: baseVersionSchema,
   name: activityTagNameSchema.optional(),
   colorKey: colorKeySchema.optional(),
   includeInPlan: z.boolean().optional(),
@@ -84,7 +83,6 @@ export const scheduleSettingsSchema = z.object({
 
 export const activityTagSchema = createActivityTagSchema.extend({
   activityTagId: snowflakeIdSchema,
-  version: baseVersionSchema,
   builtinCode: z.string().nullable(),
   colorKey: colorKeySchema.nullable(),
   includeInPlan: z.boolean(),

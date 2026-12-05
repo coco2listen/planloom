@@ -2,11 +2,9 @@ package com.planloom.goal.service.impl;
 
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
-import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.goal.converter.GoalReadConverter;
 import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.mapper.MilestoneMapper;
@@ -37,19 +35,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 在同一事务中写入证明、条件版本、验收状态与审计。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Service
 @RequiredArgsConstructor
 public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
-    private static final String RECORD = "recordOutcomeEvidence";
-    private static final String WITHDRAW = "withdrawOutcomeEvidence";
-    private static final String CONDITION = "OUTCOME_CONDITION";
-    private static final String MILESTONE = "MILESTONE";
 
     private final GoalMapper mapper;
     private final MilestoneMapper milestoneRows;
@@ -60,50 +48,45 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
     private final GoalChangeSupport support;
     private final GoalLifecycleCore lifecycle;
     private final GoalService goals;
-    private final AuditService audit;
     private final Clock clock;
     private final IdentifierGenerator identifiers;
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public OutcomeConditionVO record(long conditionId, RecordEvidenceDTO input) {
-        ConditionRow condition = writableCondition(conditionId, input.baseVersion());
+        ConditionRow condition = writableCondition(conditionId);
         if (condition.retiredAt() != null || condition.referencedMilestoneId() != null) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.FIELD_LOCKED, "此成果条件不能记录证明");
         }
         Long taskId = input.taskId() == null ? null : completedTask(input.taskId());
         Instant now = clock.instant();
         long time = now.toEpochMilli();
-        long operation = audit.operation(RECORD, false, now);
         if (condition.evidenceId() != null) {
             withdrawCurrent(condition.evidenceId(), time);
         }
         long id = identifiers.nextId(input).longValue();
         evidence.insert(new OutcomeEvidence(id, conditionId, input.content(), input.linkUrl(), input.localPath(),
             taskId, null, 0, time, time));
-        return finishCondition(condition, id, operation, now);
+        return finishCondition(condition, now);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public OutcomeConditionVO withdraw(long conditionId, VersionedActionDTO input) {
-        ConditionRow condition = writableCondition(conditionId, input.baseVersion());
+    public OutcomeConditionVO withdraw(long conditionId) {
+        ConditionRow condition = writableCondition(conditionId);
         if (condition.retiredAt() != null || condition.evidenceId() == null) {
             throw GoalChangeSupport.invalidTransition("没有可撤回的成果证明");
         }
         Instant now = clock.instant();
-        long operation = audit.operation(WITHDRAW, false, now);
         withdrawCurrent(condition.evidenceId(), now.toEpochMilli());
-        return finishCondition(condition, null, operation, now);
+        return finishCondition(condition, now);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public MilestoneVO achievement(long milestoneId, VersionedActionDTO input, boolean undo) {
-        String action = undo ? "undoMilestoneAchievement" : "achieveMilestone";
+    public MilestoneVO achievement(long milestoneId, boolean undo) {
         Milestone milestone = support.requireMilestone(milestoneId);
         support.requireGoal(milestone.goalId());
-        GoalLifecycleCore.requireVersion(milestone.version(), input.baseVersion(), false);
         Milestone.Status target = achievementTarget(milestone, undo);
         List<Check> checks = undo ? List.of() : reads.forMilestones(List.of(milestoneId));
         List<PreviewRefVO> missing = OutcomeEvidenceReadService.missing(checks);
@@ -111,12 +94,7 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
             throw OutcomeEvidenceReadService.incomplete(missing);
         }
         Instant now = clock.instant();
-        long operation = audit.operation(action, false, now);
-        lifecycle.setMilestoneStatus(milestone, target, operation, now);
-        if (!checks.isEmpty()) {
-            audit.revision(operation, MILESTONE, milestoneId, milestone.version() + 1, "acceptedEvidence", null,
-                checks.stream().map(Check::accepted).toList());
-        }
+        lifecycle.setMilestoneStatus(milestone, target, now);
         return milestoneView(milestone);
     }
 
@@ -133,23 +111,19 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
     }
 
     private MilestoneVO milestoneView(Milestone milestone) {
-        return goals.milestone(milestone.goalId(), milestone.id(), false);
+        return goals.milestone(milestone.goalId(), milestone.id());
     }
 
-    private ConditionRow writableCondition(long id, long baseVersion) {
+    private ConditionRow writableCondition(long id) {
         ConditionRow condition = requireCondition(id);
         support.requireGoal(ownerGoalId(condition));
-        GoalLifecycleCore.requireVersion(condition.version(), baseVersion, false);
         return condition;
     }
 
     private ConditionRow requireCondition(long id) {
         ConditionRow condition = mapper.outcomeCondition(id);
-        if (condition != null && !mapper.deleted(CONDITION, id)) {
+        if (condition != null) {
             return condition;
-        }
-        if (mapper.deleted(CONDITION, id)) {
-            throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "成果条件已删除");
         }
         throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到成果条件");
     }
@@ -177,11 +151,10 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
             .set("withdrawn_at", time).set("updated_at", time).setIncrBy("version", 1));
     }
 
-    private OutcomeConditionVO finishCondition(ConditionRow condition, Long evidenceId, long operation, Instant now) {
+    private OutcomeConditionVO finishCondition(ConditionRow condition, Instant now) {
         long version = condition.version() + 1;
         long id = condition.id();
         mapper.updateConditionEvidenceVersion(id, version, now.toEpochMilli());
-        audit.revision(operation, CONDITION, id, version, "evidence", condition.evidenceId(), evidenceId);
         return conditionView(id);
     }
 
@@ -193,6 +166,6 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
             : mapper.evidenceTasks(List.of(condition.taskId())).stream().findFirst().orElse(null);
         boolean cancelled = support.existingGoal(ownerGoalId(condition)).status() == Goal.Status.CANCELLED;
         return GoalReadConverter.condition(OutcomeEvidenceReadService.check(condition, task, reference),
-            reference, task, false, cancelled);
+            reference, task, cancelled);
     }
 }

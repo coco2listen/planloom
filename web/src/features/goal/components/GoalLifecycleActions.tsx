@@ -4,13 +4,10 @@ import {
 } from '../../../components/ui/alert-dialog';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
-import { Skeleton } from '../../../components/ui/skeleton';
-import { ProblemError } from '../../../lib/http';
 import { useGoalLifecycle } from '../api/lifecycle';
-import { GoalImpactReferences, GoalImpactRow } from './GoalImpactRow';
 import { type GoalMenuDialog, type GoalMenuEntry } from './GoalActionsMenu';
 import { useGoalTransition } from './useGoalTransition';
-import { lifecycleActions, type LifecycleAction, type LifecycleImpact, type LifecycleTarget } from '../types/lifecycle';
+import { lifecycleActions, type LifecycleAction, type LifecycleTarget } from '../types/lifecycle';
 
 type Props = { goalId: string; target: LifecycleTarget; allowed: readonly string[]; onApplied?: (message: string) => void };
 const actions = ['PAUSE', 'RESUME', 'CANCEL'] as const;
@@ -36,29 +33,14 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
   const destructive = action === 'CANCEL';
   const verb = lifecycleActions[action];
   const object = target.kind === 'goal' ? '目标' : '里程碑';
-  const nameFor = (data?: LifecycleImpact) => data && ('goal' in data ? data.goal.name : data.milestone.name) || target.name;
-  const { open, toggle: onToggle, loading: refreshing, saving: busy, preview, stale: outdated, error,
-    disconnected, prepare, confirm } = useGoalTransition({
-      target, menu,
-      previewAction: async latest => {
-        let version = latest ? await api.currentVersion(target) : target.version;
-        let data;
-        try {
-          data = await api.preview(target, action, version);
-        } catch (failure) {
-          if (latest || !(failure instanceof ProblemError) || failure.problem.code !== 'VERSION_CONFLICT') throw failure;
-          version = await api.currentVersion(target);
-          data = await api.preview(target, action, version);
-        }
-        return { target: { ...target, version }, data };
-      },
-      apply: ({ version, basis }) => api.apply(target, action, version, basis),
-      applied: ({ data }) => {
-        const label = action === 'RESUME' && target.kind === 'goal' ? '' : object;
-        onApplied?.('已' + verb + label + '「' + nameFor(data) + '」');
-      },
-    });
-  const name = nameFor(preview);
+  const { open, toggle: onToggle, saving, error, disconnected, confirm } = useGoalTransition({
+    menu,
+    apply: () => api.apply(target, action),
+    applied: () => {
+      const label = action === 'RESUME' && target.kind === 'goal' ? '' : object;
+      onApplied?.('已' + verb + label + '「' + target.name + '」');
+    },
+  });
   const Title = destructive ? AlertDialogTitle : DialogTitle;
   const Description = destructive ? AlertDialogDescription : DialogDescription;
   const trigger = !menu && <Button type="button" data-action={action.toLowerCase()}
@@ -72,41 +54,26 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
       menu.trigger.current?.focus({ preventScroll: true });
     }
   }
-  const needsPreview = !preview && (outdated || error !== undefined);
   const content = <>
     <div className="goal-lifecycle-dialog-heading">
-      <Title className={destructive ? 'ui-alert-title' : undefined}>{verb}{object}「{name}」？</Title>
+      <Title className={destructive ? 'ui-alert-title' : undefined}>{verb}{object}「{target.name}」？</Title>
     </div>
-    <Description className="sr-only">确认本次操作的影响</Description>
-    <div className="min-h-0 overflow-auto flex flex-col gap-3">
-      {outdated && <div role="alert" className="text-sm text-[var(--color-ui-warning-strong)]">
-        {preview ? '请核对更新后的影响并再次确认。' : '影响预览已过期。'}
-      </div>}
-      {refreshing && <div role="status" className="flex flex-col gap-2">
-        <span className="sr-only">正在预览…</span>
-        <Skeleton className="h-9 w-full" />
-        <Skeleton className="h-9 w-full" />
-      </div>}
-      {error !== undefined && <Feedback error={error} />}
-      {preview && <LifecycleImpactContent data={preview} action={action} />}
-    </div>
+    <Description>{consequences[target.kind][action]}</Description>
+    {error !== undefined && <Feedback error={error} />}
     <footer className="goal-lifecycle-footer">
       {destructive
-        ? <AlertDialogCancel type="button" disabled={busy || refreshing}>返回</AlertDialogCancel>
-        : <DialogClose asChild><Button type="button" variant="outline" disabled={busy || refreshing}>取消</Button></DialogClose>}
-      {needsPreview
-        ? <Button type="button" disabled={refreshing || disconnected} onClick={() => void prepare(true)}>
-          {outdated ? '刷新预览' : '重新预览'}
-        </Button>
-        : <Button type="button" variant={destructive ? 'destructive' : 'default'}
-          disabled={disconnected || busy || refreshing || !preview}
-          onClick={() => void confirm()}>{'确认' + verb}</Button>}
+        ? <AlertDialogCancel type="button" disabled={saving}>返回</AlertDialogCancel>
+        : <DialogClose asChild><Button type="button" variant="outline" disabled={saving}>取消</Button></DialogClose>}
+      <Button type="button" variant={destructive ? 'destructive' : 'default'}
+        disabled={disconnected || saving} onClick={() => void confirm()}>
+        {saving ? '正在提交…' : '确认' + verb}
+      </Button>
     </footer>
   </>;
   if (destructive) return <AlertDialog open={open} onOpenChange={onToggle}>
     {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
     <AlertDialogContent className="ui-theme ui-alert goal-impact-dialog" overlayClassName="ui-alert-scrim"
-      data-stale={outdated && !preview || undefined} onCloseAutoFocus={restoreMenuFocus}>
+      onCloseAutoFocus={restoreMenuFocus}>
       {content}
     </AlertDialogContent>
   </AlertDialog>;
@@ -115,7 +82,7 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
     {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
     <DialogContent className="ui-theme ui-dialog goal-impact-dialog"
       overlayClassName="ui-dialog-scrim" showCloseButton={false}
-      data-stale={outdated && !preview || undefined} onCloseAutoFocus={restoreMenuFocus}>
+      onCloseAutoFocus={restoreMenuFocus}>
       {content}
     </DialogContent>
   </Dialog>;
@@ -133,38 +100,3 @@ const consequences = {
     CANCEL: '取消后无法恢复。仅经此里程碑归属的任务将停止参与排程。',
   },
 };
-
-export function LifecycleImpactContent({ data, action }: { data: LifecycleImpact; action: LifecycleAction }) {
-  const goal = 'goal' in data;
-  const cancellation = action === 'CANCEL';
-  const shared = data.sharedTasksStillSchedulable;
-  const sharedCount = shared?.length ?? (goal ? data.sharedTasksStillSchedulableCount : 0);
-  const groups = [
-    { label: '不可排程的任务', items: data.tasksLosingSchedulability },
-    { label: '恢复可排程的任务', items: data.tasksRegainingSchedulability },
-    ...(goal && action === 'PAUSE' ? [
-      { label: '保留当前状态的阶段', items: data.activePhases },
-      { label: '保留当前状态的里程碑', items: data.openMilestones },
-    ] : []),
-    ...(!goal ? [{ label: '引用此里程碑的退出条件', items: data.exitConditionsReferencing }] : []),
-  ].filter(group => group.items.length > 0);
-  const readOnly = goal && cancellation ? data.readOnlyObjects : undefined;
-  const legacyReadOnly = goal && cancellation && !readOnly;
-  const hasRows = groups.length > 0 || sharedCount > 0 || Boolean(readOnly?.length) || legacyReadOnly;
-
-  return <div className="flex min-w-0 flex-col gap-3 text-sm">
-    <p className={cancellation ? 'text-destructive' : undefined}>{consequences[goal ? 'goal' : 'milestone'][action]}</p>
-    {hasRows ? <div className="flex min-w-0 flex-col gap-2">
-      {(Boolean(readOnly?.length) || legacyReadOnly) &&
-        <GoalImpactRow label="阶段、里程碑与成果证明转为只读" count={readOnly?.length}>
-          {readOnly && <GoalImpactReferences items={readOnly} />}
-        </GoalImpactRow>}
-      {groups.map(({ label, items }) => <GoalImpactRow key={label} label={label} count={items.length}>
-        <GoalImpactReferences items={items} />
-      </GoalImpactRow>)}
-      {sharedCount > 0 && <GoalImpactRow label="仍可排程的共享任务" count={sharedCount}>
-        {shared && <GoalImpactReferences items={shared} />}
-      </GoalImpactRow>}
-    </div> : <p className="text-muted-foreground">没有关联对象受此次操作影响。</p>}
-  </div>;
-}

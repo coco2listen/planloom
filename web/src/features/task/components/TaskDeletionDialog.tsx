@@ -1,15 +1,18 @@
 import { X } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { displayDuration, displayMonthDay } from '../../../lib/business-time';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../../../components/ui/dialog';
-import { type DeletionPreview, type DeletionTarget } from '../../goal/api/route-deletion';
+import { type DeletionBlocker, type DeletionTarget } from '../../goal/api/route-deletion';
+import type { Reference } from '../../goal/types/goal';
+import { request } from '../../../lib/http';
+import { useDeletionDialog } from '../../../hooks/useDeletionDialog';
+import { useServiceUnavailable } from '../../../app/service-health';
 
-import type { GoalMenuDialog } from '../../goal/components/GoalActionsMenu';
-import { useRouteDeletionSession } from '../../goal/components/useRouteDeletionSession';
+import { type GoalMenuDialog, useGoalMenuDialog } from '../../goal/components/GoalActionsMenu';
 
-import { deletionBlockerLabels, residueLabel } from '../../goal/components/deletion-copy';
+import { deletionBlockerLabels } from '../../goal/components/deletion-copy';
 
 type Props = {
   menu: GoalMenuDialog;
@@ -20,18 +23,46 @@ type Props = {
 export function TaskDeletionDialog({ target, onDeleted, menu }: Props) {
   const cancel = useRef<HTMLButtonElement>(null);
   const action = useRef<HTMLButtonElement>(null);
-  const { blocked, busy, confirm, confirmable, deleted, disconnected, error, missing, name, open, outdated,
-    prepare, preparing, preview, retryPreview, toggle, sending } =
-    useRouteDeletionSession({
-      target, menu, onDeleted,
-      safeFocus: () => {
-        if (document.activeElement === action.current) cancel.current?.focus({ preventScroll: true });
-      },
-    });
+  const deleted = useRef(false);
+  const [error, setError] = useState<unknown>();
+  const disconnected = useServiceUnavailable();
+  const path = '/api/tasks/' + encodeURIComponent(target.id);
+  const { abortPreview, prepare, preparing, preview, send, sending, sent } = useDeletionDialog(async signal => {
+    const { data } = await request<DeletionPreview>(path + '/deletion-preview', { method: 'POST', signal });
+    return { result: data.data };
+  }, { beforePreview: () => setError(undefined), previewFailed: setError });
+  useGoalMenuDialog(menu, () => { void prepare(); });
+  const blocked = preview?.result.deletable === false;
+  const confirmable = preview?.result.deletable === true;
+  const retryPreview = !preview && error != null;
+  const name = target.name;
 
-  return <Dialog open={open} onOpenChange={toggle}>
+  function toggle(open: boolean) {
+    if (open || sent.current) return;
+    abortPreview();
+    menu.close();
+  }
+
+  async function confirm() {
+    if (!confirmable || disconnected || sent.current) return;
+    await send(async () => {
+      setError(undefined);
+      try {
+        await request<null>(path, { method: 'DELETE', validateData: value => value === null });
+        deleted.current = true;
+        menu.close();
+        onDeleted(name);
+      } catch (failure) {
+        if (document.activeElement === action.current) cancel.current?.focus({ preventScroll: true });
+        await prepare();
+        setError(failure);
+      }
+    });
+  }
+
+  return <Dialog open={menu.active} onOpenChange={toggle}>
     <DialogContent className={'goal-deletion-dialog' + (blocked ? ' goal-deletion-blocked' : '')} showCloseButton={false}
-      onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}
+      onEscapeKeyDown={event => { if (sending) event.preventDefault(); }}
       onOpenAutoFocus={event => {
         event.preventDefault();
         cancel.current?.focus();
@@ -44,7 +75,7 @@ export function TaskDeletionDialog({ target, onDeleted, menu }: Props) {
           menu.trigger.current?.focus({ preventScroll: true });
         }
       }}>
-      <DialogClose className="list-plain-button goal-deletion-close" aria-label="关闭" aria-disabled={busy || undefined}>
+      <DialogClose className="list-plain-button goal-deletion-close" aria-label="关闭" aria-disabled={sending || undefined}>
         <X size={14} aria-hidden />
       </DialogClose>
       <div className="goal-deletion-heading">
@@ -54,20 +85,19 @@ export function TaskDeletionDialog({ target, onDeleted, menu }: Props) {
             : preview ? '请核对任务及其关联数据的删除范围。' : '查看将删除的关联数据。'}
         </DialogDescription>
       </div>
-      {outdated && <p className="goal-lifecycle-outdated" role="alert">预览已过期。请重新预览，核对更新后的影响再确认。</p>}
       {preparing && <p role="status">正在预览…</p>}
       {error !== undefined && <Feedback error={error} />}
-      {preview && !missing && <DeletionImpact preview={preview.result} name={name} />}
+      {preview && <DeletionImpact preview={preview.result} name={name} />}
       <footer className="goal-lifecycle-footer goal-deletion-footer">
         {preview?.result.deletable && !error && <small>永久删除后无法撤销。</small>}
         {blocked && <small>如果不再推进，可以先取消任务，再归档。</small>}
-        <DialogClose asChild><Button ref={cancel} type="button" variant={blocked ? 'default' : 'outline'} aria-disabled={busy || undefined}>
-          {blocked || missing ? '知道了' : '取消'}
+        <DialogClose asChild><Button ref={cancel} type="button" variant={blocked ? 'default' : 'outline'} aria-disabled={sending || undefined}>
+          {blocked ? '知道了' : '取消'}
         </Button></DialogClose>
         {(preparing || retryPreview || confirmable) && <Button type="button" ref={action}
-          variant={confirmable ? 'destructive' : 'default'} aria-disabled={disconnected || busy || preparing || undefined}
+          variant={confirmable ? 'destructive' : 'default'} aria-disabled={disconnected || sending || preparing || undefined}
           onClick={() => {
-            if (disconnected || busy || preparing) return;
+            if (disconnected || sending || preparing) return;
             if (retryPreview) void prepare();
             else void confirm();
           }}>
@@ -78,6 +108,13 @@ export function TaskDeletionDialog({ target, onDeleted, menu }: Props) {
     </DialogContent>
   </Dialog>;
 }
+
+type DeletionPreview = {
+  deletable: boolean;
+  blockers: DeletionBlocker[];
+  attributionGoals: Reference[];
+  noteCount?: number;
+};
 
 function DeletionImpact({ preview, name }: { preview: DeletionPreview; name: string }) {
   const goals = preview.attributionGoals ?? [];
@@ -99,12 +136,5 @@ function DeletionImpact({ preview, name }: { preview: DeletionPreview; name: str
       <h3>将解除的目标归属 <span>{goals.length}</span></h3>
       <ul>{goals.map(goal => <li key={goal.id}>{goal.name}</li>)}</ul>
     </div>}
-    {(preview.deletable || preview.residue.matches.length > 0) && <section className="goal-delete-residue">
-      <h3>{preview.residue.matches.length > 0 ? '以下文字提到了该名称，删除后不会自动修改' : '未发现匹配的残留文字'}</h3>
-      {preview.residue.matches.map(match => <div className="goal-deletion-group" key={JSON.stringify(match)}>
-        <h3 title={'记录 ' + match.entityId}>{residueLabel(match)} <span>1</span></h3><p>「{match.snippet}」</p>
-      </div>)}
-      <p className="muted">按名称匹配，可能遗漏简称、旧名称或间接提及；没有匹配不代表没有残留。只读的历史在删除后仍可能显示这段文字。</p>
-    </section>}
   </div>;
 }

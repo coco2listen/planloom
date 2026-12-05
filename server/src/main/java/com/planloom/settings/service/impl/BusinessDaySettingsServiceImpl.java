@@ -1,10 +1,8 @@
 package com.planloom.settings.service.impl;
 
-import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.mapper.DayBoundarySettingMapper;
-import com.planloom.settings.mapper.DayBoundaryRevisionMapper;
 import com.planloom.settings.model.dto.UpdateBusinessDaySettingsDTO;
 import com.planloom.settings.model.entity.DayBoundarySetting;
 import com.planloom.settings.model.enums.BusinessDaySettingsAction;
@@ -27,13 +25,11 @@ import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import static com.planloom.common.exception.ProblemCode.INVALID_INTERVAL;
 import static com.planloom.common.exception.ProblemCode.NO_CHANGE;
 import static com.planloom.common.exception.ProblemCode.SCHEDULE_EXCEPTION_INVALID;
 import static com.planloom.common.exception.ProblemCode.VALIDATION_FAILED;
-import static com.planloom.common.exception.ProblemCode.VERSION_CONFLICT;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 
@@ -47,41 +43,24 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsService {
-    /** 业务日期设置修订水位的单行主键。 */
-    private static final long REVISION_ID = 1L;
-    /** 日界与时区更新的审计操作标识。 */
-    private static final String UPDATE = "updateBusinessDaySettings";
     /** 新的业务日界只接受整点。 */
     private static final String WHOLE_HOUR = "([01][0-9]|2[0-3]):00";
 
     private final Clock clock;
     private final BusinessDayServiceImpl businessDays;
     private final DayBoundarySettingMapper settings;
-    private final DayBoundaryRevisionMapper revisions;
     private final ScheduleService schedule;
-    private final AuditService audit;
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
-    public void initializeDefaults(ZoneId zone, LocalTime boundary, long operationId, Instant now) {
-        LocalDate day = now.atZone(zone).toLocalDate();
-        if (now.isBefore(day.atTime(boundary).atZone(zone).toInstant())) {
-            day = day.minusDays(1);
-        }
-        insertSetting(day, zone.getId(), boundary.toString(), operationId, now);
-    }
-
-    @Override
-    public BusinessDaySettingsVO read(boolean mcp) {
+    public BusinessDaySettingsVO read() {
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
         List<DayBoundarySetting> configs = businessDays.configurations();
         DayBoundarySetting current = BusinessDayServiceImpl.configuration(today, configs);
         DayBoundarySetting lastSaved = configs.getLast();
-        return new BusinessDaySettingsVO(mcp ? List.of() : List.of(BusinessDaySettingsAction.CHANGE), List.of(),
+        return new BusinessDaySettingsVO(List.of(BusinessDaySettingsAction.CHANGE), List.of(),
             view(current, now), interval(businessDays.day(today)), view(lastSaved, now),
-            interval(businessDays.day(today.plusDays(1))),
-            version(revisions.selectById(REVISION_ID).getRevision(), current != lastSaved));
+            interval(businessDays.day(today.plusDays(1))));
     }
 
     @Override
@@ -93,12 +72,6 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         DayBoundarySetting current = BusinessDayServiceImpl.configuration(today, configs);
         DayBoundarySetting lastSaved = configs.getLast();
         boolean pending = current != lastSaved;
-        long revision = revisions.selectById(REVISION_ID).getRevision();
-        long version = version(revision, pending);
-        if (request.baseVersion() != version) {
-            throw new BusinessException(CONFLICT, VERSION_CONFLICT, "业务日期设置已更新，请读回当前配置",
-                problem -> problem.setCurrentVersion(version));
-        }
         boolean matchesCurrent = matches(request, current);
         boolean cancelling = pending && matchesCurrent;
         boolean validBoundary = cancelling || request.boundaryTime().matches(WHOLE_HOUR);
@@ -110,7 +83,6 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         }
         LocalDate pendingDate = pending ? LocalDate.parse(lastSaved.getEffectiveFromDate()) : null;
         if (pending && matches(request, lastSaved)) {
-            audit.operation(UPDATE, false, now);
             return new BusinessDaySettingsOutcomeVO(BusinessDaySettingsOutcome.SCHEDULED, pendingDate);
         }
 
@@ -132,7 +104,6 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         }
         validateIntervals(now, initial, effective, pendingDate, proposed);
 
-        long operation = audit.operation(UPDATE, false, now);
         if (pending) {
             settings.deleteById(lastSaved.getId());
         }
@@ -140,16 +111,14 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
             current.setEffectiveFromDate(effective.toString());
             current.setZoneId(request.zoneId());
             current.setBoundaryTime(request.boundaryTime());
-            current.setOperationId(operation);
             current.setCreatedAt(now.toEpochMilli());
             settings.updateById(current);
         } else if (!cancelling) {
-            insertSetting(effective, request.zoneId(), request.boundaryTime(), operation, now);
+            insertSetting(effective, request.zoneId(), request.boundaryTime(), now);
         }
         schedule.reanchorPendingSchedule(now);
         BusinessDaySettingsOutcome outcome = cancelling ? BusinessDaySettingsOutcome.CANCELLED
             : initial ? BusinessDaySettingsOutcome.IMMEDIATE : BusinessDaySettingsOutcome.SCHEDULED;
-        revisions.advance();
         return new BusinessDaySettingsOutcomeVO(outcome, effective);
     }
 
@@ -177,11 +146,6 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         }
     }
 
-    private static long version(long revision, boolean pending) {
-        // 未发生写入时，待生效配置成为当前配置也会使旧编辑失效。
-        return 2 * revision + (pending ? 0 : 1);
-    }
-
     private static boolean matches(UpdateBusinessDaySettingsDTO request, DayBoundarySetting row) {
         return request.zoneId().equals(row.getZoneId()) && request.boundaryTime().equals(row.getBoundaryTime());
     }
@@ -204,9 +168,8 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         return now.isBefore(start) ? date.minusDays(1) : date;
     }
 
-    private void insertSetting(LocalDate date, String zoneId, String boundaryTime, long operationId, Instant now) {
+    private void insertSetting(LocalDate date, String zoneId, String boundaryTime, Instant now) {
         DayBoundarySetting row = setting(date, zoneId, boundaryTime);
-        row.setOperationId(operationId);
         row.setCreatedAt(now.toEpochMilli());
         settings.insert(row);
     }

@@ -1,6 +1,5 @@
 package com.planloom.task.service;
 
-import com.planloom.common.model.dto.PreviewedActionDTO;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.task.model.vo.TaskCompletionPreviewVO;
 import com.planloom.task.model.vo.TaskCompletionResultVO;
@@ -31,18 +30,17 @@ public interface TaskCompletionService {
      * @param input 版本和预览依据
      * @return 完成确认结果
      */
-    public TaskCompletionResultVO complete(long taskId, PreviewedActionDTO input);
+    public TaskCompletionResultVO complete(long taskId, VersionedActionDTO input);
 
     /**
      * 在执行组合动作的同一个写事务中确认关联任务，沿用调用方操作记录。
      *
      * @param taskId 关联任务
      * @param input 版本和预览依据
-     * @param operation 共用的操作记录
      * @param now 同一个业务时刻
      * @return 完成确认结果
      */
-    public TaskCompletionResultVO completeLinked(long taskId, PreviewedActionDTO input, long operation, Instant now);
+    public TaskCompletionResultVO completeLinked(long taskId, VersionedActionDTO input, Instant now);
 
     /**
      * 核对当前版本，预览撤销完成的影响。
@@ -60,7 +58,7 @@ public interface TaskCompletionService {
      * @param input 版本和预览依据
      * @return 恢复待办的任务
      */
-    public TaskVO undo(long taskId, PreviewedActionDTO input);
+    public TaskVO undo(long taskId, VersionedActionDTO input);
 
     /**
      * 设置或清除已结束任务的归档标记。

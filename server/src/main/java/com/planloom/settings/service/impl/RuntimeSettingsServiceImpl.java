@@ -1,8 +1,6 @@
 package com.planloom.settings.service.impl;
 
 import com.planloom.execution.service.ExecutionService;
-import com.planloom.pendingchange.mapper.PendingChangeMapper.Counts;
-import com.planloom.pendingchange.service.PendingChangeService;
 import com.planloom.settings.model.enums.HealthServiceName;
 import com.planloom.settings.model.enums.HealthStatus;
 import com.planloom.settings.model.vo.AppShellVO;
@@ -31,7 +29,6 @@ import org.springframework.stereotype.Service;
 public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
     private final Clock clock;
     private final BusinessDayService days;
-    private final PendingChangeService pendingChanges;
     private final ExecutionService execution;
 
     @Override
@@ -41,9 +38,8 @@ public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
 
     @Override
     public AppShellVO appShell(boolean includeRunningTimer) {
-        Counts counts = pendingChanges.counts();
         String revision = includeRunningTimer ? execution.runningTimerRevision().orElse("") : null;
-        return new AppShellVO(days.today(), counts.goals(), counts.rules(), counts.tasks(), revision);
+        return new AppShellVO(days.today(), revision);
     }
 
     @Override

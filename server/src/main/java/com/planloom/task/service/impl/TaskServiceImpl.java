@@ -2,11 +2,6 @@ package com.planloom.task.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.planloom.common.exception.FieldError;
-import com.planloom.common.exception.FieldValue;
-import com.planloom.common.exception.FieldValue.DependencyValue;
-import com.planloom.common.exception.PreviewRefVO;
-import com.planloom.common.exception.RefTargetType;
-import com.planloom.common.exception.VersionConflict;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.task.model.dto.UpdateTaskAttributionsDTO;
 import com.planloom.task.model.dto.UpdateTaskDTO;
@@ -16,16 +11,13 @@ import com.planloom.task.model.enums.TaskField;
 import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
 import com.planloom.task.model.vo.TaskExecutionFactsPageVO;
 import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
-import com.planloom.audit.service.FieldEdits;
-import java.util.function.LongConsumer;
+import com.planloom.common.patch.FieldEdits;
 import java.util.Collection;
 import java.util.Comparator;
 import org.openapitools.jackson.nullable.JsonNullable;
 
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.AuditService.OperationResult;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.goal.service.GoalAttributionService.GoalRow;
@@ -102,7 +94,6 @@ public class TaskServiceImpl implements TaskService {
     private final TaskQueryService queries;
     private final GoalAttributionService goals;
     private final ScheduleService schedule;
-    private final AuditService audit;
     private final BusinessDayService businessDays;
     private final IdentifierGenerator identifiers;
     private final Clock clock;
@@ -110,7 +101,7 @@ public class TaskServiceImpl implements TaskService {
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public TaskVO create(CreateTaskDTO request) {
-        return createOne(request, "createTask", true);
+        return createOne(request);
     }
 
     @Override
@@ -120,12 +111,12 @@ public class TaskServiceImpl implements TaskService {
             .priority(request.priority()).dueDate(request.dueDate()).estimatedMinutes(request.estimatedMinutes())
             .completionCriteria(request.completionCriteria()).executionScope(request.executionScope())
             .attributions(request.attributions()).build();
-        return createOne(task, "createTask", false);
+        return createOne(task);
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
-    public void createNested(List<NestedTask> input, long operation, Instant now) {
+    public void createNested(List<NestedTask> input, Instant now) {
         if (input.isEmpty()) {
             return;
         }
@@ -177,7 +168,6 @@ public class TaskServiceImpl implements TaskService {
         graph.apply(parents, dependencies, Set.of());
         for (NestedTask nested : input) {
             saveAttributions(nested, time);
-            auditInitialFields(nested, operation);
         }
         savePeriods(input, time);
     }
@@ -199,20 +189,19 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public OperationResult<TaskVO> update(long id, UpdateTaskDTO request) {
+    public TaskVO update(long id, UpdateTaskDTO request) {
         return edit(id, request.details(), request);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public OperationResult<TaskVO> updateDetails(long id, UpdateTaskDetailsDTO request) {
+    public TaskVO updateDetails(long id, UpdateTaskDetailsDTO request) {
         return edit(id, request, null);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public TaskVO updateAttributions(long id, UpdateTaskAttributionsDTO request) {
-        String operationName = "updateTaskAttributions";
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
         Task task = requireTask(id);
@@ -237,46 +226,31 @@ public class TaskServiceImpl implements TaskService {
         validateAttributions(addedOrChanged, references);
         FieldEdits edits = new FieldEdits();
         submitAttributions(edits, previous, proposed);
-        edits.check(audit, TASK, id, task.version(), request.baseVersion());
+        edits.requireSubmitted();
 
-        long operation = audit.operation(operationName, true, now);
         if (edits.changed()) {
             long time = now.toEpochMilli();
             long version = task.version() + 1;
             replaceLinks(id, current, addedOrChanged, goalIds, time);
             updatePeriods(tasks.subtree(id), goalIds, time);
             tasks.update(Wrappers.<Task>update().eq("id", id).set("version", version).set("updated_at", time));
-            edits.revise(audit, operation, TASK, id, version);
         }
-        return queries.view(id, today, true);
+        return queries.view(id, today);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskVO transition(long id, TaskAction action, VersionedActionDTO request, boolean mcp) {
-        String operationName = switch (action) {
-            case PAUSE -> "pauseTask";
-            case RESUME -> "resumeTask";
-            case CANCEL -> "cancelTask";
-            case RESTORE -> "restoreTask";
-            default -> throw new IllegalArgumentException("不支持的任务状态动作");
-        };
+    public TaskVO transition(long id, TaskAction action, VersionedActionDTO request) {
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
         Task task = requireTask(id);
         TaskStatus next = requireTransition(task, action);
-        if (request.baseVersion() != task.version()) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "任务已更新，请刷新后重试",
-                problem -> problem.setVersionConflict(
-                    new VersionConflict(task.version(), VersionConflict.OperationEnum.MODIFY, List.of())));
-        }
-        long operation = audit.operation(operationName, mcp, now);
-        writeStatus(task, next, operation, now);
-        return queries.view(id, today, mcp);
+        writeStatus(task, next, now);
+        return queries.view(id, today);
     }
 
     @Override
-    public LongConsumer prepareRouteScope(long taskId, UpdateTaskDetailsDTO request, Instant now) {
+    public Runnable prepareRouteScope(long taskId, UpdateTaskDetailsDTO request, Instant now) {
         Task task = requireTask(taskId);
         if (task.archivedAt() != null) {
             throw locked("status");
@@ -284,20 +258,19 @@ public class TaskServiceImpl implements TaskService {
         FieldEdits edits = new FieldEdits();
         UpdateWrapper<Task> fields = editDetails(request, task, edits);
         edits.requireSubmitted();
-        return operation -> {
+        return () -> {
             if (edits.changed()) {
                 Task current = requireTask(taskId);
-                long version = writeDetails(current, fields, now);
-                edits.revise(audit, operation, TASK, taskId, version);
+                writeDetails(current, fields, now);
             }
         };
     }
 
     @Override
-    public LongConsumer prepareRouteCancellation(long taskId, Instant now) {
+    public Runnable prepareRouteCancellation(long taskId, Instant now) {
         Task task = requireTask(taskId);
         TaskStatus next = requireTransition(task, TaskAction.CANCEL);
-        return operation -> writeStatus(requireTask(taskId), next, operation, now);
+        return () -> writeStatus(requireTask(taskId), next, now);
     }
 
     private static TaskStatus requireTransition(Task task, TaskAction action) {
@@ -309,22 +282,19 @@ public class TaskServiceImpl implements TaskService {
         return next;
     }
 
-    private void writeStatus(Task task, TaskStatus next, long operation, Instant now) {
+    private void writeStatus(Task task, TaskStatus next, Instant now) {
         long version = task.version() + 1;
         tasks.update(Wrappers.<Task>update().eq("id", task.id()).set("status", next.name())
             .set("version", version).set("updated_at", now.toEpochMilli()));
-        audit.revision(operation, TASK, task.id(), version, "status", task.status(), next);
     }
 
-    private long writeDetails(Task task, UpdateWrapper<Task> fields, Instant now) {
+    private void writeDetails(Task task, UpdateWrapper<Task> fields, Instant now) {
         long version = task.version() + 1;
         tasks.update(fields.eq("id", task.id()).set("version", version).set("updated_at", now.toEpochMilli()));
-        return version;
     }
 
-    private OperationResult<TaskVO> edit(long id, UpdateTaskDetailsDTO input, UpdateTaskDTO relations) {
-        boolean mcp = relations != null;
-        String operationName = mcp ? "updateTask" : "updateTaskDetails";
+    private TaskVO edit(long id, UpdateTaskDetailsDTO input, UpdateTaskDTO relations) {
+        boolean editRelations = relations != null;
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
         Task task = requireTask(id);
@@ -335,29 +305,22 @@ public class TaskServiceImpl implements TaskService {
         UpdateWrapper<Task> fields = editDetails(input, task, attributes);
         FieldEdits structure = new FieldEdits();
         RelationEdits graphEdits = null;
-        boolean parentSubmitted = mcp && present(relations.parentTaskId());
-        boolean dependenciesSubmitted = mcp && relations.dependencies() != null;
+        boolean parentSubmitted = editRelations && present(relations.parentTaskId());
+        boolean dependenciesSubmitted = editRelations && relations.dependencies() != null;
         if (parentSubmitted || dependenciesSubmitted) {
-            if (relations.baseVersion() == null) {
-                throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED,
-                    "修改父任务或依赖需要提交 baseVersion");
-            }
             graphEdits = editRelations(relations, task, structure);
-            structure.check(audit, TASK, id, task.version(), relations.baseVersion());
+            structure.requireSubmitted();
         } else {
             attributes.requireSubmitted();
         }
 
-        long operation = audit.operation(operationName, mcp, now);
         if (attributes.changed() || structure.changed()) {
             if (structure.changed()) {
                 applyRelations(task, graphEdits, structure, now.toEpochMilli());
             }
-            long version = writeDetails(task, fields, now);
-            attributes.revise(audit, operation, TASK, id, version);
-            structure.revise(audit, operation, TASK, id, version);
+            writeDetails(task, fields, now);
         }
-        return new OperationResult<>(operation, queries.view(id, today, mcp));
+        return queries.view(id, today);
     }
 
     private UpdateWrapper<Task> editDetails(UpdateTaskDetailsDTO input, Task task, FieldEdits edits) {
@@ -369,8 +332,7 @@ public class TaskServiceImpl implements TaskService {
             long proposed = id(input.activityTagId(), ProblemCode.ACTIVITY_TAG_UNAVAILABLE);
             validateActivityTags(Set.of(proposed));
             activityTagId = edits.submitNullable(TaskField.ACTIVITY_TAG.getEditName(), task.activityTagId(),
-                JsonNullable.of(proposed),
-                value -> FieldValue.reference(tagReference(value)), Object::toString);
+                JsonNullable.of(proposed));
         }
         Priority priority = edits.submit(TaskField.PRIORITY.getEditName(), task.priority(), input.priority());
         LocalDate dueDate = edits.submitNullable(TaskField.DUE_DATE.getEditName(), task.dueDate(), input.dueDate());
@@ -415,8 +377,7 @@ public class TaskServiceImpl implements TaskService {
             if (proposed != null && tasks.selectActiveById(proposed) == null) {
                 throw invalid(ProblemCode.REFERENCE_INVALID, "父任务不存在");
             }
-            parent = edits.submitNullable("parent", parent, JsonNullable.of(proposed),
-                value -> FieldValue.reference(taskReference(value)), Object::toString);
+            parent = edits.submitNullable("parent", parent, JsonNullable.of(proposed));
             if (parent != null && task.parentId() == null) {
                 cleared = rootLinks(task.id());
                 if (!cleared.isEmpty() && !Boolean.TRUE.equals(request.clearOwnAttributions())) {
@@ -458,9 +419,7 @@ public class TaskServiceImpl implements TaskService {
         }
         List<TaskDependencyDTO> previous = oldEdges.stream()
             .map(edge -> new TaskDependencyDTO(Long.toString(edge.dependsOnTaskId()), edge.unmetReason())).toList();
-        return edits.submitNullable("dependencies", previous, JsonNullable.of(normalized),
-            value -> FieldValue.dependencies(value.stream().map(edge -> new DependencyValue(
-                taskReference(Long.parseLong(edge.dependsOnTaskId())), edge.unmetReason())).toList()));
+        return edits.submitNullable("dependencies", previous, JsonNullable.of(normalized));
     }
 
     private static void requireDependencyReason(String reason) {
@@ -532,9 +491,7 @@ public class TaskServiceImpl implements TaskService {
 
     private static void submitAttributions(FieldEdits edits, List<TaskAttributionDTO> previous,
         List<TaskAttributionDTO> proposed) {
-        edits.submitNullable(ATTRIBUTIONS, previous, JsonNullable.of(proposed),
-            value -> FieldValue.references(value.stream()
-                .map(item -> new PreviewRefVO(RefTargetType.GOAL, item.goalId(), null, false)).toList()));
+        edits.submitNullable(ATTRIBUTIONS, previous, JsonNullable.of(proposed));
     }
 
     private References attributionReferences(List<TaskAttributionDTO> values) {
@@ -578,23 +535,9 @@ public class TaskServiceImpl implements TaskService {
         return value != null && value.isPresent();
     }
 
-    private PreviewRefVO taskReference(long id) {
-        Task task = tasks.selectActiveById(id);
-        return new PreviewRefVO(RefTargetType.TASK, Long.toString(id), task == null ? null : task.name(), task == null);
-    }
-
-    private PreviewRefVO tagReference(long id) {
-        return new PreviewRefVO(RefTargetType.ACTIVITY_TAG, Long.toString(id),
-            schedule.tagRef(Long.toString(id)).name(),
-            false);
-    }
-
     private Task requireTask(long id) {
         Task task = tasks.selectActiveById(id);
         if (task == null) {
-            if (tasks.wasDeleted(id)) {
-                throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "任务已永久删除");
-            }
             throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "任务不存在");
         }
         return task;
@@ -615,13 +558,12 @@ public class TaskServiceImpl implements TaskService {
         List<TaskDependencyDTO> nextEdges) {
     }
 
-    private TaskVO createOne(CreateTaskDTO task, String operationId, boolean mcp) {
+    private TaskVO createOne(CreateTaskDTO task) {
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
         long id = nextId(task);
-        long operation = audit.operation(operationId, mcp, now);
-        createNested(List.of(new NestedTask(id, task)), operation, now);
-        return queries.view(id, today, mcp);
+        createNested(List.of(new NestedTask(id, task)), now);
+        return queries.view(id, today);
     }
 
     private Task newTask(NestedTask nested, long time) {
@@ -701,37 +643,6 @@ public class TaskServiceImpl implements TaskService {
     private static void requireGoalAttribution(Collection<?> effective) {
         if (effective.isEmpty()) {
             throw invalid(ProblemCode.ATTRIBUTION_INVALID, "根任务至少需要一条有效的目标归属");
-        }
-    }
-
-    private void auditInitialFields(NestedTask nested, long operation) {
-        long id = nested.taskId();
-        CreateTaskDTO task = nested.request();
-        initial(operation, id, TaskField.NAME.getEditName(), task.name());
-        initial(operation, id, TaskField.DESCRIPTION.getEditName(), task.description());
-        initial(operation, id, TaskField.ACTIVITY_TAG.getEditName(), task.activityTagId());
-        initial(operation, id, TaskField.PRIORITY.getEditName(),
-            Objects.requireNonNullElse(task.priority(), Priority.MEDIUM));
-        initial(operation, id, TaskField.DUE_DATE.getEditName(), task.dueDate());
-        initial(operation, id, TaskField.ESTIMATED_MINUTES.getEditName(), task.estimatedMinutes());
-        initial(operation, id, TaskField.COMPLETION_CRITERIA.getEditName(), task.completionCriteria());
-        initial(operation, id, TaskField.EXECUTION_SCOPE.getEditName(), task.executionScope());
-        initial(operation, id, TaskField.MATERIALS.getEditName(), task.materials());
-        initial(operation, id, TaskField.STEPS.getEditName(), task.steps());
-        initial(operation, id, TaskField.NEEDS_REVIEW.getEditName(), task.needsReview());
-        initial(operation, id, "status", TaskStatus.TODO);
-        initial(operation, id, "parent", task.parentTaskId());
-        if (!task.dependencies().isEmpty()) {
-            initial(operation, id, "dependencies", task.dependencies());
-        }
-        if (!task.attributions().isEmpty()) {
-            initial(operation, id, "attributions", task.attributions());
-        }
-    }
-
-    private void initial(long operation, long id, String field, Object value) {
-        if (value != null) {
-            audit.revision(operation, TASK, id, 0, field, null, value);
         }
     }
 

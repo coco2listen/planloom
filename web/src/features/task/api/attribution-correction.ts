@@ -6,7 +6,6 @@ import type { AppliedAttributionCorrection, AttributionCorrectionPreview } from 
 
 const goalId = z.string().regex(/^[0-9]{1,19}$/);
 export const attributionScope = z.strictObject({
-  baseVersion: z.number().int().min(0),
   dateFrom: z.iso.date(),
   dateTo: z.iso.date(),
   fromGoalId: goalId,
@@ -39,7 +38,7 @@ const appliedCorrection = z.object({
   }),
 });
 
-export async function correctTaskAttribution(taskId: string, input: Scope & { previewBasis: string }) {
+export async function correctTaskAttribution(taskId: string, input: Scope) {
   const { data: result, status } = await request<AppliedAttributionCorrection>(path(taskId), {
     method: 'POST', json: input,
     validateData: value => appliedCorrection.safeParse(value).success

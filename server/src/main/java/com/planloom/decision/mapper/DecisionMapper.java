@@ -91,14 +91,6 @@ public interface DecisionMapper extends BaseMapper<Decision> {
      */
     void insertDependencies(@Param("id") long id, @Param("targets") String targets);
 
-    /**
-     * 读取决策删除记录。
-     *
-     * @param id 决策标识
-     * @return 是否有删除记录
-     */
-    boolean deleted(long id);
-
     /** 持久化关联键。 */
     record Link(LinkTargetType type, long id) {
     }

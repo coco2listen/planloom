@@ -1,25 +1,17 @@
 package com.planloom.task.service.impl;
 
-import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
-import com.planloom.common.exception.VersionConflict;
-import com.planloom.pendingchange.model.enums.PendingChangeTargetType;
-import com.planloom.pendingchange.model.vo.PendingChangeVO;
-import com.planloom.pendingchange.service.MajorActionFields;
-import com.planloom.pendingchange.service.PendingChangeService;
-import com.planloom.pendingchange.service.PendingChangeService.Proposal;
-import com.planloom.task.model.dto.AttributionCorrectionScopeDTO;
 import com.planloom.task.model.dto.CorrectTaskAttributionDTO;
 import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.vo.AttributionCorrectionPreviewVO;
 import com.planloom.task.model.vo.TaskAttributionCorrectionSegmentsVO;
 import com.planloom.task.model.vo.TaskAttributionWriteOutcomeVO;
 import com.planloom.task.model.vo.TaskAttributionWriteOutcomeVO.Outcome;
-import com.planloom.task.service.AttributionCorrectionExecutor;
-import com.planloom.task.service.AttributionCorrectionExecutor.Plan;
-import com.planloom.task.service.AttributionCorrectionExecutor.Scope;
+import com.planloom.task.service.AttributionCorrectionServiceSupport;
+import com.planloom.task.service.AttributionCorrectionServiceSupport.Plan;
+import com.planloom.task.service.AttributionCorrectionServiceSupport.Scope;
 import com.planloom.task.service.TaskAttributionCorrectionService;
 import java.time.Clock;
 import java.time.Instant;
@@ -40,20 +32,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class TaskAttributionCorrectionServiceImpl implements TaskAttributionCorrectionService {
-    /** 审计使用的正式操作名。 */
-    private static final String OPERATION = "correctTaskAttributionHistory";
 
-    private final AttributionCorrectionExecutor executor;
-    private final PendingChangeService pending;
-    private final AuditService audit;
+    private final AttributionCorrectionServiceSupport executor;
     private final Clock clock;
 
     @Override
     @Transactional(readOnly = true)
-    public AttributionCorrectionPreviewVO preview(long id, AttributionCorrectionScopeDTO request) {
+    public AttributionCorrectionPreviewVO preview(long id, CorrectTaskAttributionDTO request) {
         Scope scope = scope(request.dateFrom(), request.dateTo(), request.fromGoalId(), request.toGoalId());
         List<Task> path = executor.requirePath(id);
-        requireVersion(path.getFirst(), request.baseVersion(), false);
         return executor.plan(path, scope, clock.instant()).preview();
     }
 
@@ -65,45 +52,17 @@ public class TaskAttributionCorrectionServiceImpl implements TaskAttributionCorr
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskAttributionWriteOutcomeVO correct(long id, CorrectTaskAttributionDTO request, boolean mcp) {
-        MajorActionFields.validate(mcp, request.previewBasis(), request.aiNote(), request.supersedesPendingChangeId());
+    public TaskAttributionWriteOutcomeVO correct(long id, CorrectTaskAttributionDTO request) {
         Scope scope = scope(request.dateFrom(), request.dateTo(), request.fromGoalId(), request.toGoalId());
-        Long supersedes = optionalId(request.supersedesPendingChangeId(), "supersedesPendingChangeId");
         Instant now = clock.instant();
         List<Task> path = executor.requirePath(id);
-        requireVersion(path.getFirst(), request.baseVersion(), !mcp);
         Plan plan = executor.plan(path, scope, now);
-        if (mcp) {
-            Proposal proposal = new Proposal(executor.type(), PendingChangeTargetType.TASK, id, request.aiNote(),
-                supersedes, OPERATION);
-            return proposal(pending.propose(proposal, scope, plan.proposal(id), now));
-        }
-        if (!request.previewBasis().equals(plan.preview().previewBasis())) {
-            throw outdated();
-        }
-        long operation = audit.operation(OPERATION, false, now);
-        long correction = plan.apply().applyAsLong(operation);
+        long correction = plan.apply().getAsLong();
         return applied(correction);
     }
 
     private TaskAttributionWriteOutcomeVO applied(long correctionId) {
-        return new TaskAttributionWriteOutcomeVO(Outcome.APPLIED, executor.applied(correctionId), null);
-    }
-
-    private static TaskAttributionWriteOutcomeVO proposal(PendingChangeVO change) {
-        return new TaskAttributionWriteOutcomeVO(Outcome.PENDING_CHANGE, null, change);
-    }
-
-    private static void requireVersion(Task task, long version, boolean verifying) {
-        if (task.version() == version) {
-            return;
-        }
-        if (verifying) {
-            throw outdated();
-        }
-        throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "任务已更新，请刷新后重试",
-            problem -> problem.setVersionConflict(
-                new VersionConflict(task.version(), VersionConflict.OperationEnum.MODIFY, List.of())));
+        return new TaskAttributionWriteOutcomeVO(Outcome.APPLIED, executor.applied(correctionId));
     }
 
     private static Scope scope(LocalDate from, LocalDate to, String original, JsonNullable<String> destination) {
@@ -122,10 +81,6 @@ public class TaskAttributionCorrectionServiceImpl implements TaskAttributionCorr
         } catch (NumberFormatException e) {
             throw invalid(List.of(new FieldError(field, "资源标识无效")));
         }
-    }
-
-    private static BusinessException outdated() {
-        return new BusinessException(HttpStatus.CONFLICT, ProblemCode.PREVIEW_OUTDATED, "预览已过期，请重新预览");
     }
 
     private static BusinessException invalid(List<FieldError> errors) {

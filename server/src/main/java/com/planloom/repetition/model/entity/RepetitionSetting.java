@@ -3,7 +3,6 @@ package com.planloom.repetition.model.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -20,7 +19,6 @@ import lombok.Setter;
 public class RepetitionSetting {
     @TableId(type = IdType.INPUT)
     private Long id;
-    @Version
     private Long version;
     @TableField("interval_days_1")
     private Integer round1Days;

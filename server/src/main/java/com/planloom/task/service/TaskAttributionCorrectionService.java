@@ -1,7 +1,5 @@
 package com.planloom.task.service;
 
-import com.planloom.common.exception.BusinessException;
-import com.planloom.task.model.dto.AttributionCorrectionScopeDTO;
 import com.planloom.task.model.dto.CorrectTaskAttributionDTO;
 import com.planloom.task.model.vo.AttributionCorrectionPreviewVO;
 import com.planloom.task.model.vo.TaskAttributionCorrectionSegmentsVO;
@@ -22,7 +20,7 @@ public interface TaskAttributionCorrectionService {
      * @param request 更正范围及任务版本
      * @return 根据当前时段事实计算的变更影响
      */
-    public AttributionCorrectionPreviewVO preview(long id, AttributionCorrectionScopeDTO request);
+    public AttributionCorrectionPreviewVO preview(long id, CorrectTaskAttributionDTO request);
 
     /**
      * 在只读事务中读取指定范围的时段及其现有统计归属。
@@ -39,9 +37,8 @@ public interface TaskAttributionCorrectionService {
      *
      * @param id 任务标识
      * @param request 更正范围、版本与渠道字段
-     * @param mcp 是否从 MCP 发起
      * @return Web 写入结果或 MCP 待确认变更
      * @throws BusinessException 预览过期、版本冲突或归属无效
      */
-    public TaskAttributionWriteOutcomeVO correct(long id, CorrectTaskAttributionDTO request, boolean mcp);
+    public TaskAttributionWriteOutcomeVO correct(long id, CorrectTaskAttributionDTO request);
 }

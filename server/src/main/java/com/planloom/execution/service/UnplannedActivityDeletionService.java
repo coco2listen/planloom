@@ -22,7 +22,6 @@ public interface UnplannedActivityDeletionService {
      *
      * @param id 计划外活动标识
      * @param baseVersion 用户确认时看到的版本
-     * @param previewBasis 用户确认的预览依据
      */
-    public void delete(long id, long baseVersion, String previewBasis);
+    public void delete(long id);
 }

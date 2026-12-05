@@ -162,10 +162,10 @@ export function previewTaskCompletionUndo(taskId: string, baseVersion: number, s
   }).then(result => result.data.data);
 }
 
-export function completeTask(taskId: string, input: { baseVersion: number; previewBasis: string }) {
+export function completeTask(taskId: string, input: { baseVersion: number }) {
   return request<TaskCompletionResult>(`/api/tasks/${taskId}/complete`, { method: 'POST', json: input });
 }
 
-export function undoTaskCompletion(taskId: string, input: { baseVersion: number; previewBasis: string }) {
+export function undoTaskCompletion(taskId: string, input: { baseVersion: number }) {
   return request<TaskView>(`/api/tasks/${taskId}/undo-completion`, { method: 'POST', json: input });
 }

@@ -27,7 +27,6 @@ export interface BusinessDaySettingsVO {
   lastSaved: BusinessDayConfigVO;
   currentBusinessDay: BusinessDayIntervalVO;
   nextBusinessDay: BusinessDayIntervalVO;
-  version: number;
   allowedActions: 'CHANGE'[];
   blockedActions: [];
 }
@@ -35,7 +34,6 @@ export interface BusinessDaySettingsVO {
 export interface UpdateBusinessDaySettingsDTO {
   boundaryTime: string;
   zoneId: string;
-  baseVersion: number;
 }
 
 export interface BusinessDaySettingsOutcomeVO {

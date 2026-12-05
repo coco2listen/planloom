@@ -46,11 +46,11 @@ public class DayReviewServiceImpl implements DayReviewService {
     private final Clock clock;
 
     @Override
-    public DayReviewVO review(LocalDate date, boolean mcp) {
-        return aggregate(date, mcp, plans.readForReview(date, mcp, clock.instant()));
+    public DayReviewVO review(LocalDate date) {
+        return aggregate(date, plans.readForReview(date, clock.instant()));
     }
 
-    private DayReviewVO aggregate(LocalDate date, boolean mcp, DayPlanVO plan) {
+    private DayReviewVO aggregate(LocalDate date, DayPlanVO plan) {
         List<ExecutionSegmentVO> segments = plan.day().relation() == DayRelation.FUTURE ? List.of()
             : execution.executionSegmentsOn(date);
         List<ExecutionSegmentVO> valid = segments.stream().filter(segment -> !segment.voided()).toList();
@@ -80,19 +80,17 @@ public class DayReviewServiceImpl implements DayReviewService {
                 : item.execution().actualSeconds() - item.plannedMinutes() * 60L))
             .toList();
         DayReviewConfirmation confirmation = reviews.selectById(date.toString());
-        return new DayReviewVO(dayView(plan.day(), mcp), plan.formalPlan(), summary, items,
+        return new DayReviewVO(dayView(plan.day()), plan.formalPlan(), summary, items,
             plan.unplannedActivities(), timer, segments,
             confirmation == null ? null : Instant.ofEpochMilli(confirmation.confirmedAt()).atOffset(ZoneOffset.UTC),
             notes.read(date).items());
     }
 
-    private static BusinessDayVO dayView(BusinessDayVO day, boolean mcp) {
+    private static BusinessDayVO dayView(BusinessDayVO day) {
         return new BusinessDayVO(
-            mcp ? List.of()
-                : day.allowedActions().stream().filter(action -> action != DayAction.CREATE_PLAN_ITEM).toList(),
-            mcp ? List.of()
-                : day.blockedActions().stream().filter(action -> action.action() != DayAction.CREATE_PLAN_ITEM)
-                    .toList(),
+            day.allowedActions().stream().filter(action -> action != DayAction.CREATE_PLAN_ITEM).toList(),
+            day.blockedActions().stream().filter(action -> action.action() != DayAction.CREATE_PLAN_ITEM)
+                .toList(),
             day.businessDate(), day.endAt(), day.planLayerFrozen(), day.relation(), day.scheduleConfigured(),
             day.startAt(), day.zoneId());
     }

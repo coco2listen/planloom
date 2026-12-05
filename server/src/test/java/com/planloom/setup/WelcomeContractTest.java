@@ -61,7 +61,7 @@ class WelcomeContractTest {
     /** 实体历史契约规定的最小页大小。 */
     private static final int MIN_HISTORY_LIMIT = 1;
     /** 实体历史契约规定的最大页大小。 */
-    private static final int MAX_HISTORY_LIMIT = 200;
+    private static final int MAX_HISTORY_LIMIT = 30;
     /** 在每个历史分页边界的两侧各探测两个值。 */
     private static final int HISTORY_LIMIT_NEIGHBORHOOD = 2;
     /** 指数为负一时表示整数的分子倍数。 */
@@ -99,8 +99,14 @@ class WelcomeContractTest {
         String progress = observe(send(get(WELCOME)));
         String complete = observe(send(post(COMPLETE).contentType(MediaType.APPLICATION_JSON)
             .content("{\"aiSkipped\":false}")));
+        String history = observe(send(get("/api/history/TASK/1")));
+        String pending = observe(send(get(PENDING_CHANGES)));
+        String launch = observe(send(get(LAUNCH_MODE)));
 
-        assertThat(String.join("\n", progress, complete)).isEqualTo("""
+        assertThat(String.join("\n", progress, complete, history, pending, launch)).isEqualTo("""
+            404 application/problem+json NOT_FOUND
+            404 application/problem+json NOT_FOUND
+            404 application/problem+json NOT_FOUND
             404 application/problem+json NOT_FOUND
             404 application/problem+json NOT_FOUND""");
     }
@@ -124,7 +130,7 @@ class WelcomeContractTest {
                 tested++;
             }
         }
-        for (String route : List.of(LAUNCH_MODE, BUSINESS_DAY_SETTINGS)) {
+        for (String route : List.of(BUSINESS_DAY_SETTINGS)) {
             for (MediaType media : List.of(MediaType.TEXT_PLAIN, MediaType.APPLICATION_XML,
                 MediaType.APPLICATION_OCTET_STREAM)) {
                 MvcResult response = send(put(route).contentType(media).content("invalid"));
@@ -132,9 +138,7 @@ class WelcomeContractTest {
                 if (!"415 application/problem+json UNSUPPORTED_MEDIA_TYPE Accept=application/json".equals(actual)) {
                     counterexamples.add(route + " / " + media + " / " + actual);
                 }
-                if (LAUNCH_MODE.equals(route)) {
-                    observed.add(media + " " + actual);
-                }
+                observed.add(media + " " + actual);
                 tested++;
             }
         }
@@ -146,13 +150,13 @@ class WelcomeContractTest {
             text/plain 415 application/problem+json UNSUPPORTED_MEDIA_TYPE Accept=application/json
             application/xml 415 application/problem+json UNSUPPORTED_MEDIA_TYPE Accept=application/json
             application/octet-stream 415 application/problem+json UNSUPPORTED_MEDIA_TYPE Accept=application/json
-            协议映射 12 / 反例 []
+            协议映射 9 / 反例 []
             """);
     }
 
     @Test
-    void appliesTheSameFieldNameToInvalidHistoryLimitTypeAndRange() throws Exception {
-        List<String> fixed = List.of("no", "1.5", "2147483648", "-1", "0", "201", "2147483647");
+    void appliesTheSameFieldNameToInvalidExecutionHistoryLimitTypeAndRange() throws Exception {
+        List<String> fixed = List.of("no", "1.5", "2147483648", "-1", "0", "31", "2147483647");
         Set<String> cases = new LinkedHashSet<>(fixed);
         for (int boundary : List.of(MIN_HISTORY_LIMIT, MAX_HISTORY_LIMIT)) {
             for (int offset = -HISTORY_LIMIT_NEIGHBORHOOD; offset <= HISTORY_LIMIT_NEIGHBORHOOD; offset++) {
@@ -162,7 +166,7 @@ class WelcomeContractTest {
         List<String> observed = new ArrayList<>();
         List<String> counterexamples = new ArrayList<>();
         for (String candidate : cases) {
-            String actual = observeField(send(get("/api/history/TASK/1").param("limit", candidate)));
+            String actual = observeField(send(get("/api/tasks/1/execution-history").param("limit", candidate)));
             boolean invalid = !isValidHistoryLimit(candidate);
             if ("400 application/problem+json VALIDATION_FAILED limit".equals(actual) != invalid) {
                 counterexamples.add("limit=" + candidate + " / 非法 " + invalid + " / " + actual);
@@ -178,7 +182,7 @@ class WelcomeContractTest {
             2147483648 400 application/problem+json VALIDATION_FAILED limit
             -1 400 application/problem+json VALIDATION_FAILED limit
             0 400 application/problem+json VALIDATION_FAILED limit
-            201 400 application/problem+json VALIDATION_FAILED limit
+            31 400 application/problem+json VALIDATION_FAILED limit
             2147483647 400 application/problem+json VALIDATION_FAILED limit
             分页输入 14 / 反例 []
             """);
@@ -194,13 +198,13 @@ class WelcomeContractTest {
     }
 
     @Test
-    void bothLinkedListsNameTheMissingTargetParameter() throws Exception {
+    void decisionListNamesTheMissingTargetParameter() throws Exception {
         List<String> observed = new ArrayList<>();
         List<String> counterexamples = new ArrayList<>();
         List<String> targetTypes = List.of("GOAL", "MILESTONE", "TASK", "RULE");
         List<String> targetIds = List.of("1", "42", "99");
         int tested = 0;
-        for (String route : List.of(DECISIONS, PENDING_CHANGES)) {
+        for (String route : List.of(DECISIONS)) {
             for (String field : List.of(TARGET_TYPE, TARGET_ID)) {
                 String removed = TARGET_TYPE.equals(field) ? TARGET_ID : TARGET_TYPE;
                 for (String value : TARGET_TYPE.equals(field) ? targetTypes : targetIds) {
@@ -223,13 +227,7 @@ class WelcomeContractTest {
             /api/decisions RULE 400 application/problem+json VALIDATION_FAILED targetId
             /api/decisions 1 400 application/problem+json VALIDATION_FAILED targetType
             /api/decisions 42 400 application/problem+json VALIDATION_FAILED targetType
-            /api/pending-changes GOAL 400 application/problem+json VALIDATION_FAILED targetId
-            /api/pending-changes MILESTONE 400 application/problem+json VALIDATION_FAILED targetId
-            /api/pending-changes TASK 400 application/problem+json VALIDATION_FAILED targetId
-            /api/pending-changes RULE 400 application/problem+json VALIDATION_FAILED targetId
-            /api/pending-changes 1 400 application/problem+json VALIDATION_FAILED targetType
-            /api/pending-changes 42 400 application/problem+json VALIDATION_FAILED targetType
-            组合筛选 14 / 反例 []
+            组合筛选 7 / 反例 []
             """);
     }
 
@@ -242,14 +240,12 @@ class WelcomeContractTest {
         String id = body(created).path("data").path("idMappings").path(0).path("id").asString();
         send(get(HEALTH));
         String path = "/api/tasks/" + id + "/complete";
-        String basis = body(send(post(path + "/preview").contentType(MediaType.APPLICATION_JSON)
-            .content("{\"baseVersion\":0}"))).path("data").path("previewBasis").asString();
         List<String> observed = new ArrayList<>();
         List<String> versions = List.of("0.1", "0.5", "0.999", "1e-1", INITIAL_VERSION, "0.0", INITIAL_VERSION);
         for (String version : versions) {
             MvcResult result = send(post(path)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"baseVersion\":" + version + ",\"previewBasis\":\"" + basis + "\"}"));
+                .content("{\"baseVersion\":" + version + "}"));
             JsonNode body = body(result);
             observed.add(version + " " + result.getResponse().getStatus() + " " + body.path("code").asString()
                 + " " + body.path("data").path("taskVersion").asString("-"));
@@ -260,8 +256,8 @@ class WelcomeContractTest {
             0.999 400 MALFORMED_REQUEST -
             1e-1 400 MALFORMED_REQUEST -
             0 200 SUCCESS 1
-            0.0 409 VERSION_CONFLICT -
-            0 409 VERSION_CONFLICT -
+            0.0 409 TASK_NOT_COMPLETABLE -
+            0 409 TASK_NOT_COMPLETABLE -
             """.strip());
     }
 
@@ -274,15 +270,13 @@ class WelcomeContractTest {
         for (int baseVersion : List.of(0, 1)) {
             String task = createCompletionFixture(baseVersion);
             String path = task + "/complete";
-            String basis = body(send(post(path + "/preview").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"baseVersion\":" + baseVersion + "}"))).at("/data/previewBasis").asString();
 
             for (String digit : fractionalDigits) {
                 // 非零分子不能被 10 或 100 整除，两种字面量都带有小数部分。
                 int hundredths = baseVersion * HUNDREDTHS + Integer.parseInt(digit);
                 List<String> fractions = List.of(baseVersion + "." + digit, hundredths + "e-2");
                 for (String literal : fractions) {
-                    observeCompletionVersion(counterexamples, path, basis, literal, "400 MALFORMED_REQUEST -");
+                    observeCompletionVersion(counterexamples, path, literal, "400 MALFORMED_REQUEST -");
                     cases++;
                 }
             }
@@ -292,9 +286,7 @@ class WelcomeContractTest {
             for (String literal : exact) {
                 String exactTask = createCompletionFixture(baseVersion);
                 String exactPath = exactTask + "/complete";
-                String exactBasis = body(send(post(exactPath + "/preview").contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"baseVersion\":" + baseVersion + "}"))).at("/data/previewBasis").asString();
-                observeCompletionVersion(counterexamples, exactPath, exactBasis, literal,
+                observeCompletionVersion(counterexamples, exactPath, literal,
                     "200 SUCCESS " + (baseVersion + 1));
                 cases++;
                 JsonNode current = body(send(get(exactTask))).at("/data/task");
@@ -324,10 +316,10 @@ class WelcomeContractTest {
         return task;
     }
 
-    private void observeCompletionVersion(List<String> counterexamples, String path, String basis,
+    private void observeCompletionVersion(List<String> counterexamples, String path,
         String literal, String expected) throws Exception {
         MvcResult response = send(post(path).contentType(MediaType.APPLICATION_JSON)
-            .content("{\"baseVersion\":" + literal + ",\"previewBasis\":\"" + basis + "\"}"));
+            .content("{\"baseVersion\":" + literal + "}"));
         JsonNode outcome = body(response);
         String actual = response.getResponse().getStatus() + " " + outcome.path("code").asString() + " "
             + outcome.at("/data/taskVersion").asString("-");

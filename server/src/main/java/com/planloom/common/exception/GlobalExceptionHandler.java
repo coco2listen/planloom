@@ -54,9 +54,6 @@ public class GlobalExceptionHandler {
     /** 数据库拒绝同名启用活动标签时的唯一约束错误。 */
     private static final String ACTIVITY_TAG_NAME_CONSTRAINT = "(UNIQUE constraint failed: activity_tag.name)";
 
-    /** 待确认变更的主目标唯一约束。 */
-    private static final String PENDING_CHANGE_UNIQUE =
-        "(UNIQUE constraint failed: pending_change.target_type, pending_change.target_id)";
     /** 任务归属区间在同一目标下不可重叠。 */
     private static final String ATTRIBUTION_PERIOD_OVERLAP = "(ATTRIBUTION_PERIOD_OVERLAP)";
     /** 历史归属更正的首尾日期有序约束。 */
@@ -235,9 +232,6 @@ public class GlobalExceptionHandler {
         }
         if (message.endsWith(ACTIVITY_TAG_NAME_CONSTRAINT)) {
             return conflict(ProblemCode.ACTIVITY_TAG_NAME_TAKEN);
-        }
-        if (message.endsWith(PENDING_CHANGE_UNIQUE)) {
-            return conflict(ProblemCode.PENDING_CHANGE_EXISTS);
         }
         if (message.endsWith(ATTRIBUTION_PERIOD_OVERLAP)
             || message.endsWith("(UNIQUE constraint failed: task_goal_period.task_id, task_goal_period.goal_id)")

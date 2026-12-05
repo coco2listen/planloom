@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.Version;
 import com.planloom.execution.model.enums.QuickFeedbackKind;
 import java.time.LocalDate;
 import lombok.Getter;
@@ -29,7 +28,6 @@ public class QuickFeedback {
     private LocalDate reconsiderDate;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long voidedAt;
-    @Version
     private Long version;
     private Long createdAt;
     private Long updatedAt;

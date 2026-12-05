@@ -2,13 +2,11 @@ import { useRef } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
-import { Skeleton } from '../../../components/ui/skeleton';
 import { useGoalLifecycle } from '../api/lifecycle';
 import type { GoalHeader } from '../types/goal';
-import type { GoalCompletionPreview, LifecycleTarget } from '../types/lifecycle';
+import type { LifecycleTarget } from '../types/lifecycle';
 import { type GoalMenuDialog, type GoalMenuEntry } from './GoalActionsMenu';
 import { useGoalTransition } from './useGoalTransition';
-import { GoalImpactReferences, GoalImpactRow } from './GoalImpactRow';
 
 type CompletionActionProps = { goal: GoalHeader; onApplied: (message: string) => void };
 
@@ -27,24 +25,16 @@ function CompletionDialog({ goal, menu, onApplied, disabled }: CompletionActionP
   const api = useGoalLifecycle(goal.goalId);
   const cancel = useRef<HTMLButtonElement>(null);
   const action = undo ? 'UNDO_COMPLETION' : 'COMPLETE';
-  const { open, toggle, displayTarget: target, preview, loading, saving, stale, error,
-    busy, disconnected, prepare, confirm } = useGoalTransition({
-      target: goal, menu, completion: true,
-      previewAction: undo ? undefined : async latest => {
-        const target = latest ? (await api.currentDetail()).goal : goal;
-        return { target, data: await api.previewCompletion(reference(target), target.version) };
-      },
-      apply: ({ target, version, basis }) => api.apply(reference(target), action, version, basis),
-      applied: ({ target }) => onApplied(undo ? `已撤销「${target.name}」的完成确认` : `已确认「${target.name}」完成`),
-    });
-
-  const needsPreview = !undo && !preview && (stale || error !== undefined);
-  const hasImpact = preview && (preview.todoTasks.length > 0 || preview.openMilestones.length > 0 || preview.activePhases.length > 0);
+  const { open, toggle, saving, error, disconnected, confirm } = useGoalTransition({
+    menu,
+    apply: () => api.apply(reference(goal), action),
+    applied: () => onApplied(undo ? `已撤销「${goal.name}」的完成确认` : `已确认「${goal.name}」完成`),
+  });
 
   return <Dialog open={open} onOpenChange={toggle}>
     {undo && <DialogTrigger asChild><Button type="button" variant="outline" size="sm" disabled={disabled}>撤销完成</Button></DialogTrigger>}
     <DialogContent className="ui-theme ui-dialog goal-impact-dialog" overlayClassName="ui-dialog-scrim" showCloseButton={false}
-      data-compact={!hasImpact || undefined}
+      data-compact
       onOpenAutoFocus={event => { event.preventDefault(); cancel.current?.focus(); }}
       onCloseAutoFocus={event => {
         if (!menu) return;
@@ -52,29 +42,20 @@ function CompletionDialog({ goal, menu, onApplied, disabled }: CompletionActionP
         menu.trigger.current?.focus({ preventScroll: true });
       }}>
       <DialogTitle className="[overflow-wrap:anywhere]">
-        {undo ? `撤销「${target.name}」的完成确认？` : `确认完成「${target.name}」？`}
+        {undo ? `撤销「${goal.name}」的完成确认？` : `确认完成「${goal.name}」？`}
       </DialogTitle>
       <div className="-m-1 flex min-h-0 min-w-0 flex-col gap-3 overflow-auto p-1">
         <DialogDescription className="flex flex-col gap-0.5 text-foreground [overflow-wrap:anywhere]">
           <strong className="font-semibold">{undo ? '目标恢复进行中' : '完成标准'}</strong>
-          <span>{undo ? '原完成记录保留在变更历史' : target.completionCriteria || '未填写完成标准'}</span>
+          <span>{undo ? '恢复后可继续规划目标。' : goal.completionCriteria || '未填写完成标准'}</span>
         </DialogDescription>
-        {loading && <div role="status" className="flex flex-col gap-2">
-          <span className="sr-only">正在预览…</span>
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-        </div>}
-        {stale && <p role="alert" className="text-sm text-[var(--color-ui-warning-strong)]">预览已过期，请重新预览。</p>}
         {error !== undefined && <Feedback error={error} />}
-        {preview && hasImpact && <CompletionImpact preview={preview} />}
       </div>
       <footer className="flex shrink-0 flex-wrap justify-end gap-2">
         <DialogClose asChild><Button ref={cancel} type="button" variant="outline" size="sm" disabled={saving}>取消</Button></DialogClose>
-        {needsPreview
-          ? <Button type="button" size="sm" disabled={busy || disconnected} onClick={() => void prepare(true)}>重新预览</Button>
-          : <Button type="button" size="sm" disabled={disconnected || busy || (!undo && !preview)} onClick={() => void confirm()}>
-            {saving ? '正在提交…' : undo ? '撤销完成' : '确认完成'}
-          </Button>}
+        <Button type="button" size="sm" disabled={disconnected || saving} onClick={() => void confirm()}>
+          {saving ? '正在提交…' : undo ? '撤销完成' : '确认完成'}
+        </Button>
       </footer>
     </DialogContent>
   </Dialog>;
@@ -82,17 +63,4 @@ function CompletionDialog({ goal, menu, onApplied, disabled }: CompletionActionP
 
 function reference(header: GoalHeader): LifecycleTarget {
   return { kind: 'goal', id: header.goalId, name: header.name, version: header.version };
-}
-
-function CompletionImpact({ preview }: { preview: GoalCompletionPreview }) {
-  const groups = [
-    { label: '保留待办状态的任务', items: preview.todoTasks },
-    { label: '保留尚未达成的里程碑状态', items: preview.openMilestones },
-    { label: '保留进行中状态的阶段', items: preview.activePhases },
-  ].filter(group => group.items.length > 0);
-  return <div className="flex flex-col gap-2">
-    {groups.map(({ label, items }) => <GoalImpactRow key={label} label={label} count={items.length}>
-      <GoalImpactReferences items={items} />
-    </GoalImpactRow>)}
-  </div>;
 }

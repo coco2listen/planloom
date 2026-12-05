@@ -1,6 +1,6 @@
 package com.planloom.execution.model.dto;
 
-import com.planloom.common.model.dto.PreviewedActionDTO;
+import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.execution.model.enums.ActivityExecutionResult;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -21,5 +21,5 @@ public record RecordActivityResultDTO(
     @NotNull @Min(0) Long baseVersion,
     @NotNull ActivityExecutionResult result,
     @Pattern(regexp = "^[0-9]{1,19}$") String stopRunningSegmentId,
-    @Valid PreviewedActionDTO taskCompletion) {
+    @Valid VersionedActionDTO taskCompletion) {
 }

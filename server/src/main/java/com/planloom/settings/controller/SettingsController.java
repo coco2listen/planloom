@@ -1,8 +1,6 @@
 package com.planloom.settings.controller;
 
 import com.planloom.common.result.Result;
-import com.planloom.config.McpTool;
-import com.planloom.config.SecurityConfig;
 import com.planloom.settings.model.dto.UpdateBusinessDaySettingsDTO;
 import com.planloom.settings.model.vo.AppShellVO;
 import com.planloom.settings.model.vo.BusinessDaySettingsOutcomeVO;
@@ -11,8 +9,6 @@ import com.planloom.settings.model.vo.HealthVO;
 import com.planloom.settings.model.vo.TimeZoneListVO;
 import com.planloom.settings.service.BusinessDaySettingsService;
 import com.planloom.settings.service.RuntimeSettingsService;
-import io.swagger.v3.oas.annotations.Operation;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
@@ -36,28 +32,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class SettingsController {
     private final RuntimeSettingsService runtime;
     private final BusinessDaySettingsService settings;
-    private final HttpServletRequest request;
 
     /**
      * 检查本地服务是否可用。
      *
      * @return 进程标识与健康状态
      */
-    @McpTool("get_health")
-    @Operation(summary = "健康检查")
     @GetMapping("/health")
     public Result<HealthVO> getHealth() {
 
         return Result.success(runtime.health());
     }
 
-    /**
-     * 读取 Web 顶栏使用的业务日期与待确认变更。
-     *
-     * @param includeRunningTimer 是否包含全局计时修订标识
-     * @return 顶栏状态，包含当前业务日期
-     */
-    @Operation(summary = "读取顶栏状态")
     @GetMapping("/app-shell")
     public Result<AppShellVO> getAppShell(
         @RequestParam(name = "includeRunningTimer", defaultValue = "false") boolean includeRunningTimer) {
@@ -70,50 +56,18 @@ public class SettingsController {
      *
      * @return 时区标识、中文显示名称及查询时刻的偏移
      */
-    @Operation(
-        summary = "列出业务时区候选",
-        description = "Time zone candidates for the business day settings dialog, from java.time "
-            + "ZoneId.getAvailableZoneIds(). offsetMinutes is the offset at the server current time for"
-            + " display only and is not a fixed yearly offset; displayName is the Chinese display name."
-            + " Clients submit and the backend computes with zoneId only, never with a display name or "
-            + "offset (ticket 52 Q9). Available when the planning space is unavailable.")
     @GetMapping("/time-zones")
     public Result<TimeZoneListVO> listTimeZones() {
 
         return Result.success(runtime.timeZones());
     }
 
-    /**
-     * 读取当前生效和最近保存的日界配置，并按调用渠道返回操作权限。
-     *
-     * @return 日界配置、相邻业务日区间与可用操作
-     * @throws com.planloom.common.exception.BusinessException 规划空间不可用或业务日区间无效
-     */
-    @McpTool("get_business_day_settings")
-    @Operation(
-        summary = "读取业务日界与业务时区",
-        description = "The current and last saved day boundary and time zone, their editable configuration "
-            + "version, and the current and next business date intervals. Shared with MCP "
-            + "(get_business_day_settings); contains no local paths. Only Web callers receive the CHANGE action.")
     @GetMapping("/settings/business-day")
     public Result<BusinessDaySettingsVO> getBusinessDaySettings() {
 
-        return Result.success(settings.read(SecurityConfig.isMcp(request)));
+        return Result.success(settings.read());
     }
 
-    /**
-     * 校验并保存业务日期设置，或取消一项尚未生效的配置。
-     *
-     * @param body 拟定配置及编辑所依据的版本
-     * @return 本次保存或取消的原始结果
-     * @throws com.planloom.common.exception.BusinessException 版本冲突、日界调整无法应用
-     */
-    @Operation(summary = "修改业务日界与业务时区",
-        description = "Web only. Checks the configuration version and recalculates affected intervals and schedule "
-            + "exceptions in one write transaction. Replaces the initial configuration immediately when no business "
-            + "day is fixed; otherwise schedules or replaces a future configuration. Saving the current values "
-            + "cancels a pending configuration. A pending configuration referenced by a fixed business day cannot "
-            + "be replaced or cancelled.")
     @PutMapping("/settings/business-day")
     public Result<BusinessDaySettingsOutcomeVO> updateBusinessDaySettings(
         @Valid @RequestBody UpdateBusinessDaySettingsDTO body) {

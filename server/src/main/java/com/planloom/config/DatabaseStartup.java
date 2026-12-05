@@ -37,10 +37,7 @@ class DatabaseStartup {
     private static final String SQLITE = "jdbc:sqlite:";
     private static final String SQLITE_OK = "ok";
     private static final String CURRENT_SETUP = "SELECT 1 FROM global_setting WHERE setup_completed_at IS NOT NULL";
-    private static final String LEGACY_SETUP = "SELECT 1 FROM planning_space WHERE setup_completed_at IS NOT NULL";
     private static final String DAY_BOUNDARY = "SELECT 1 FROM day_boundary_setting";
-    private static final String LEGACY_SCHEDULE = "SELECT 1 FROM schedule_setting WHERE id = 1";
-    private static final String LEGACY_REPETITION = "SELECT 1 FROM repetition_setting WHERE id = 1";
 
     @Bean
     FlywayMigrationStrategy databaseMigration(@Value("${spring.datasource.url}") String jdbcUrl, Clock clock,
@@ -156,12 +153,7 @@ class DatabaseStartup {
         try (Connection connection = source.getConnection()) {
             connection.setAutoCommit(false);
             try {
-                if (hasRow(connection,
-                    "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'global_setting'")) {
-                    seedCurrent(connection, now, ids);
-                } else {
-                    seedLegacy(connection, now, ids);
-                }
+                seedCurrent(connection, now, ids);
                 connection.commit();
             } catch (SQLException | RuntimeException failure) {
                 try {
@@ -191,41 +183,10 @@ class DatabaseStartup {
                 VALUES (?, ?, '00:00', ?, ?)
                 """, ids.nextId(null), now.atZone(zone).toLocalDate().toString(), zone.getId(), millis);
         }
-        insertTags(connection, ids, millis, false);
+        insertTags(connection, ids, millis);
     }
 
-    private static void seedLegacy(Connection connection, Instant now, IdentifierGenerator ids) throws SQLException {
-        if (hasRow(connection, LEGACY_SETUP)) {
-            requireSettings(connection, DAY_BOUNDARY, LEGACY_SCHEDULE, LEGACY_REPETITION);
-            return;
-        }
-        ZoneId zone = ZoneId.systemDefault();
-        long millis = now.toEpochMilli();
-        Number operation = ids.nextId(null);
-        insert(connection, """
-            INSERT INTO planning_space (id, setup_completed_at, created_at, updated_at) VALUES (1, ?, ?, ?)
-            ON CONFLICT (id) DO UPDATE SET setup_completed_at = excluded.setup_completed_at
-            """, millis, millis, millis);
-        if (!hasRow(connection, DAY_BOUNDARY)) {
-            insert(connection,
-                "INSERT INTO operation_record (id, channel, operation_type, occurred_at) VALUES (?, 'SYSTEM', ?, ?)",
-                operation, "PROVISION_PLANNING_SPACE", millis);
-            insert(connection, """
-                INSERT INTO day_boundary_setting (id, effective_from_date, boundary_time, zone_id, operation_id,
-                    created_at) VALUES (?, ?, '00:00', ?, ?, ?)
-                """, ids.nextId(null), now.atZone(zone).toLocalDate().toString(), zone.getId(), operation, millis);
-        }
-        insert(connection, """
-            INSERT INTO schedule_setting (id, focus_minutes, rest_minutes, updated_at) VALUES (1, 50, 10, ?)
-            ON CONFLICT (id) DO NOTHING
-            """, millis);
-        insert(connection, """
-            INSERT INTO repetition_setting (id, updated_at) VALUES (1, ?) ON CONFLICT (id) DO NOTHING
-            """, millis);
-        insertTags(connection, ids, millis, true);
-    }
-
-    private static void insertTags(Connection connection, IdentifierGenerator ids, long millis, boolean legacy)
+    private static void insertTags(Connection connection, IdentifierGenerator ids, long millis)
         throws SQLException {
 
         List<BuiltinTag> builtins = List.of(
@@ -238,11 +199,6 @@ class DatabaseStartup {
             new BuiltinTag("FREE", "自由", "LIFE"));
         for (BuiltinTag tag : builtins) {
             insertTag(connection, ids, millis, tag);
-        }
-        if (legacy) {
-            insertTag(connection, ids, millis, new BuiltinTag("PRACTICE", "实践", "TASK"));
-            insertTag(connection, ids, millis, new BuiltinTag("WORK", "工作", "TASK"));
-            insertTag(connection, ids, millis, new BuiltinTag("PLANNING", "规划", "TASK"));
         }
     }
 

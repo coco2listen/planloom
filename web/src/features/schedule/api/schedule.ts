@@ -118,16 +118,16 @@ export function updateActivityTag(id: string, payload: UpdateActivityTagDTO) {
   });
 }
 
-export function disableActivityTag(id: string, payload: { baseVersion: number }) {
+export function disableActivityTag(id: string) {
   return request<ActivityTagVO>(`${activityTagsPath}/${id}/disable`, {
-    method: 'POST', json: payload,
+    method: 'POST',
     validateData: value => activityTagSchema.safeParse(value).success && value.activityTagId === id && value.disabledAt !== null,
   });
 }
 
-export function enableActivityTag(id: string, payload: { baseVersion: number }) {
+export function enableActivityTag(id: string) {
   return request<ActivityTagVO>(`${activityTagsPath}/${id}/enable`, {
-    method: 'POST', json: payload,
+    method: 'POST',
     validateData: value => activityTagSchema.safeParse(value).success && value.activityTagId === id && value.disabledAt === null,
   });
 }

@@ -17,6 +17,5 @@ import lombok.extern.jackson.Jacksonized;
 public record CompletePlanItemWithTaskDTO(
     @NotNull @Min(0L) Long baseVersion,
     @NotNull @Min(0L) Long taskBaseVersion,
-    @NotNull @Pattern(regexp = "^pv1:[0-9a-f]{64}$") String taskPreviewBasis,
     @Pattern(regexp = "^[0-9]{1,19}$") String stopRunningSegmentId) {
 }

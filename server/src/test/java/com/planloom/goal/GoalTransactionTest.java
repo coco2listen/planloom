@@ -69,14 +69,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class GoalTransactionTest {
     /** 事务联验使用的本地服务地址。 */
     private static final String HOST = "localhost";
-    /** 规划空间初始化端点。 */
-    private static final String HEALTH = "/api/health";
     /** 目标 API 端点。 */
     private static final String GOALS = "/api/goals";
     /** 规则列表端点。 */
     private static final String RULES = "/api/rules";
-    /** 删除预览的残留文本匹配列表。 */
-    private static final String RESIDUE_MATCHES = "/residue/matches";
     /** 规则列表包含停用状态的查询参数。 */
     private static final String INCLUDE_DISABLED = "includeDisabled";
     /** 列表响应中的条目字段。 */
@@ -142,60 +138,9 @@ class GoalTransactionTest {
             }
         }
         assertThat(String.join("\n", observed)).isEqualTo("""
-            HTTP 200，1 条，查询 8，连接 1，[DEFERRED/false/true]
-            HTTP 200，24 条，查询 8，连接 1，[DEFERRED/false/true]
+            HTTP 200，1 条，查询 5，连接 1，[DEFERRED/false/true]
+            HTTP 200，24 条，查询 5，连接 1，[DEFERRED/false/true]
             """.strip());
-    }
-
-    @Test
-    void deletionPreviewReadsReferencesOnceForTheWholeRoute() throws Exception {
-        List<String> observations = new ArrayList<>();
-        for (int count : List.of(1, ROUTE_SIZE)) {
-            ObjectNode input = json.createObjectNode().put("name", "整条路线的删除预览 " + count);
-            ArrayNode phases = input.putArray("phases");
-            for (int index = 0; index < count; index++) {
-                phases.addObject().put("clientRef", "p" + index).put("name", "阶段 " + index);
-            }
-            String goal = data(send(create("deletion-preview-size-" + count, input.toString())))
-                .path("goal").path("goal").path("goalId").asString();
-            MockHttpServletRequestBuilder preview =
-                webPost(GOALS + "/" + goal + "/deletion-preview", "inspect-" + count);
-            Sample<MvcResult> result = sql.measure(() -> send(preview),
-                statement -> statement.startsWith("select") || statement.startsWith("with"));
-            JsonNode body = data(result.response());
-            observations.add("HTTP " + result.response().getResponse().getStatus() + "，"
-                + body.path("phases").size() + " 个阶段，可删除 " + body.path("deletable").asBoolean()
-                + "，读取语句 " + result.statements());
-        }
-        assertThat(String.join("\n", observations)).isEqualTo("""
-            HTTP 200，1 个阶段，可删除 true，读取语句 30
-            HTTP 200，24 个阶段，可删除 true，读取语句 30
-            """.strip());
-    }
-
-    @Test
-    void deletionPreviewChecksTheDirectTargetBeforeReadingStoredJson() throws Exception {
-        String target = goalForPending("damaged-preview-direct");
-        String unrelated = goalForPending("damaged-preview-unrelated");
-        sqlite("""
-            INSERT INTO pending_change(id, target_type, target_id, change_type, payload, preview,
-              bound_versions, status, proposed_operation_id, created_at)
-            SELECT 90170011, 'GOAL', %s, 'ROUTE_CHANGE', '{}', 'broken json', '{}', 'PENDING', min(id), 0
-            FROM operation_record
-            """.formatted(target));
-        try {
-            MvcResult direct = send(webPost(GOALS + "/" + target + "/deletion-preview", "inspect-direct"));
-            MvcResult other = send(webPost(GOALS + "/" + unrelated + "/deletion-preview", "inspect-other"));
-            JsonNode blocker = data(direct).path("blockers").path(0);
-            assertThat(String.join("\n",
-                "主目标 " + direct.getResponse().getStatus() + " " + blocker.path("kind").asString(),
-                "其他目标 " + other.getResponse().getStatus() + " " + code(other))).isEqualTo("""
-                    主目标 200 PENDING_CHANGES
-                    其他目标 500 INTERNAL_ERROR
-                    """.strip());
-        } finally {
-            sqlite("DELETE FROM pending_change WHERE id = 90170011");
-        }
     }
 
     @Test
@@ -217,35 +162,6 @@ class GoalTransactionTest {
             names.add(rows.valueStream().map(item -> item.path("name").asString()).toList().toString());
         }
         return names;
-    }
-
-    @Test
-    void deletionShowsBothHistoricalExecutionNamesAndIgnoresSnapshotOnlyFields() throws Exception {
-        String goal = data(send(create("retained-execution-text", "{\"name\":\"残留字段名称\"}")))
-            .path("goal").path("goal").path("goalId").asString();
-        sqlite("""
-            INSERT INTO field_revision(id, operation_id, entity_type, entity_id, entity_version, field_name, new_value)
-            SELECT 90171200 + r.n, (SELECT min(id) FROM operation_record), r.type, 90171210, 1, r.field,
-              json_quote('提到残留字段名称 ' || r.n)
-            FROM (SELECT 1 AS n, 'PLAN_ITEM' AS type, 'note' AS field
-              UNION ALL SELECT 2, 'PLAN_ITEM_EXECUTION', 'executionPosition'
-              UNION ALL SELECT 3, 'PLAN_VERSION_ITEM', 'lifeTitle'
-              UNION ALL SELECT 4, 'TASK', 'note') r
-            """);
-        try {
-            MvcResult result = send(webPost(GOALS + "/" + goal + "/deletion-preview", "inspect-retained-text"));
-            List<String> observed = new ArrayList<>();
-            for (JsonNode match : data(result).at(RESIDUE_MATCHES)) {
-                observed.add(match.path("entityType").asString() + " " + match.path("field").asString()
-                    + " " + match.path("snippet").asString());
-            }
-            assertThat(String.join("\n", observed)).isEqualTo("""
-                FIELD_REVISION note.after 提到残留字段名称 1
-                FIELD_REVISION executionPosition.after 提到残留字段名称 2
-                """.strip());
-        } finally {
-            sqlite("DELETE FROM field_revision WHERE id BETWEEN 90171201 AND 90171204");
-        }
     }
 
     @BeforeEach
@@ -313,8 +229,8 @@ class GoalTransactionTest {
             "下一请求 " + nextDay,
             concurrent) + "\n").isEqualTo("""
                 创建 HTTP 201，连接 1，语句 [图校验:DEFERRED/false/false, 关系写入:DEFERRED/false/false]
-                短路线 阶段 2／里程碑 1，查询 36，连接 1，[DEFERRED/false/true]，还有 1 天
-                长路线 阶段 24／里程碑 24，查询 38，连接 1，[DEFERRED/false/true]，还有 1 天
+                短路线 阶段 2／里程碑 1，查询 15，连接 1，[DEFERRED/false/true]，还有 1 天
+                长路线 阶段 24／里程碑 24，查询 15，连接 1，[DEFERRED/false/true]，还有 1 天
                 下一请求 DUE_TODAY
                 并发请求，先提交成功，后提交 GRAPH_INVALID；A 后继 1，B 后继 0
                 """);
@@ -329,7 +245,7 @@ class GoalTransactionTest {
         String phaseId = created.path("idMappings").path(0).path("id").asString();
         String path = GOALS + "/" + goalId;
         String append = """
-            {"baseVersion":0,"name":"追加","predecessorPhaseIds":["%s"]}
+            {"name":"追加","predecessorPhaseIds":["%s"]}
             """.formatted(phaseId);
 
         CountDownLatch firstHasLock = new CountDownLatch(1);
@@ -349,7 +265,7 @@ class GoalTransactionTest {
             await(firstHasLock);
             Future<MvcResult> updated = workers.submit(() -> send(write(patch("/api/phases/" + phaseId), "rename-race",
                 """
-                    {"baseVersion":0,"name":"已改名"}
+                    {"name":"已改名"}
                     """)));
             Sample<MvcResult> phase = added.get(8, TimeUnit.SECONDS);
             MvcResult rename = updated.get(8, TimeUnit.SECONDS);
@@ -371,165 +287,35 @@ class GoalTransactionTest {
     }
 
     @Test
-    void pendingConfirmationRollsBackRouteRevisionsAndResolutionTogether() throws Exception {
-        String goalId = goalForPending("atomic-confirm");
+    void routeChangeRollsBackPhaseCreationWhenGoalUpdateFails() throws Exception {
+        String goalId = data(send(create("atomic-route", "{\"name\":\"路线回滚\"}")))
+            .at("/goal/goal/goalId").asString();
         String path = GOALS + "/" + goalId;
-        String proposal = routeForPending("追加阶段");
-        MvcResult created = send(write(post(path + "/route-changes"), "atomic-propose", proposal));
-        String id = data(created).path("pendingChangeId").asString();
-        String confirmPath = "/api/pending-changes/" + id + "/confirm";
-
+        MockHttpServletRequestBuilder change = write(post(path + "/route-changes"), "atomic-route", """
+            {"edits":[{"kind":"ADD_PHASE","addPhase":{"clientRef":"new-phase","name":"追加阶段"}}]}
+            """);
         sqlite("""
-            CREATE TRIGGER abort_pending_resolution BEFORE UPDATE ON pending_change
-            WHEN NEW.status = 'APPLIED' AND OLD.id = %s
-            BEGIN SELECT RAISE(ABORT, 'TEST_CONFIRM_FAILURE'); END
-            """.formatted(id));
+            CREATE TRIGGER abort_route_update BEFORE UPDATE OF version ON goal
+            WHEN OLD.id = %s
+            BEGIN SELECT RAISE(ABORT, 'TEST_ROUTE_UPDATE_FAILURE'); END
+            """.formatted(goalId));
         MvcResult failed;
         try {
-            failed = send(webPost(confirmPath, "atomic-confirm-key"));
+            failed = send(change);
         } finally {
-            sqlite("DROP TRIGGER abort_pending_resolution");
+            sqlite("DROP TRIGGER abort_route_update");
         }
         JsonNode unchanged = data(send(get(path)));
-        JsonNode stillPending = data(send(get("/api/pending-changes/" + id)));
-        MvcResult success = send(webPost(confirmPath, "atomic-confirm-key"));
-        JsonNode applied = data(send(get(path)));
+        MvcResult applied = send(change);
+        JsonNode readBack = data(send(get(path)));
 
-        assertThat(String.join("\n",
-            "提议 " + created.getResponse().getStatus(),
-            "故障 " + failed.getResponse().getStatus() + " " + code(failed),
-            "回滚 " + stillPending.path("status").asString() + "，目标版本 " + unchanged.path("goal").path("version").asInt()
-                + "，阶段 " + unchanged.path("phases").size() + "，历史 " + unchanged.path("recentHistory").size(),
-            "原键重试 " + data(success).path("status").asString() + "，目标版本 " + applied.path("goal").path("version").asInt()
-                + "，阶段 " + applied.path("phases").size() + "，历史 " + applied.path("recentHistory").size())
-            + "\n")
-            .isEqualTo("""
-                提议 202
-                故障 500 INTERNAL_ERROR
-                回滚 PENDING，目标版本 0，阶段 0，历史 2
-                原键重试 APPLIED，目标版本 1，阶段 1，历史 2
-                """);
-    }
-
-    @Test
-    void pendingProposalsSerializeAndFailedReplacementRetainsTheOriginal() throws Exception {
-        String goalId = goalForPending("pending-race");
-        String path = GOALS + "/" + goalId + "/route-changes";
-        String proposal = routeForPending("竞态阶段");
-        CountDownLatch firstInserting = new CountDownLatch(1);
-
-        MvcResult winner;
-        MvcResult loser;
-        try (ExecutorService workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS,
-            new LinkedBlockingQueue<>(), Thread.ofPlatform().name("pending-race-", 0).factory())) {
-            Future<Sample<MvcResult>> first = workers.submit(() -> {
-                return sql.measure(() -> send(write(post(path), "pending-first", proposal)),
-                    statement -> statement.startsWith("insert into pending_change"), statement -> {
-                        firstInserting.countDown();
-                        IsolatedWorkspace.awaitWaitingConnection(workspaceDataSource);
-                    });
-            });
-            await(firstInserting);
-            Future<MvcResult> second = workers.submit(() -> send(write(post(path), "pending-second", proposal)));
-            winner = first.get(8, TimeUnit.SECONDS).response();
-            loser = second.get(8, TimeUnit.SECONDS);
-        }
-        String chosen = data(winner).path("pendingChangeId").asString();
-        String substitute =
-            json.writeValueAsString(json.readTree(proposal).asObject().put("supersedesPendingChangeId", chosen));
-
-        sqlite("""
-            CREATE TRIGGER abort_pending_replacement BEFORE INSERT ON pending_change
-            WHEN NEW.supersedes_id = %s
-            BEGIN SELECT RAISE(ABORT, 'TEST_REPLACEMENT_FAILURE'); END
-            """.formatted(chosen));
-        MvcResult failed;
-        try {
-            failed = send(write(post(path), "pending-substitute", substitute));
-        } finally {
-            sqlite("DROP TRIGGER abort_pending_replacement");
-        }
-        String filters = "/api/pending-changes?goalId=" + goalId;
-        JsonNode unchanged = data(send(get(filters)));
-        MvcResult replaced = send(write(post(path), "pending-substitute", substitute));
-        JsonNode original = data(send(get("/api/pending-changes/" + chosen)));
-        JsonNode current = data(send(get(filters)));
-        String replacementId = data(replaced).path("pendingChangeId").asString();
-
-        assertThat(String.join("\n",
-            "并发请求，创建 " + winner.getResponse().getStatus() + "，冲突 " + code(loser),
-            "取代故障 " + failed.getResponse().getStatus() + "，仍是一条 " + unchanged.path("total").asInt() + "/"
-                + unchanged.path(ITEMS).path(0).path("pendingChangeId").asString().equals(chosen),
-            "原键重试 " + replaced.getResponse().getStatus() + "，旧 " + original.path("status").asString()
-                + "，新 " + current.path("total").asInt() + "/" + current.path(ITEMS).path(0)
-                    .path("pendingChangeId").asString().equals(replacementId))
-            + "\n").isEqualTo("""
-                并发请求，创建 202，冲突 PENDING_CHANGE_EXISTS
-                取代故障 500，仍是一条 1/true
-                原键重试 202，旧 SUPERSEDED，新 1/true
-                """);
-    }
-
-    @Test
-    void cancellingGoalRollsBackStatusRevisionAndPendingInvalidationTogether() throws Exception {
-        String goalId = goalForPending("cancel-atomic-create");
-        String path = GOALS + "/" + goalId;
-        MvcResult proposal =
-            send(write(post(path + "/route-changes"), "cancel-atomic-propose", routeForPending("新阶段")));
-        String id = data(proposal).path("pendingChangeId").asString();
-        MvcResult preview = send(webPost(path + "/cancel/preview", "cancel-atomic-preview")
-            .contentType(MediaType.APPLICATION_JSON).content("{\"baseVersion\":0}"));
-        String body = """
-            {"baseVersion":0,"previewBasis":"%s"}
-            """.formatted(data(preview).path("previewBasis").asString());
-        int before = data(send(get("/api/app-shell"))).path("pendingGoalChangeCount").asInt();
-        sqlite("""
-            CREATE TRIGGER abort_cancel_invalidation BEFORE UPDATE ON pending_change
-            WHEN NEW.status = 'INVALIDATED' AND OLD.id = %s
-            BEGIN SELECT RAISE(ABORT, 'TEST_CANCEL_INVALIDATION_FAILURE'); END
-            """.formatted(id));
-        MvcResult failed;
-        try {
-            failed = send(webPost(path + "/cancel", "cancel-atomic-write")
-                .contentType(MediaType.APPLICATION_JSON).content(body));
-        } finally {
-            sqlite("DROP TRIGGER abort_cancel_invalidation");
-        }
-        JsonNode unchanged = data(send(get(path)));
-        int rolledBack = data(send(get("/api/app-shell"))).path("pendingGoalChangeCount").asInt();
-        MvcResult success = send(webPost(path + "/cancel", "cancel-atomic-write")
-            .contentType(MediaType.APPLICATION_JSON).content(body));
-        JsonNode applied = data(send(get(path)));
-        JsonNode invalid = data(send(get("/api/pending-changes/" + id)));
-        int after = data(send(get("/api/app-shell"))).path("pendingGoalChangeCount").asInt();
-
-        assertThat(String.join("\n", "故障 " + failed.getResponse().getStatus() + " " + code(failed),
-            "回滚 " + unchanged.path("goal").path("status").asString() + "/"
-                + unchanged.path("goal").path("version").asInt()
-                + "，提议 " + unchanged.path("pendingChanges").path(0).path("status").asString() + "，计数未变 "
-                + (before == rolledBack),
-            "原键重试 " + success.getResponse().getStatus() + "，目标 " + applied.path("goal").path("status").asString()
-                + "，提议 " + invalid.path("status").asString() + "，计数减少 " + (before - after))
-            + "\n")
-            .isEqualTo("""
-                故障 500 INTERNAL_ERROR
-                回滚 ACTIVE/0，提议 PENDING，计数未变 true
-                原键重试 200，目标 CANCELLED，提议 INVALIDATED，计数减少 1
-                """);
-    }
-
-    private String goalForPending(String key) throws Exception {
-        return data(send(create(key, "{\"name\":\"待确认变更事务\"}"))).path("goal").path("goal").path("goalId").asString();
-    }
-
-    private static String routeForPending(String name) {
-        return """
-            {"baseVersion":0,"edits":[{"kind":"ADD_PHASE","addPhase":{"clientRef":"new","name":"%s"}}]}
-            """.formatted(name);
-    }
-
-    private MockHttpServletRequestBuilder webPost(String path, String key) throws Exception {
-        return post(path);
+        assertThat(failed.getResponse().getStatus()).isEqualTo(500);
+        assertThat(code(failed)).isEqualTo("INTERNAL_ERROR");
+        assertThat(unchanged.path("phases").size()).isZero();
+        assertThat(applied.getResponse().getStatus()).isEqualTo(200);
+        assertThat(data(applied).at("/phases/0/name").asString()).isEqualTo("追加阶段");
+        assertThat(readBack.path("phases").size()).isEqualTo(1);
+        assertThat(readBack.at("/phases/0/name").asString()).isEqualTo("追加阶段");
     }
 
     @Test
@@ -542,10 +328,10 @@ class GoalTransactionTest {
             .path("conditionId").asString();
         String path = "/api/outcome-conditions/" + conditionId + "/evidence";
         String currentId = data(send(webPut(path, "evidence-record", """
-            {"baseVersion":0,"content":"原有证明"}
+            {"content":"原有证明"}
             """))).path("evidence").path("evidenceId").asString();
         String replacement = """
-            {"baseVersion":1,"content":"新证明"}
+            {"content":"新证明"}
             """;
         sqlite("""
             CREATE TRIGGER abort_replacement_evidence BEFORE INSERT ON outcome_evidence
@@ -582,20 +368,16 @@ class GoalTransactionTest {
     }
 
     @Test
-    void deletingPhaseRollsBackCleanupAndRetainsOnlyContentFreeHistoryOnRetry() throws Exception {
+    void deletingPhaseRollsBackPrecedenceAndConditionCleanup() throws Exception {
         JsonNode route = data(send(create("cascade-create", """
             {"name":"删除联验","phases":[{"clientRef":"a","name":"要删除的阶段","description":"应从历史移除",
               "exitConditions":[{"content":"保留前确认条件"}]},{"clientRef":"b","name":"后继","predecessorRefs":["a"]}]}
             """))).path("goal");
-        long goalId = route.path("goal").path("goalId").asLong();
         JsonNode phase = route.path("phases").path(0);
         long id = phase.path("phaseId").asLong();
         long condition = phase.path("exitConditions").path(0).path("conditionId").asLong();
         String path = "/api/phases/" + id;
-        String basis = data(send(webPost(path + "/deletion-preview", "cascade-preview")))
-            .path("previewBasis").asString();
-        MockHttpServletRequestBuilder request = delete(path)
-            .param("baseVersion", "0").param("previewBasis", basis);
+        MockHttpServletRequestBuilder request = delete(path);
         sqlite("""
             CREATE TRIGGER abort_route_deletion BEFORE DELETE ON phase WHEN OLD.id = %s
             BEGIN SELECT RAISE(ABORT, 'TEST_DELETE_PHASE_FAILURE'); END
@@ -606,30 +388,25 @@ class GoalTransactionTest {
         } finally {
             sqlite("DROP TRIGGER abort_route_deletion");
         }
-        String rolledBack = deletionFacts(goalId, id, condition);
+        String rolledBack = deletionFacts(id, condition);
         List<String> modes = new ArrayList<>();
         Sample<MvcResult> success = sql.measure(() -> send(request),
             statement -> statement.contains("delete from outcome_condition")
-                || statement.contains("delete from phase") || statement.contains("insert into deletion_record"),
+                || statement.contains("delete from phase"),
             statement -> modes.add(mode(statement)));
-        String committed = deletionFacts(goalId, id, condition);
-        JsonNode details = data(send(get(GOALS + "/" + goalId)));
-        JsonNode history = details.path("recentHistory").path(0);
+        String committed = deletionFacts(id, condition);
         assertThat(String.join("\n",
             "回滚 " + failed.getResponse().getStatus() + " " + code(failed) + " " + rolledBack,
             "重试 " + success.response().getResponse().getStatus() + " " + committed
-                + "，连接 " + success.connections() + "，事务 " + modes.stream().distinct().toList(),
-            "目标历史 " + history.path("operationType").asString() + " " + history.path("deletion").asString()
-                + " " + history.path("subject").path("name") + " " + history.path("subject").path("deleted"))
+                + "，连接 " + success.connections() + "，事务 " + modes.stream().distinct().toList())
             + "\n").isEqualTo("""
-                回滚 500 INTERNAL_ERROR [1, 1, 1, 4, 0, 0]
-                重试 200 [0, 0, 0, 0, 2, 1]，连接 1，事务 [DEFERRED/false/false]
-                目标历史 DELETE_PHASE PERMANENT null true
+                回滚 500 INTERNAL_ERROR [1, 1, 1]
+                重试 200 [0, 0, 0]，连接 1，事务 [DEFERRED/false/false]
                 """);
     }
 
     @Test
-    void softGoalDeletionRollsBackTaskAndRuleChangesWhenAuditWriteFails() throws Exception {
+    void softGoalDeletionRollsBackTaskAndRuleChangesWhenGoalWriteFails() throws Exception {
         String goalId = data(send(create("rollback-delete-goal", "{\"name\":\"跨模块删除回滚\"}")))
             .path("goal").path("goal").path("goalId").asString();
         String taskId = data(send(write(post("/api/tasks"), "rollback-delete-task", """
@@ -647,28 +424,23 @@ class GoalTransactionTest {
             {"body":"回滚后仍生效","goalIds":["%s"],"dateFrom":"2026-11-18","dateTo":"2026-11-30"}
             """.formatted(goalId)))).path("rule").path("ruleId").asString();
         String path = GOALS + "/" + goalId;
-        String basis = data(send(webPost(path + "/deletion-preview", "rollback-deletion-preview")))
-            .path("previewBasis").asString();
-        MockHttpServletRequestBuilder removal = delete(path)
-            .param("baseVersion", "0").param("previewBasis", basis);
+        MockHttpServletRequestBuilder removal = delete(path);
         sqlite("""
-            CREATE TRIGGER abort_goal_audit BEFORE INSERT ON deletion_record
-            WHEN NEW.entity_type = 'GOAL'
+            CREATE TRIGGER abort_goal_update BEFORE UPDATE OF deleted_at ON goal
+            WHEN OLD.id = %s
             BEGIN SELECT RAISE(ABORT, 'TEST_DELETE_GOAL_FAILURE'); END
-            """);
-        int operationCount = goalDeletionOperations();
+            """.formatted(goalId));
         MvcResult failed;
         try {
             failed = send(removal);
         } finally {
-            sqlite("DROP TRIGGER abort_goal_audit");
+            sqlite("DROP TRIGGER abort_goal_update");
         }
         JsonNode rolledBack = data(send(get(path)));
         JsonNode taskBefore = data(send(get("/api/tasks/" + taskId)));
         JsonNode childBefore = data(send(get("/api/tasks/" + childId)));
         JsonNode sharedBefore = data(send(get("/api/tasks/" + shared)));
         JsonNode ruleBefore = ruleById(ruleId);
-        int rolledBackOperations = goalDeletionOperations() - operationCount;
         MvcResult applied = send(removal);
         MvcResult repeated = send(removal);
         MvcResult goneGoal = send(get(path));
@@ -680,32 +452,20 @@ class GoalTransactionTest {
             "故障 " + failed.getResponse().getStatus() + " " + code(failed),
             "回滚 " + rolledBack.path("goal").path("name").asString() + " "
                 + taskBefore.path("attributions").size() + "/" + childBefore.path("attributions").size()
-                + "，共享 " + sharedBefore.path("attributions").size() + "，规则 " + ruleBefore.path("status").asString()
-                + "，操作 " + rolledBackOperations,
+                + "，共享 " + sharedBefore.path("attributions").size() + "，规则 " + ruleBefore.path("status").asString(),
             "再次提交 " + applied.getResponse().getStatus() + "/" + repeated.getResponse().getStatus()
                 + "，读回 " + goneGoal.getResponse().getStatus() + "/" + goneRoot.getResponse().getStatus()
                 + "/" + goneChild.getResponse().getStatus() + "，共享 " + sharedAfter.path("attributions").size()
-                + "，规则 " + ruleAfter.path("status").asString()
-                + "，操作 " + (goalDeletionOperations() - operationCount))
+                + "，规则 " + ruleAfter.path("status").asString())
             + "\n").isEqualTo("""
                 故障 500 INTERNAL_ERROR
-                回滚 跨模块删除回滚 1/1，共享 2，规则 ACTIVE，操作 0
-                再次提交 200/410，读回 404/404/404，共享 1，规则 DISABLED，操作 1
+                回滚 跨模块删除回滚 1/1，共享 2，规则 ACTIVE
+                再次提交 200/410，读回 404/404/404，共享 1，规则 DISABLED
                 """);
     }
 
-    private int goalDeletionOperations() throws SQLException {
-        try (Connection connection = workspaceDataSource.getConnection();
-            java.sql.Statement command = connection.createStatement();
-            java.sql.ResultSet result = command.executeQuery(
-                "SELECT count(*) FROM operation_record WHERE operation_type = 'DELETE_GOAL'")) {
-            result.next();
-            return result.getInt(1);
-        }
-    }
-
     @Test
-    void permanentTaskDeletionRollsBackItsDecisionLinkWhenAuditWriteFails() throws Exception {
+    void permanentTaskDeletionRollsBackItsDecisionLinkWhenTaskDeleteFails() throws Exception {
         String taskId = data(send(create("rollback-direct-task", """
             {"name":"任务归属","tasks":[{"clientRef":"target","name":"删除回滚的任务","attribution":{}}]}
             """))).at("/idMappings/0/id").asString();
@@ -714,20 +474,17 @@ class GoalTransactionTest {
                 "links":[{"targetType":"TASK","targetId":"%s"}]}
             """.formatted(taskId)));
         String path = "/api/tasks/" + taskId;
-        String basis = data(send(webPost(path + "/deletion-preview", "rollback-direct-task-preview")))
-            .path("previewBasis").asString();
-        MockHttpServletRequestBuilder removal = delete(path)
-            .param("baseVersion", "0").param("previewBasis", basis);
+        MockHttpServletRequestBuilder removal = delete(path);
         sqlite("""
-            CREATE TRIGGER abort_task_audit BEFORE INSERT ON deletion_record
-            WHEN NEW.entity_type = 'TASK'
+            CREATE TRIGGER abort_task_delete BEFORE DELETE ON task
+            WHEN OLD.id = %s
             BEGIN SELECT RAISE(ABORT, 'TEST_DELETE_TASK_FAILURE'); END
-            """);
+            """.formatted(taskId));
         MvcResult failed;
         try {
             failed = send(removal);
         } finally {
-            sqlite("DROP TRIGGER abort_task_audit");
+            sqlite("DROP TRIGGER abort_task_delete");
         }
         MvcResult before = send(get(path));
         int linksBefore = taskDecisions(taskId);
@@ -760,7 +517,7 @@ class GoalTransactionTest {
         throw new IllegalStateException("规则未返回：" + ruleId);
     }
 
-    private String deletionFacts(long goal, long phase, long condition) throws SQLException {
+    private String deletionFacts(long phase, long condition) throws SQLException {
         List<Integer> snapshot = new ArrayList<>();
         try (Connection connection = workspaceDataSource.getConnection();
             java.sql.Statement command = connection.createStatement();
@@ -768,12 +525,8 @@ class GoalTransactionTest {
                 SELECT
                   (SELECT count(*) FROM phase WHERE id = %s),
                   (SELECT count(*) FROM phase_precedence WHERE predecessor_phase_id = %s),
-                  (SELECT count(*) FROM outcome_condition WHERE id = %s),
-                  (SELECT count(*) FROM field_revision WHERE entity_id IN (%s, %s)),
-                  (SELECT count(*) FROM deletion_record WHERE entity_id IN (%s, %s)),
-                  (SELECT count(*) FROM field_revision WHERE entity_type = 'GOAL' AND entity_id = %s
-                      AND field_name = 'route' AND entity_version > 0)
-                """.formatted(phase, phase, condition, phase, condition, phase, condition, goal))) {
+                  (SELECT count(*) FROM outcome_condition WHERE id = %s)
+                """.formatted(phase, phase, condition))) {
             if (result.next()) {
                 for (int index = 1; index <= result.getMetaData().getColumnCount(); index++) {
                     snapshot.add(result.getInt(index));

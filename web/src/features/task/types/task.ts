@@ -172,7 +172,6 @@ export interface TaskDetail extends Omit<TaskDetailBase, 'task' | 'attributions'
 }
 
 export interface TaskCompletionPreview {
-  previewBasis: string;
   task: Ref;
   completionCriteria: string | null;
   incompleteDescendants: Ref[];
@@ -183,7 +182,6 @@ export interface TaskCompletionPreview {
 }
 
 export interface TaskCompletionUndoPreview {
-  previewBasis: string;
   reviewSequenceToVoid: Ref | null;
   passedRoundCount: number;
   successorsBecomingUnmet: Ref[];

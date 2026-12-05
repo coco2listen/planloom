@@ -30,7 +30,6 @@ public final class IsolatedWorkspace {
     public static void configure(DynamicPropertyRegistry properties, Path home, Path workspace) {
         properties.add("PLANLOOM_HOME", home::toString);
         properties.add("spring.datasource.url", () -> "jdbc:sqlite:" + workspace.resolve("planloom.db"));
-        properties.add("spring.flyway.target", () -> "29");
     }
 
     public static SQLiteDataSource sqlite(Path file) {

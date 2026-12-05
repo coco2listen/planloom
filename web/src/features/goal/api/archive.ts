@@ -63,7 +63,7 @@ export function useGoalArchive() {
   async function submit(write: Write) {
     const path = goalPath(write.goal.goalId) + '/' + write.action.toLowerCase();
     return (await request<GoalHeader>(path, {
-      method: 'POST', json: { baseVersion: write.goal.version },
+      method: 'POST',
     })).data.data;
   }
 

@@ -38,7 +38,7 @@ public interface PlanVersionMapper extends BaseMapper<PlanVersion> {
      */
     @Select("""
         <script>
-        SELECT id, day_plan_id, business_date, version_no, operation_id, created_at
+        SELECT id, day_plan_id, business_date, version_no, created_at
         FROM plan_version
         WHERE day_plan_id = #{plan}
         <if test="before != null">AND version_no &lt; #{before}</if>

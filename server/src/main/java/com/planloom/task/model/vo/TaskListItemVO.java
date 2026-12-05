@@ -27,7 +27,7 @@ public record TaskListItemVO(
     boolean started, List<TaskListAttributionVO> attributions, @JsonInclude(ALWAYS) ActivityTagRefVO activityTag,
     Priority priority, @JsonInclude(ALWAYS) LocalDate dueDate, DueHintVO dueHint,
     @JsonInclude(ALWAYS) Long ownActualSeconds, @JsonInclude(ALWAYS) Integer estimatedMinutes,
-    List<NotSchedulableReason> notSchedulableReasons, boolean hasPendingChange,
+    List<NotSchedulableReason> notSchedulableReasons,
     @JsonInclude(ALWAYS) Instant lastExecutedAt, Instant updatedAt,
     @JsonInclude(NON_NULL) List<@NotNull @Valid TaskUnmetPredecessorVO> unmetPredecessors,
     @JsonInclude(NON_NULL) Long liveActualSeconds, @JsonInclude(NON_NULL) Boolean timerPaused,

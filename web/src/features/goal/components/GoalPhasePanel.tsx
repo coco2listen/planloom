@@ -139,7 +139,7 @@ export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onV
                 onClick={() => { setEditNotice(undefined); setEditing(true); }}>编辑名称与说明</Button>}
               {(phase.allowedActions.includes('DELETE')
                 || phase.blockedActions.some(action => action.action === 'DELETE' && action.reason !== 'GOAL_CANCELLED')) && <GoalDeletionDialog
-                goalId={goalId} target={{ kind: 'phase', id: phase.phaseId, name: phase.name }} onDeleted={deleted => {
+                target={{ kind: 'phase', id: phase.phaseId, name: phase.name }} onDeleted={deleted => {
                   setOpen(false);
                   onDeleted(deleted);
                 }} />}

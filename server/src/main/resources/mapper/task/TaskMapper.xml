@@ -27,9 +27,6 @@
     SELECT tree.task_id, tree.root_id, tree.blocked_ancestor, task.name
     FROM tree JOIN task ON task.id = tree.task_id WHERE tree.status = 'TODO' ORDER BY tree.task_id
   </select>
-  <select id="pendingTaskIds" resultType="long">
-    SELECT target_id FROM pending_change WHERE target_type = 'TASK' AND status = 'PENDING'
-  </select>
   <select id="countReferences" resultType="long">
     SELECT COUNT(*) FROM task WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(#{ids}))
   </select>
@@ -87,22 +84,6 @@
     FROM task_dependency dep JOIN task predecessor ON predecessor.id = dep.depends_on_task_id
     WHERE predecessor.deleted_at IS NULL AND dep.task_id IN (SELECT value FROM json_each(#{ids}))
     ORDER BY dep.task_id, predecessor.id
-  </select>
-  <select id="planStatusChanges" resultType="com.planloom.task.mapper.TaskMapper$StatusChangeRow">
-    WITH changes AS (
-      SELECT revision.entity_id AS task_id, operation.occurred_at,
-        row_number() OVER (PARTITION BY revision.entity_id ORDER BY revision.entity_version DESC, revision.id DESC) AS position
-      FROM field_revision revision JOIN operation_record operation ON operation.id = revision.operation_id
-      WHERE revision.entity_type = 'TASK' AND revision.field_name = 'status'
-        AND revision.entity_id IN (SELECT value FROM json_each(#{ids}))
-    )
-    SELECT task_id, occurred_at FROM changes WHERE position = 1
-  </select>
-  <select id="statusChangedAt" resultType="long">
-    SELECT operation.occurred_at FROM field_revision revision JOIN operation_record operation
-      ON operation.id = revision.operation_id
-    WHERE revision.entity_type = 'TASK' AND revision.entity_id = #{taskId} AND revision.field_name = 'status'
-    ORDER BY revision.entity_version DESC, revision.id DESC LIMIT 1
   </select>
   <select id="subtree" resultType="com.planloom.task.model.entity.Task">
     WITH RECURSIVE descendants(id) AS (
@@ -221,14 +202,5 @@
   <select id="hasUnplannedActivityOrItemProcessing" resultType="boolean">
     SELECT EXISTS(SELECT 1 FROM unplanned_activity WHERE task_id = #{taskId})
       OR EXISTS(SELECT 1 FROM item_processing_record WHERE task_id = #{taskId})
-  </select>
-  <select id="hasPendingChange" resultType="boolean">
-    SELECT EXISTS(SELECT 1 FROM pending_change p WHERE p.status = 'PENDING'
-      AND ((p.target_type = 'TASK' AND p.target_id = #{taskId})
-        OR EXISTS (SELECT 1 FROM json_each(p.bound_versions) b WHERE b.key = 'TASK:' || #{taskId})))
-  </select>
-  <select id="wasDeleted" resultType="boolean">
-    SELECT EXISTS(SELECT 1 FROM deletion_record
-      WHERE entity_type = 'TASK' AND entity_id = #{taskId} AND field_name IS NULL)
   </select>
 </mapper>

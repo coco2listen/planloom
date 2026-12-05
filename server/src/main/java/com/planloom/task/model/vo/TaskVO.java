@@ -28,7 +28,7 @@ public record TaskVO(
     @JsonInclude(ALWAYS) String steps,
     boolean needsReview, TaskStatus status, @JsonInclude(ALWAYS) Instant archivedAt,
     @JsonInclude(ALWAYS) Instant completedAt, @JsonInclude(ALWAYS) LocalDate completedBusinessDate,
-    @JsonInclude(ALWAYS) Instant statusChangedAt, @JsonInclude(ALWAYS) PreviewRefVO parent,
+    @JsonInclude(ALWAYS) PreviewRefVO parent,
     @JsonInclude(ALWAYS) PreviewRefVO root, DueHintVO dueHint, List<TaskField> lockedFields,
     List<TaskAction> allowedActions, List<TaskBlockedActionVO> blockedActions, String waitingFor) {
 

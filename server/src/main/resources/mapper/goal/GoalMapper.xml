@@ -124,13 +124,6 @@
     UPDATE phase SET status = #{status}, completed_at = #{completedAt}, skip_confirmed_at = #{skipConfirmedAt},
       version = #{version}, updated_at = #{updatedAt} WHERE id = #{id}
   </update>
-  <select id="switchBasisVersions" resultType="com.planloom.goal.mapper.GoalMapper$SwitchBasis">
-    SELECT entity_id, max(entity_version) FROM field_revision
-    WHERE entity_type = 'GOAL' AND entity_id IN
-    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
-      AND field_name NOT IN ('status', 'archivedAt')
-    GROUP BY entity_id
-  </select>
   <select id="affectedRouteTasks" resultType="long">
     WITH RECURSIVE workspace_tasks(task_id) AS (
       SELECT task_id FROM task_goal_link WHERE goal_id = #{goalId} AND (
@@ -169,11 +162,6 @@
   <update id="retireCondition">
     UPDATE outcome_condition SET retired_at = #{now}, version = version + 1, updated_at = #{now} WHERE id = #{id}
   </update>
-  <select id="deleted" resultType="boolean">
-    SELECT EXISTS (
-      SELECT 1 FROM deletion_record WHERE entity_type = #{type} AND entity_id = #{id} AND field_name IS NULL
-    )
-  </select>
   <sql id="milestoneColumns">
     id, goal_id, phase_id, name, description, expected_date, status, achieved_at, version, created_at, updated_at
   </sql>
@@ -221,17 +209,6 @@
   <update id="updateConditionEvidenceVersion">
     UPDATE outcome_condition SET version = #{version}, updated_at = #{now} WHERE id = #{id}
   </update>
-  <select id="milestonesWithEvidenceEditsAfterAchievement" resultType="long">
-    SELECT DISTINCT c.milestone_id
-    FROM outcome_condition c
-    JOIN field_revision changed ON changed.entity_type = 'OUTCOME_CONDITION'
-      AND changed.entity_id = c.id AND changed.field_name = 'evidence'
-    WHERE c.milestone_id IN <foreach collection="list" item="id" open="(" close=")" separator=",">#{id}</foreach>
-      AND changed.operation_id &gt; (
-        SELECT max(achieved.operation_id) FROM field_revision achieved WHERE achieved.entity_type = 'MILESTONE'
-          AND achieved.entity_id = c.milestone_id AND achieved.field_name = 'status'
-      )
-  </select>
   <select id="evidenceTasks" resultType="com.planloom.goal.mapper.GoalMapper$EvidenceTaskRow">
     SELECT id, name, status FROM task
     <choose>
@@ -272,14 +249,6 @@
     JOIN execution_segment e ON e.id = a.execution_segment_id
     WHERE e.ended_at IS NOT NULL AND e.voided_at IS NULL GROUP BY a.goal_id
   </select>
-  <select id="pendingGoalIds" resultType="long">
-    WITH <include refid="selectedGoals"/>
-    SELECT s.goal_id FROM selected s WHERE EXISTS (
-      SELECT 1 FROM pending_change p WHERE p.status = 'PENDING' AND
-        ((p.target_type = 'GOAL' AND p.target_id = s.goal_id)
-          OR (p.target_type = 'MILESTONE' AND p.target_id IN (SELECT id FROM milestone WHERE goal_id = s.goal_id)))
-    )
-  </select>
   <select id="milestoneTaskCounts" resultType="com.planloom.goal.mapper.GoalMapper$MilestoneTaskCount">
     WITH RECURSIVE selected(goal_id) AS (VALUES (#{goalId})),
     descendants(goal_id, milestone_id, task_id) AS (
@@ -317,14 +286,5 @@
       </if>
     </where>
     ORDER BY id
-  </select>
-  <select id="statusChangedAt" resultType="long">
-    SELECT o.occurred_at FROM operation_record o JOIN field_revision f ON f.operation_id = o.id
-    WHERE f.entity_type = 'GOAL' AND f.entity_id = #{goalId} AND f.field_name = 'status' AND f.entity_version > 0
-    ORDER BY f.entity_version DESC, f.id DESC LIMIT 1
-  </select>
-  <select id="creationMappings" resultType="string">
-    SELECT new_value FROM field_revision
-    WHERE operation_id = #{operationId} AND entity_type = 'GOAL' AND field_name = 'creationMappings'
   </select>
 </mapper>

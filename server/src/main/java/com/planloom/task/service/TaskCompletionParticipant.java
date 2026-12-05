@@ -23,13 +23,12 @@ public interface TaskCompletionParticipant {
      * 在调用方写事务内开启复习序列。
      *
      * @param taskId 已确认完成的任务
-     * @param operation 任务完成的操作记录
      * @param date 本次完成的业务日期
      * @param now 任务完成时刻
      * @param intervals 本次确认使用的五轮间隔
      * @return 新序列标识
      */
-    public long open(long taskId, long operation, LocalDate date, Instant now, List<Integer> intervals);
+    public long open(long taskId, LocalDate date, Instant now, List<Integer> intervals);
 
     /**
      * 判断任务是否已有独立于正式完成操作的整项学习事实。
@@ -43,10 +42,9 @@ public interface TaskCompletionParticipant {
      * 在调用方写事务内作废本次完成所开启的序列。
      *
      * @param sequenceId 待作废序列
-     * @param operation 完成撤销的操作记录
      * @param now 撤销时刻
      */
-    public void voidSequence(long sequenceId, long operation, Instant now);
+    public void voidSequence(long sequenceId, Instant now);
 
     /**
      * 读取任务的复习序列与轮次。

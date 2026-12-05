@@ -18,11 +18,10 @@ public interface ReviewSequenceService {
      *
      * @param taskId 原任务标识
      * @param request 已学完的范围、内容及实际业务日期
-     * @param mcp 是否由经授权的 MCP 渠道提交
      * @return 已保存的序列与是否新建
      * @throws com.planloom.common.exception.BusinessException 任务不存在、无法写入或已有不同的学习事实
      */
-    public LearningRecord recordLearning(long taskId, RecordTaskLearningCompletionDTO request, boolean mcp);
+    public LearningRecord recordLearning(long taskId, RecordTaskLearningCompletionDTO request);
 
     /** 保存的学习事实与是否新建复习序列。 */
     record LearningRecord(ReviewSequenceVO sequence, boolean created) {

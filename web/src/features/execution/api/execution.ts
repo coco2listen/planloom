@@ -62,9 +62,8 @@ export function previewUnplannedActivityDeletion(id: string, signal?: AbortSigna
   });
 }
 
-export function deleteUnplannedActivity(id: string, baseVersion: number, previewBasis: string) {
-  const query = new URLSearchParams({ baseVersion: String(baseVersion), previewBasis });
-  return request<null>(`/api/unplanned-activities/${id}?${query}`, { method: 'DELETE', validateData: value => value === null });
+export function deleteUnplannedActivity(id: string) {
+  return request<null>(`/api/unplanned-activities/${id}`, { method: 'DELETE', validateData: value => value === null });
 }
 
 export function updatePlanItemExecution(id: string) {
@@ -83,7 +82,6 @@ export function completePlanItemWithTaskWrite(id: string) {
   return executionWrite<{
     baseVersion: number;
     taskBaseVersion: number;
-    taskPreviewBasis: string;
     stopRunningSegmentId?: string;
   }, { planItem: DayPlanItemVO; task: TaskCompletionResult }>(
     `/api/plan-items/${id}/execution/complete-with-task`, 'POST', value => isWrittenPlanItem(value?.planItem, id)

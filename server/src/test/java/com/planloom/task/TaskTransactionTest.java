@@ -66,7 +66,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class TaskTransactionTest {
     /** 事务内已保存的新父任务修订。 */
-    private static final String PARENT_REVISION_OBSERVATION = "修订 parent";
+    private static final String MOVED_ROOT_OBSERVATION = "任务 移动根:新根:1";
 
     /** 事务联验使用的本地服务地址。 */
     private static final String HOST = "localhost";
@@ -84,7 +84,6 @@ class TaskTransactionTest {
     private static final int RACE_TIMEOUT_SECONDS = 5;
 
     /** 已执行的待确认变更按操作标识查询的 SQL 特征。 */
-    private static final String HISTORY_APPLIED_SOURCE = "p.resolved_operation_id in";
 
     @TempDir
     static Path root;
@@ -230,95 +229,6 @@ class TaskTransactionTest {
     }
 
     @Test
-    void changeHistoryReadsOneSqliteSnapshotAtDifferentPageSizes() throws Exception {
-        String id = data(send(create("task-change-history", """
-            {"name":"分页历史归属","tasks":[{"clientRef":"subject","name":"分页历史","attribution":{}}]}
-            """))).at("/idMappings/0/id").asString();
-        try (Connection connection = workspaceDataSource.getConnection();
-            java.sql.Statement statement = connection.createStatement()) {
-            statement.executeUpdate("""
-                WITH RECURSIVE sample(i) AS (VALUES (1) UNION ALL SELECT i + 1 FROM sample WHERE i < 1000)
-                INSERT INTO operation_record(id, channel, operation_type, occurred_at)
-                SELECT 10000 + i, 'MCP', 'UPDATE_TASK', 1800000000000 + i FROM sample
-                """);
-            statement.executeUpdate(
-                """
-                    WITH RECURSIVE sample(i) AS (VALUES (1) UNION ALL SELECT i + 1 FROM sample WHERE i < 1000)
-                    INSERT INTO field_revision(id, operation_id, entity_type, entity_id, entity_version, field_name, new_value)
-                    SELECT 10000 + i, 10000 + i, 'TASK', %s, i, 'name', json_quote('历史名称' || i) FROM sample
-                    """
-                    .formatted(id));
-            statement.executeUpdate("""
-                INSERT INTO operation_record(id, channel, operation_type, occurred_at)
-                VALUES (20000, 'MCP', 'UPDATE_TASK', 1800000002000)
-                """);
-            statement.executeUpdate("""
-                WITH RECURSIVE sample(i) AS (VALUES (1) UNION ALL SELECT i + 1 FROM sample WHERE i < 15000)
-                INSERT INTO pending_change(id, target_type, target_id, change_type, payload, preview, bound_versions,
-                    status, proposed_operation_id, resolved_operation_id, resolved_at, created_at)
-                SELECT 20000 + i, 'TASK', 20000, 'TASK_UPDATE', '{}', '{}', '{}', 'APPLIED',
-                    20000, 20000, 1800000002000, 1800000002000 FROM sample
-                """);
-        }
-        String small = measureChangeHistory(id, "2");
-        String large = measureChangeHistory(id, "200");
-        assertThat(small + "\n" + large + "\n").isEqualTo(
-            """
-                HTTP 200，2/1001 条，查询 15，连接 1，[DEFERRED/false/true]，父引用使用 ix_field_revision_parent_old、ix_field_revision_parent_new，确认来源 SCAN p
-                HTTP 200，200/1001 条，查询 15，连接 1，[DEFERRED/false/true]，父引用使用 ix_field_revision_parent_old、ix_field_revision_parent_new，确认来源 SCAN p
-                """);
-    }
-
-    private String measureChangeHistory(String id, String limit) throws Exception {
-        Set<String> modes = new LinkedHashSet<>();
-        Set<String> plans = new LinkedHashSet<>();
-        Sample<MvcResult> result = sql.measure(() -> send(get("/api/history/TASK/" + id).param("limit", limit)),
-            sqlText -> sqlText.startsWith("select"), sample -> {
-                modes.add(mode(sample));
-                if (sample.sql().contains(HISTORY_APPLIED_SOURCE)) {
-                    try (java.sql.PreparedStatement query =
-                        sample.connection()
-                            .prepareStatement("EXPLAIN QUERY PLAN " + sample.sql().replace("'applied'", "'APPLIED'"))) {
-                        for (int i = 1; i <= query.getParameterMetaData().getParameterCount(); i++) {
-                            query.setLong(i, 10000L + i);
-                        }
-                        try (java.sql.ResultSet rows = query.executeQuery()) {
-                            while (rows.next()) {
-                                plans.add(rows.getString(4));
-                            }
-                        }
-                    } catch (SQLException unavailable) {
-                        throw new IllegalStateException(unavailable);
-                    }
-                }
-            });
-        try (Connection connection = workspaceDataSource.getConnection();
-            java.sql.PreparedStatement query = connection.prepareStatement("""
-                EXPLAIN QUERY PLAN
-                SELECT operation_id FROM field_revision
-                WHERE entity_type = 'TASK' AND field_name = 'parent' AND old_value = ?
-                UNION SELECT operation_id FROM field_revision
-                WHERE entity_type = 'TASK' AND field_name = 'parent' AND new_value = ?
-                """)) {
-            query.setString(1, id);
-            query.setString(2, id);
-            try (java.sql.ResultSet rows = query.executeQuery()) {
-                while (rows.next()) {
-                    plans.add(rows.getString(4));
-                }
-            }
-        }
-        List<String> parentIndexes = List.of("ix_field_revision_parent_old", "ix_field_revision_parent_new").stream()
-            .filter(index -> plans.stream().anyMatch(row -> row.contains(index))).toList();
-        String applied = plans.stream().filter(row -> row.startsWith("SCAN p") || row.startsWith("SEARCH p"))
-            .findFirst().orElse("未观察到确认来源查询");
-        JsonNode page = data(result.response());
-        return "HTTP %d，%d/%d 条，查询 %d，连接 %d，%s，父引用使用 %s，确认来源 %s".formatted(
-            result.response().getResponse().getStatus(), page.path("items").size(), page.path("total").asInt(),
-            result.statements(), result.connections(), modes, String.join("、", parentIndexes), applied);
-    }
-
-    @Test
     void filteredTaskListIncludesStartedParentAndKeepsOwnInvestmentSeparate() throws Exception {
         JsonNode mappings = data(send(create("filtered-started", """
             {"name":"投入筛选目标","tasks":[
@@ -365,7 +275,7 @@ class TaskTransactionTest {
     }
 
     @Test
-    void movingAttributedRootRollsBackAllWritesAfterRecordingRevisions() throws Exception {
+    void movingAttributedRootRollsBackParentAndAttributionsOnReadbackFailure() throws Exception {
         JsonNode moved = data(send(create("move-fault-source", """
             {"name":"移动源目标","tasks":[
               {"clientRef":"root","name":"移动根","attribution":{}},
@@ -381,7 +291,7 @@ class TaskTransactionTest {
             """.formatted(parentId))),
             statement -> statement.contains("with recursive") && statement.contains("from task"), sample -> {
                 List<String> facts = attributionMoveFacts(sample.connection(), rootId);
-                if (facts.contains(PARENT_REVISION_OBSERVATION)) {
+                if (facts.contains(MOVED_ROOT_OBSERVATION)) {
                     staged.add(mode(sample));
                     staged.addAll(facts);
                     throw new IllegalStateException("模拟事务内读取结果失败");
@@ -395,7 +305,7 @@ class TaskTransactionTest {
         assertThat(String.join("\n", "HTTP " + failed.response().getResponse().getStatus()
             + "，连接 " + failed.connections(), "事务内 " + staged, "回滚后 " + committed)).isEqualTo("""
                 HTTP 500，连接 1
-                事务内 [DEFERRED/false/false, 任务 移动根:新根:1, 修订 attributions, 修订 parent, 区间 移动子任务:移动目标, 区间 移动根:移动目标]
+                事务内 [DEFERRED/false/false, 任务 移动根:新根:1, 区间 移动子任务:移动目标, 区间 移动根:移动目标]
                 回滚后 [任务 移动根:无:0, 区间 移动子任务:移动源目标, 区间 移动根:移动源目标, 归属 移动源目标]
                 """.strip());
     }
@@ -410,9 +320,6 @@ class TaskTransactionTest {
             SELECT '区间 ' || t.name || ':' || g.name
               FROM task_goal_period a JOIN task t ON t.id = a.task_id JOIN goal g ON g.id = a.goal_id
               WHERE (t.id = :root OR t.parent_id = :root) AND a.valid_to_at IS NULL
-            UNION ALL
-            SELECT '修订 ' || field_name
-              FROM field_revision WHERE entity_type = 'TASK' AND entity_id = :root AND entity_version = 1
             ORDER BY observation
             """)) {
             statement.setLong(1, Long.parseLong(rootId));

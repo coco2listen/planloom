@@ -1,6 +1,5 @@
 package com.planloom.task.service;
 
-import com.planloom.common.model.dto.PreviewedActionDTO;
 import com.planloom.task.model.vo.TaskDeletionPreviewVO;
 
 /**
@@ -24,5 +23,5 @@ public interface TaskDeletionService {
      * @param id 任务标识
      * @param input 确认的对象版本和预览依据
      */
-    public void delete(long id, PreviewedActionDTO input);
+    public void delete(long id);
 }

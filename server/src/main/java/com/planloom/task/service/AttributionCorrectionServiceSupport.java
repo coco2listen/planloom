@@ -5,15 +5,12 @@ import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
-import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.service.GoalAttributionService.GoalRow;
 import com.planloom.goal.service.GoalAttributionService;
-import com.planloom.pendingchange.model.enums.PendingChangeType;
-import com.planloom.pendingchange.service.PendingChangeExecutor;
 import com.planloom.task.mapper.AttributionCorrectionMapper;
 import com.planloom.task.mapper.TaskGoalLinkMapper;
 import com.planloom.task.mapper.TaskMapper;
@@ -22,7 +19,6 @@ import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.entity.TaskGoalLink;
 import com.planloom.task.model.vo.AttributionCorrectionPreviewVO;
 import com.planloom.task.model.vo.AttributionCorrectionPreviewVO.AttributionDeltaVO;
-import com.planloom.task.model.vo.AttributionCorrectionPreviewVO.ProposalVO;
 import com.planloom.task.model.vo.AttributionCorrectionVO;
 import com.planloom.task.model.vo.TaskAttributionCorrectionSegmentsVO;
 import com.planloom.task.model.vo.TaskAttributionCorrectionSegmentsVO.SegmentVO;
@@ -36,11 +32,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.SortedMap;
 import java.util.TreeMap;
-import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.function.LongUnaryOperator;
+import java.util.function.LongSupplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -53,49 +47,13 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @RequiredArgsConstructor
-public class AttributionCorrectionExecutor
-    implements PendingChangeExecutor<AttributionCorrectionExecutor.Scope, ProposalVO> {
+public class AttributionCorrectionServiceSupport {
     private final TaskMapper tasks;
     private final TaskGoalLinkMapper links;
     private final GoalAttributionService goals;
     private final AttributionCorrectionMapper corrections;
     private final TaskExecutionAttributionService attribution;
-    private final AuditService audit;
     private final IdentifierGenerator ids;
-
-    @Override
-    public PendingChangeType type() {
-        return PendingChangeType.TASK_ATTRIBUTION_CORRECTION;
-    }
-
-    @Override
-    public Class<Scope> payloadType() {
-        return Scope.class;
-    }
-
-    @Override
-    public Class<ProposalVO> previewType() {
-        return ProposalVO.class;
-    }
-
-    @Override
-    public Prepared<ProposalVO> prepare(Long targetId, Scope payload, Instant now) {
-        return plan(requirePath(targetId), payload, now).proposal(targetId);
-    }
-
-    @Override
-    public Prepared<ProposalVO> prepareForReview(Long targetId, Scope payload, Instant now, long pendingId,
-        ProposalVO original) {
-        try {
-            return prepare(targetId, payload, now);
-        } catch (BusinessException e) {
-            if (e.problem().getCode() == ProblemCode.ATTRIBUTION_INVALID) {
-                throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.REFERENCE_INVALID,
-                    e.getMessage());
-            }
-            throw e;
-        }
-    }
 
     /**
      * @param path 任务到根任务的路径
@@ -113,15 +71,13 @@ public class AttributionCorrectionExecutor
         validateDestination(path.getLast().id(), scope);
         Task task = path.getFirst();
         AttributionCorrection candidate = new AttributionCorrection(0L, task.id(), scope.from(), scope.to(),
-            scope.fromGoal(), scope.toGoal(), 0L, now.toEpochMilli());
+            scope.fromGoal(), scope.toGoal(), now.toEpochMilli());
         List<SegmentChange> changes = attribution.preview(candidate);
-        SortedMap<String, Long> versions = new TreeMap<>();
-        versions.put("TASK:" + task.id(), task.version());
-        AttributionCorrectionPreviewVO preview = impact(scope, versions, changes, referenced);
-        return new Plan(preview, versions, operation -> {
+        AttributionCorrectionPreviewVO preview = impact(scope, changes, referenced);
+        return new Plan(preview, () -> {
             long id = ids.nextId(candidate).longValue();
             corrections.insert(new AttributionCorrection(id, task.id(), scope.from(), scope.to(),
-                scope.fromGoal(), scope.toGoal(), operation, now.toEpochMilli()));
+                scope.fromGoal(), scope.toGoal(), now.toEpochMilli()));
             attribution.replace(changes);
             return id;
         });
@@ -162,9 +118,6 @@ public class AttributionCorrectionExecutor
         if (!path.isEmpty()) {
             return path;
         }
-        if (tasks.wasDeleted(taskId)) {
-            throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "任务已永久删除");
-        }
         throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "任务不存在");
     }
 
@@ -180,27 +133,6 @@ public class AttributionCorrectionExecutor
             Instant.ofEpochMilli(row.confirmedAt()));
     }
 
-    @Override
-    public ProposalVO store(ProposalVO proposal) {
-        return project(proposal, ref -> identifier(Long.parseLong(ref.id())));
-    }
-
-    @Override
-    public List<ProposalVO> displayAll(List<ProposalVO> stored) {
-        Set<Long> ids = new HashSet<>();
-        stored.forEach(proposal -> project(proposal, ref -> {
-            ids.add(Long.valueOf(ref.id()));
-            return ref;
-        }));
-        Map<Long, PreviewRefVO> refs = goals.previewReferences(ids);
-        return stored.stream().map(proposal -> project(proposal, ref -> refs.get(Long.valueOf(ref.id())))).toList();
-    }
-
-    @Override
-    public String invalidReason(ProposalVO original, ProposalVO current) {
-        return "范围内的执行时段或任务归属在 AI 提议后有修改，原预览已经过期。需要 AI 重新提议";
-    }
-
     private void validateDestination(long rootId, Scope scope) {
         if (scope.toGoal() == null) {
             return;
@@ -212,8 +144,8 @@ public class AttributionCorrectionExecutor
         }
     }
 
-    private AttributionCorrectionPreviewVO impact(Scope scope, SortedMap<String, Long> versions,
-        List<SegmentChange> changes, Map<Long, GoalRow> referenced) {
+    private AttributionCorrectionPreviewVO impact(Scope scope, List<SegmentChange> changes,
+        Map<Long, GoalRow> referenced) {
         Set<LocalDate> days = new HashSet<>();
         Map<Delta, Long> totals = new TreeMap<>();
         int count = 0;
@@ -244,8 +176,7 @@ public class AttributionCorrectionExecutor
                 GoalRow goal = referenced.getOrDefault(key.goalId(), other.get(key.goalId()));
                 return new AttributionDeltaVO(ref(goal), key.month(), entry.getValue() / 1000, key.alreadyCounted());
             }).toList();
-        String basis = audit.previewBasis(type().name(), List.of(scope, versions, changes));
-        return new AttributionCorrectionPreviewVO(basis, scope.from(), scope.to(),
+        return new AttributionCorrectionPreviewVO(scope.from(), scope.to(),
             ref(referenced.get(scope.fromGoal())), ref(referenced.get(scope.toGoal())), count, days.size(),
             durationMillis == null ? null : durationMillis / 1000, deltas, true, true,
             changes.stream().map(row -> Long.toString(row.id())).toList());
@@ -263,22 +194,8 @@ public class AttributionCorrectionExecutor
         }
     }
 
-    private static ProposalVO project(ProposalVO proposal, Function<PreviewRefVO, PreviewRefVO> project) {
-        AttributionCorrectionPreviewVO preview = proposal.taskAttributionCorrection();
-        return new ProposalVO(new AttributionCorrectionPreviewVO(preview.previewBasis(), preview.dateFrom(),
-            preview.dateTo(), project.apply(preview.fromGoal()),
-            preview.toGoal() == null ? null : project.apply(preview.toGoal()), preview.segmentCount(),
-            preview.dayCount(), preview.totalSeconds(), preview.deltas().stream().map(delta -> new AttributionDeltaVO(
-                project.apply(delta.goal()), delta.month(), delta.deltaSeconds(), delta.alreadyCounted())).toList(),
-            preview.globalTotalUnchanged(), preview.futureBackfillApplies(), null));
-    }
-
     private static PreviewRefVO ref(GoalRow goal) {
         return goal == null ? null : new PreviewRefVO(RefTargetType.GOAL, Long.toString(goal.id()), goal.name(), false);
-    }
-
-    private static PreviewRefVO identifier(long id) {
-        return new PreviewRefVO(RefTargetType.GOAL, Long.toString(id), null, false);
     }
 
     private static Set<Long> goalIds(long from, Long to) {
@@ -309,18 +226,7 @@ public class AttributionCorrectionExecutor
      * @author silas
      * @since 2026-11-20
      */
-    public record Plan(AttributionCorrectionPreviewVO preview, SortedMap<String, Long> versions,
-        LongUnaryOperator apply) {
-        /**
-         * @param taskId 提议的主任务标识
-         * @return 待确认变更执行入口和原始预览
-         */
-        public Prepared<ProposalVO> proposal(long taskId) {
-            return new Prepared<>(new ProposalVO(preview), versions, null, null, operation -> {
-                apply.applyAsLong(operation);
-                return taskId;
-            });
-        }
+    public record Plan(AttributionCorrectionPreviewVO preview, LongSupplier apply) {
     }
 
     private record Delta(YearMonth month, long goalId, boolean alreadyCounted) implements Comparable<Delta> {

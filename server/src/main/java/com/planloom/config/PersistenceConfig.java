@@ -2,15 +2,13 @@ package com.planloom.config;
 
 import com.baomidou.mybatisplus.core.incrementer.DefaultIdentifierGenerator;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
-import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
-import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor;
 import javax.sql.DataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 
 /**
- * 配置规划空间数据源、主键生成及 MyBatis-Plus 乐观锁。
+ * 配置规划空间数据源及主键生成。
  *
  * @author silas
  * @since 2026-11-20
@@ -30,10 +28,4 @@ public class PersistenceConfig {
         return new DefaultIdentifierGenerator(1, 1);
     }
 
-    @Bean
-    MybatisPlusInterceptor mybatisPlusInterceptor() {
-        MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
-        interceptor.addInnerInterceptor(new OptimisticLockerInnerInterceptor());
-        return interceptor;
-    }
 }

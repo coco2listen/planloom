@@ -1,7 +1,6 @@
 package com.planloom.repetition.service.impl;
 
-import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.FieldEdits;
+import com.planloom.common.patch.FieldEdits;
 import com.planloom.repetition.model.dto.UpdateRepetitionSettingsDTO;
 import com.planloom.repetition.model.vo.RepetitionSettingsVO;
 import com.planloom.repetition.mapper.RepetitionSettingMapper;
@@ -23,14 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class RepetitionSettingServiceImpl implements RepetitionSettingService {
-    /** 复习默认间隔的审计实体类型。 */
-    private static final String REPETITION = "REPETITION_SETTING";
-
-    /** 修改默认间隔的 operationId。 */
-    private static final String UPDATE = "updateRepetitionSettings";
 
     private final RepetitionSettingMapper settings;
-    private final AuditService audit;
     private final Clock clock;
 
     @Override
@@ -68,10 +61,8 @@ public class RepetitionSettingServiceImpl implements RepetitionSettingService {
         Integer round3 = fields.submit("round3Days", row.getRound3Days(), request.round3Days());
         Integer round4 = fields.submit("round4Days", row.getRound4Days(), request.round4Days());
         Integer round5 = fields.submit("round5Days", row.getRound5Days(), request.round5Days());
-        fields.check(audit, REPETITION, row.getId(), row.getVersion(), request.baseVersion(),
-            "缺少有效的修改字段或编辑版本");
+        fields.requireSubmitted();
         Instant now = clock.instant();
-        long operationId = audit.operation(UPDATE, false, now);
         if (fields.changed()) {
             row.setRound1Days(round1);
             row.setRound2Days(round2);
@@ -82,7 +73,6 @@ public class RepetitionSettingServiceImpl implements RepetitionSettingService {
             if (settings.updateById(row) != 1) {
                 throw new IllegalStateException("复习设置写事务未更新已锁定的记录");
             }
-            fields.revise(audit, operationId, REPETITION, row.getId(), row.getVersion());
         }
         return view(row);
     }

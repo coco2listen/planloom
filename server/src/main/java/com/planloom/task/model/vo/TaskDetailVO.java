@@ -1,6 +1,5 @@
 package com.planloom.task.model.vo;
 
-import com.planloom.audit.model.vo.HistoryEntryVO;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.model.enums.TimeRange;
@@ -14,7 +13,6 @@ import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.task.model.enums.NotSchedulableReason;
-import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import com.planloom.task.model.enums.SchedulabilityStatus;
 import com.planloom.task.model.enums.TaskStatus;
 import java.time.Instant;
@@ -33,8 +31,7 @@ public record TaskDetailVO(
     List<PredecessorVO> predecessors, List<SuccessorVO> successors, List<TaskAttributionVO> attributions,
     boolean inheritedFromRoot, SchedulabilityVO schedulability, TaskInvestmentVO investment, TaskReviewVO review,
     List<TaskExecutionDayVO> recentExecutionDays, int executionDayCount,
-    @JsonInclude(ALWAYS) String executionHistoryNextCursor,
-    List<PendingChangeVO> pendingChanges, List<HistoryEntryVO> recentHistory) {
+    @JsonInclude(ALWAYS) String executionHistoryNextCursor) {
 
     /**
      * 任务本身及其后代的首个执行业务日期。

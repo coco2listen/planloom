@@ -17,6 +17,5 @@ public record BusinessDaySettingsVO(
     @NotNull @Valid BusinessDayConfigVO current,
     @NotNull @Valid BusinessDayIntervalVO currentBusinessDay,
     @NotNull @Valid BusinessDayConfigVO lastSaved,
-    @NotNull @Valid BusinessDayIntervalVO nextBusinessDay,
-    long version) {
+    @NotNull @Valid BusinessDayIntervalVO nextBusinessDay) {
 }

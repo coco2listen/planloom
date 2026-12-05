@@ -243,10 +243,10 @@ class ExecutionContractTest {
         JsonNode cascade = send(post(collection), collection, "cascade",
             activityInput("待删除活动", tag, ",\"timeRange\":" + range("10:00", "10:30"))).body().path("data");
         String cascadePath = ACTIVITY + cascade.path("unplannedActivityId").asString();
-        JsonNode voided = send(post(cascadePath + "/void"), cascadePath + "/void", "void-cascade", ZERO)
-            .body().path("data");
+        send(post(cascadePath + "/void"), cascadePath + "/void", "void-cascade", ZERO);
         String previewPath = cascadePath + "/deletion-preview";
-        JsonNode preview = send(post(previewPath), previewPath, "cascade-preview", "").body().path("data");
+        assertThat(send(post(previewPath), previewPath, "cascade-preview", "").body()
+            .path("data").path("deletable").asBoolean()).isTrue();
 
         LocalDate actualDate = LocalDate.of(2026, 11, 19).plusDays(daysLater);
         String actualDay = "/api/days/" + actualDate;
@@ -276,27 +276,21 @@ class ExecutionContractTest {
         observed.add(deleteResult(activityNote, activity.path("version").asLong(), "delete-activity-note"));
         observed.add(reviewState(DAY));
         clockAt(actualDate + "T10:35:00Z");
-        observed.add(send(delete(cascadePath).param("baseVersion", voided.path("version").asString())
-            .param("previewBasis", preview.path("previewBasis").asString()), cascadePath, "delete-cascade", "")
-            .status());
+        observed.add(send(delete(cascadePath), cascadePath, "delete-cascade", "").status());
         observed.add(List.of(reviewState(DAY), reviewState(actualDay), reviewState(unrelated)));
-        observed.add(executionDeletionDays());
 
         assertThat(json.readTree(json.writeValueAsString(observed))).isEqualTo(json.readTree("""
             [
-              [[0,1],[%2$d,1],[0,0]],
+              [[0,1],[%d,1],[0,0]],
               [200,"SUCCESS"],
               [[0,1],[0,0],[0,0]],
               [404,"NOT_FOUND"],[0,0],
               [200,"SUCCESS"],[0,1],
               [200,"SUCCESS"],[0,1],
               [200,"SUCCESS"],[0,1],
-              200,[[0,0],[0,0],[0,0]],
-              ["2026-11-19 DELETE_EXECUTION_SEGMENT","2026-11-19 DELETE_QUICK_FEEDBACK",
-               "2026-11-19 DELETE_PLAN_ITEM_NOTE","2026-11-19 DELETE_UNPLANNED_ACTIVITY_NOTE",
-               "2026-11-19 DELETE_UNPLANNED_ACTIVITY","%1$s DELETE_EXECUTION_SEGMENT"]
+              200,[[0,0],[0,0],[0,0]]
             ]
-            """.formatted(actualDate, durationMinutes * 60)));
+            """.formatted(durationMinutes * 60)));
     }
 
     private static Stream<Arguments> reviewDeletionTraces() {
@@ -322,25 +316,8 @@ class ExecutionContractTest {
         return List.of(data.path("summary").path("plannedActualSeconds").asInt(), data.path("actualSegments").size());
     }
 
-    private static List<String> executionDeletionDays() throws SQLException {
-        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + home.resolve("Planloom/planloom.db"));
-            Statement statement = connection.createStatement();
-            ResultSet row = statement.executeQuery("""
-                SELECT affected.business_date, operation.operation_type
-                FROM execution_deletion_day AS affected
-                JOIN operation_record AS operation ON operation.id = affected.operation_id
-                ORDER BY affected.business_date, affected.operation_id
-                """)) {
-            List<String> observed = new ArrayList<>();
-            while (row.next()) {
-                observed.add(row.getString(1) + " " + row.getString(2));
-            }
-            return observed;
-        }
-    }
-
     @Test
-    void permanentDeletionRollsBackOnAuditFailureAndCanRetry() throws Exception {
+    void permanentDeletionFailurePreservesFactsAndCanRetry() throws Exception {
         Files.writeString(home.resolve("test-clock.json"),
             "{\"mode\":\"FIXED\",\"instant\":\"2026-11-18T12:00:00Z\"}");
         initializeWorkspace("UTC");
@@ -362,8 +339,19 @@ class ExecutionContractTest {
         List<Integer> initial = deletionFacts();
 
         executeOnIsolatedDatabase("""
-            CREATE TRIGGER test_reject_deletion_before_commit
-            BEFORE INSERT ON deletion_record
+            CREATE TRIGGER reject_segment_deletion BEFORE DELETE ON execution_segment
+            BEGIN SELECT RAISE(ABORT, 'TEST_DELETION_FAILURE'); END
+            """);
+        executeOnIsolatedDatabase("""
+            CREATE TRIGGER reject_feedback_deletion BEFORE DELETE ON quick_feedback
+            BEGIN SELECT RAISE(ABORT, 'TEST_DELETION_FAILURE'); END
+            """);
+        executeOnIsolatedDatabase("""
+            CREATE TRIGGER reject_plan_note_deletion BEFORE UPDATE OF note ON plan_item_execution
+            BEGIN SELECT RAISE(ABORT, 'TEST_DELETION_FAILURE'); END
+            """);
+        executeOnIsolatedDatabase("""
+            CREATE TRIGGER reject_activity_note_deletion BEFORE UPDATE OF note ON unplanned_activity
             BEGIN SELECT RAISE(ABORT, 'TEST_DELETION_FAILURE'); END
             """);
         List<List<Object>> failures = List.of(
@@ -372,7 +360,7 @@ class ExecutionContractTest {
             deleteResult(execution + "/note", planVersion, "delete-plan-note"),
             deleteResult(activityNote, 0, "delete-activity-note"));
         List<Integer> rolledBack = deletionFacts();
-        executeOnIsolatedDatabase("DROP TRIGGER test_reject_deletion_before_commit");
+        executeOnIsolatedDatabase("DROP TRIGGER reject_activity_note_deletion");
 
         List<Object> applied = deleteResult(activityNote, 0, "delete-activity-note");
         List<Object> repeated = deleteResult(activityNote, 0, "repeat-deletion");
@@ -381,8 +369,8 @@ class ExecutionContractTest {
         assertThat(json.readTree(json.writeValueAsString(observation))).isEqualTo(json.readTree("""
             [
               [[500,"INTERNAL_ERROR"],[500,"INTERNAL_ERROR"],[500,"INTERNAL_ERROR"],[500,"INTERNAL_ERROR"]],
-              [1,1,1,1,0,0], [1,1,1,1,0,0],
-              [200,"SUCCESS"], [404,"NOT_FOUND"], [1,1,1,0,1,1]
+              [1,1,1,1], [1,1,1,1],
+              [200,"SUCCESS"], [404,"NOT_FOUND"], [1,1,1,0]
             ]
             """));
     }
@@ -400,20 +388,17 @@ class ExecutionContractTest {
                 SELECT (SELECT COUNT(*) FROM execution_segment),
                        (SELECT COUNT(*) FROM quick_feedback),
                        (SELECT COUNT(*) FROM plan_item_execution WHERE note IS NOT NULL),
-                       (SELECT COUNT(*) FROM unplanned_activity WHERE note IS NOT NULL),
-                       (SELECT COUNT(*) FROM deletion_record),
-                       (SELECT COUNT(*) FROM execution_deletion_day)
+                       (SELECT COUNT(*) FROM unplanned_activity WHERE note IS NOT NULL)
                 """)) {
             if (!row.next()) {
                 throw new IllegalStateException("删除事务没有可观察的数据库状态");
             }
-            return List.of(row.getInt(1), row.getInt(2), row.getInt(3), row.getInt(4), row.getInt(5),
-                row.getInt(6));
+            return List.of(row.getInt(1), row.getInt(2), row.getInt(3), row.getInt(4));
         }
     }
 
     @Test
-    void activityDeletionRollsBackWhenRecordingDeletionFails() throws Exception {
+    void activityDeletionRollsBackDependentDeletesOnFailure() throws Exception {
         Files.writeString(home.resolve("test-clock.json"),
             "{\"mode\":\"FIXED\",\"instant\":\"2026-11-18T12:00:00Z\"}");
         initializeWorkspace("UTC");
@@ -435,27 +420,25 @@ class ExecutionContractTest {
             """.formatted(id));
         send(post(carrier + "/undo"), carrier + "/undo", "undo", "{\"baseVersion\":1}");
         String path = ACTIVITY + id;
-        JsonNode voided = send(post(path + "/void"), path + "/void", "void", ZERO).body().path("data");
+        send(post(path + "/void"), path + "/void", "void", ZERO);
         String location = path + "/deletion-preview";
         JsonNode preview = send(post(location), location, "preview", "").body().path("data");
         List<Long> before = activityDeletionStorage();
         executeOnIsolatedDatabase("""
-            CREATE TRIGGER reject_activity_deletion_audit BEFORE INSERT ON deletion_record
-            WHEN NEW.entity_type = 'UNPLANNED_ACTIVITY'
+            CREATE TRIGGER reject_activity_deletion BEFORE DELETE ON unplanned_activity
             BEGIN SELECT RAISE(ABORT, 'TEST_DELETION_FAILURE'); END
             """);
-        Reply failure = send(delete(path).param("baseVersion", voided.path("version").asString())
-            .param("previewBasis", preview.path("previewBasis").asString()), path, "delete-activity", "");
+        Reply failure = send(delete(path), path, "delete-activity", "");
         JsonNode preserved = findActivity(day(), id);
         JsonNode after = send(post(location), location, "preview-rollback", "").body().path("data");
 
         Object projection = List.of(failure.status(), failure.body().path("code").asString(),
             preserved.path("note").path("text").asString(), before, activityDeletionStorage(),
             after.path("revokedReviewPassCount").asInt(),
-            after.path("previewBasis").equals(preview.path("previewBasis")));
+            after.equals(preview));
         assertThat(json.readTree(json.writeValueAsString(projection))).isEqualTo(json.readTree(
             """
-                [500,"INTERNAL_ERROR","应保留",[1,1,1,0,0],[1,1,1,0,0],1,true]
+                [500,"INTERNAL_ERROR","应保留",[1,1,1],[1,1,1],1,true]
                 """));
     }
 
@@ -466,14 +449,12 @@ class ExecutionContractTest {
             ResultSet state = statement.executeQuery("""
                 SELECT (SELECT COUNT(*) FROM unplanned_activity),
                        (SELECT COUNT(*) FROM execution_segment),
-                       (SELECT COUNT(*) FROM review_pass),
-                       (SELECT COUNT(*) FROM deletion_record),
-                       (SELECT COUNT(*) FROM operation_record WHERE operation_type = 'DELETE_UNPLANNED_ACTIVITY')
+                       (SELECT COUNT(*) FROM review_pass)
                 """)) {
             if (!state.next()) {
                 throw new IllegalStateException("缺少隔离删除事务观测");
             }
-            return List.of(state.getLong(1), state.getLong(2), state.getLong(3), state.getLong(4), state.getLong(5));
+            return List.of(state.getLong(1), state.getLong(2), state.getLong(3));
         }
     }
 

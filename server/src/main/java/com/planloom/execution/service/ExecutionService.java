@@ -1,6 +1,5 @@
 package com.planloom.execution.service;
 
-import com.planloom.audit.service.AuditService.OperationResult;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.execution.model.dto.RecordActivityResultDTO;
 import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
@@ -20,8 +19,6 @@ import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
 import com.planloom.execution.model.dto.UpdateQuickFeedbackDTO;
 import com.planloom.execution.model.dto.UpdateUnplannedActivityDTO;
 import com.planloom.execution.model.enums.ExecutionFact;
-import com.planloom.execution.model.enums.ExecutionDeletionTarget;
-import com.planloom.execution.model.vo.ExecutionDeletionVO;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.execution.model.vo.PlanItemExecutionVO;
@@ -39,15 +36,6 @@ import java.util.Optional;
  * @since 2026-11-20
  */
 public interface ExecutionService {
-    /**
-     * 按准确对象及操作记录的受影响业务日期核实永久删除事实。
-     *
-     * @param operationAffectedBusinessDate 删除操作影响的业务日期
-     * @param type 要核实的对象类型
-     * @param id 对象标识
-     * @return 最新的删除元数据，无对应证据时为空
-     */
-    public ExecutionDeletionVO deletion(LocalDate operationAffectedBusinessDate, ExecutionDeletionTarget type, long id);
 
     /**
      * 为新发布或新增的正式计划项初始化执行状态。
@@ -89,10 +77,9 @@ public interface ExecutionService {
      *
      * @param date 目标业务日期
      * @param currentDate 当前业务日期，用于判断活动的可用操作
-     * @param mcp 是否为 MCP 调用，用于生成该渠道的操作提示
      * @return 该日期的计划外活动列表
      */
-    public List<UnplannedActivityVO> unplannedActivities(LocalDate date, LocalDate currentDate, boolean mcp);
+    public List<UnplannedActivityVO> unplannedActivities(LocalDate date, LocalDate currentDate);
 
     /**
      * 读取既有计划外活动的复习关联及作废状态。
@@ -116,10 +103,9 @@ public interface ExecutionService {
      * 读取复盘中的计划外活动及适用于复盘的操作。
      *
      * @param date 所选业务日期
-     * @param mcp 是否为 MCP 请求
      * @return 当日计划外活动及其执行时段
      */
-    public List<UnplannedActivityVO> unplannedActivitiesForReview(LocalDate date, boolean mcp);
+    public List<UnplannedActivityVO> unplannedActivitiesForReview(LocalDate date);
 
     /**
      * 读取当前全局计时及其归属。
@@ -189,23 +175,10 @@ public interface ExecutionService {
      * @param id 承载记录标识
      * @param version 承载记录版本
      * @param segmentId 要停止的运行计时
-     * @param operation 达标审计操作
      * @param now 确认时刻
      */
-    public void completeReviewCarrier(boolean planItem, long id, long version, String segmentId,
-        long operation, Instant now);
-
-    /**
-     * 只撤回该次达标写入且尚未重新修改的执行结果。已结束的计时保留。
-     *
-     * @param planItem 承载记录是否为计划项
-     * @param id 承载记录标识
-     * @param originalOperation 写入达标的操作标识
-     * @param operation 撤销达标的操作标识
-     * @param now 撤销时刻
-     */
-    public void undoReviewCarrierCompletion(boolean planItem, long id, long originalOperation,
-        long operation, Instant now);
+    public void completeReviewCarrier(boolean planItem, long id, String segmentId,
+        Instant now);
 
     /**
      * 修改关联任务的计划外活动处置意愿。
@@ -215,7 +188,7 @@ public interface ExecutionService {
      * @return 操作标识及适用于 MCP 的当前活动
      * @throws com.planloom.common.exception.BusinessException 活动失效、未关联任务时
      */
-    public OperationResult<UnplannedActivityVO> updateUnplannedActivityDisposition(long id,
+    public UnplannedActivityVO updateUnplannedActivityDisposition(long id,
         UpdateDispositionDTO request);
 
     /**
@@ -259,7 +232,7 @@ public interface ExecutionService {
      * @return 原操作标识
      * @throws com.planloom.common.exception.BusinessException 计划项不在当前计划、日期未开放或字段不适用时
      */
-    public long updatePlanItemDisposition(long id, UpdateDispositionDTO request, Instant now);
+    public void updatePlanItemDisposition(long id, UpdateDispositionDTO request, Instant now);
 
     /**
      * 修改计划项执行状态，可在同一事务停止该项绑定的计时。
@@ -275,11 +248,10 @@ public interface ExecutionService {
      *
      * @param id 当前计划项标识
      * @param request 执行版本与计时依据
-     * @param operation 组合动作的共用操作记录
      * @param now 同一业务时刻
      * @return 需要确认完成的关联任务
      */
-    public long completeLinkedTaskItem(long id, CompletePlanItemWithTaskDTO request, long operation, Instant now);
+    public long completeLinkedTaskItem(long id, CompletePlanItemWithTaskDTO request, Instant now);
 
     /**
      * 按计划项执行层版本作废或恢复执行备注。
@@ -430,8 +402,7 @@ public interface ExecutionService {
      *
      * @param segment 已读取的执行时段
      * @param ownerDate 承载该时段的计划项或计划外活动的所属业务日期
-     * @param operation 关联的删除操作
      * @param now 本次请求的业务时刻
      */
-    public void deleteSegmentFacts(ExecutionSegment segment, LocalDate ownerDate, long operation, Instant now);
+    public void deleteSegmentFacts(ExecutionSegment segment);
 }

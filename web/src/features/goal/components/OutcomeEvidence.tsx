@@ -162,7 +162,7 @@ export function OutcomeEvidenceFlow({ condition, milestone, phase, draftRef, lea
     event.preventDefault();
     if (!draft.content.trim()) return;
     const input = {
-      baseVersion: draft.base.version, content: draft.content.trim(), linkUrl: draft.linkUrl.trim() || undefined,
+      content: draft.content.trim(), linkUrl: draft.linkUrl.trim() || undefined,
       localPath: draft.localPath.trim() || undefined, taskId: draft.taskId || undefined,
     };
     if (await write.run(() => write.api.record(condition.conditionId, input))) {
@@ -174,7 +174,7 @@ export function OutcomeEvidenceFlow({ condition, milestone, phase, draftRef, lea
 
   async function withdraw() {
     if (!withdrawn?.evidence) return;
-    if (await write.run(() => write.api.withdraw(condition.conditionId, withdrawn.version))) {
+    if (await write.run(() => write.api.withdraw(condition.conditionId))) {
       if (draftRef) draftRef.current = undefined;
       onReturn();
       onApplied?.('已撤回「' + condition.content + '」的证明');

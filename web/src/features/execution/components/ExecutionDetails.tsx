@@ -385,7 +385,7 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
           const chosenCompletion = result === 'COMPLETED' ? completion : undefined;
           if (chosenCompletion) {
             const endpoint = api.completePlanItemWithTaskWrite(owner.id);
-            const body = { ...execution, taskBaseVersion: chosenCompletion.baseVersion, taskPreviewBasis: chosenCompletion.impact.previewBasis };
+            const body = { ...execution, taskBaseVersion: chosenCompletion.baseVersion };
             write = () => endpoint.write(body);
           } else {
             const endpoint = api.executionStatusWrite(owner.id);
@@ -399,7 +399,7 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
               endpoint: api.recordActivityResult(target.id),
               body: recordActivityResultSchema.parse({
                 ...execution, result, taskCompletion: chosenCompletion && {
-                  baseVersion: chosenCompletion.baseVersion, previewBasis: chosenCompletion.impact.previewBasis,
+                  baseVersion: chosenCompletion.baseVersion,
                 },
               }),
             };

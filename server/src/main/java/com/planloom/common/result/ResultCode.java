@@ -8,7 +8,5 @@ package com.planloom.common.result;
  */
 public enum ResultCode {
     /** 所请求的操作成功完成。 */
-    SUCCESS,
-    /** 写入已生成待确认变更，等待用户处理。 */
-    PENDING_CHANGE_CREATED
+    SUCCESS
 }

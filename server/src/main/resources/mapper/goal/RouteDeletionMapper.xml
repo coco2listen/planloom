@@ -14,85 +14,9 @@
         SELECT id, content, version FROM outcome_condition WHERE referenced_milestone_id = #{id} ORDER BY id
     </select>
 
-    <select id="acceptance" resultType="com.planloom.goal.mapper.RouteDeletionMapper$History">
-        SELECT DISTINCT o.id AS operation_id, o.occurred_at FROM field_revision fr
-        JOIN operation_record o ON o.id = fr.operation_id
-        WHERE fr.entity_type = #{type} AND fr.entity_id = #{id}
-        <choose>
-            <when test="type.name() == 'PHASE'">
-                AND (o.operation_type = 'SWITCH_PHASE'
-                  OR (o.operation_type = 'COMPLETE_GOAL' AND fr.field_name = 'status'))
-            </when>
-            <otherwise>
-                AND o.operation_type IN ('ACHIEVE_MILESTONE', 'UNDO_MILESTONE_ACHIEVEMENT')
-            </otherwise>
-        </choose>
-        ORDER BY o.occurred_at, o.id
-    </select>
-
     <delete id="deleteConditions">
         DELETE FROM outcome_condition WHERE id IN (SELECT value FROM json_each(#{ids}))
     </delete>
-
-    <sql id="searchNames">
-        WITH names AS MATERIALIZED (SELECT value FROM json_each(#{names}))
-    </sql>
-
-    <sql id="matchesName">
-        EXISTS (SELECT 1 FROM names n WHERE instr(j.value, n.value) &gt; 0)
-    </sql>
-
-    <!-- 每个查询仅访问一个业务表；同一表的文字字段一次扫描。 -->
-    <select id="currentText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        <include refid="searchNames"/>
-        SELECT #{source} AS entity_type, t.${source.entityColumn} AS entity_id,
-            t.${source.occurrenceColumn} AS occurrence_id, j.key AS field, j.value AS content
-        FROM ${source.table} t, json_each(json_object(${source.objectMembers})) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-        <if test="excluded != null">
-            AND t.${source.entityColumn} NOT IN (SELECT value FROM json_each(#{excluded}))
-        </if>
-    </select>
-
-    <select id="pendingRouteInputText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        <include refid="searchNames"/>
-        SELECT 'PENDING_CHANGE' AS entity_type, t.id AS entity_id, t.id AS occurrence_id,
-            'payload.' || j.fullkey AS field, j.value AS content
-        FROM pending_change t, json_tree(t.payload, '$.edits') j
-        WHERE t.change_type = 'ROUTE_CHANGE' AND j.type = 'text' AND j.key IN ('name', 'description', 'content', 'executionScope', 'completionCriteria')
-          AND <include refid="matchesName"/>
-          AND t.id NOT IN (SELECT value FROM json_each(#{excluded}))
-    </select>
-
-    <select id="revisionText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        <include refid="searchNames"/>
-        SELECT t.entity_type, t.entity_id, t.id AS occurrence_id, t.field_name || '.' || j.key AS field, j.value AS content
-        FROM field_revision t, json_each(json_object('before', t.old_value, 'after', t.new_value)) raw,
-            json_each(json_object(raw.key, json_extract(raw.value, '$'))) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-          AND t.entity_id NOT IN (SELECT value FROM json_each(#{excluded}))
-          AND (t.entity_type, t.field_name) IN (
-            SELECT value ->> 0, value ->> 1 FROM json_each(#{fields})
-          )
-    </select>
-    <select id="previewReferences" resultType="com.planloom.common.exception.PreviewRefVO">
-        SELECT #{type} AS type, CAST(ids.value AS TEXT) AS id,
-        <choose>
-            <when test="type.name() == 'OUTCOME_CONDITION'">r.content</when>
-            <otherwise>r.name</otherwise>
-        </choose> AS name, d.id IS NOT NULL AS deleted
-        FROM json_each(#{ids}) ids
-        <choose>
-            <when test="type.name() == 'GOAL'">LEFT JOIN goal r ON r.id = ids.value AND r.deleted_at IS NULL</when>
-            <when test="type.name() == 'TASK'">LEFT JOIN task r ON r.id = ids.value AND r.deleted_at IS NULL</when>
-            <when test="type.name() == 'PHASE'">LEFT JOIN phase r ON r.id = ids.value</when>
-            <when test="type.name() == 'MILESTONE'">LEFT JOIN milestone r ON r.id = ids.value</when>
-            <when test="type.name() == 'OUTCOME_CONDITION'">
-                LEFT JOIN outcome_condition r ON r.id = ids.value
-            </when>
-        </choose>
-        LEFT JOIN deletion_record d ON d.entity_type = #{type} AND d.entity_id = ids.value AND d.field_name IS NULL
-    </select>
 
     <select id="proved" resultType="long">
         SELECT DISTINCT coalesce(c.phase_id, c.milestone_id)
@@ -104,15 +28,6 @@
     <select id="exitReferenced" resultType="long">
         SELECT DISTINCT referenced_milestone_id FROM outcome_condition
         WHERE referenced_milestone_id IN (SELECT value FROM json_each(#{milestones}))
-    </select>
-
-    <select id="accepted" resultType="long">
-        SELECT DISTINCT fr.entity_id FROM field_revision fr
-        JOIN operation_record o ON o.id = fr.operation_id
-        WHERE (fr.entity_type = 'PHASE' AND fr.entity_id IN (SELECT value FROM json_each(#{phases}))
-            AND (o.operation_type = 'SWITCH_PHASE' OR (o.operation_type = 'COMPLETE_GOAL' AND fr.field_name = 'status')))
-          OR (fr.entity_type = 'MILESTONE' AND fr.entity_id IN (SELECT value FROM json_each(#{milestones}))
-            AND o.operation_type IN ('ACHIEVE_MILESTONE', 'UNDO_MILESTONE_ACHIEVEMENT'))
     </select>
 
     <select id="attributed" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TaskAttribution">

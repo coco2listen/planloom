@@ -1,6 +1,5 @@
 package com.planloom.schedule.service;
 
-import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.schedule.model.dto.CreateActivityTagDTO;
 import com.planloom.schedule.model.dto.CreateScheduleExceptionDTO;
 import com.planloom.schedule.model.dto.SaveScheduleTemplateDTO;
@@ -34,15 +33,6 @@ import org.jspecify.annotations.Nullable;
  * @since 2026-11-20
  */
 public interface ScheduleService {
-    /**
-     * 在调用者的初始化事务中写入内置活动标签及默认作息设置。
-     *
-     * @param operationId 初始化操作记录标识
-     * @param now 本次初始化统一采用的时刻
-     * @throws org.springframework.transaction.IllegalTransactionStateException 缺少调用者事务时
-     */
-    public void initializeDefaults(long operationId, Instant now);
-
     /**
      * 解析一个业务日期的有效作息，作息例外优先于作息模板。
      *
@@ -158,12 +148,11 @@ public interface ScheduleService {
     /**
      * 保存基础模板和星期覆盖，并记录本次保存的生效时刻。
      *
-     * @param version 已读取的最新模板版本，未配置为 unconfigured，空值不检查
      * @param request 本次保存的基础模板和星期覆盖
      * @return 写入或重放的 HTTP 状态与作息模板版本
      * @throws com.planloom.common.exception.BusinessException 模板版本已更新、时段重叠或活动标签不可用时
      */
-    public ScheduleTemplateVersionVO saveTemplate(@Nullable String version, SaveScheduleTemplateDTO request);
+    public ScheduleTemplateVersionVO saveTemplate(SaveScheduleTemplateDTO request);
 
     /**
      * 创建类别固定的自定义活动标签，并记录字段初始值。
@@ -193,7 +182,7 @@ public interface ScheduleService {
      * @return 操作或重放后的活动标签详情
      * @throws com.planloom.common.exception.BusinessException 标签不存在、状态或版本冲突、标签仍被适用作息引用、名称时
      */
-    public ActivityTagVO setTagEnabled(String id, VersionedActionDTO request, boolean enabled);
+    public ActivityTagVO setTagEnabled(String id, boolean enabled);
 
     /**
      * 局部修改专注、休息及深度研究建议设置，检查所提交字段的版本冲突。
@@ -227,8 +216,7 @@ public interface ScheduleService {
      * 删除当前或未来业务日期的作息例外，使该日恢复适用模板。
      *
      * @param id 作息例外标识
-     * @param baseVersion 删除操作的编辑版本
      * @throws com.planloom.common.exception.BusinessException 例外不存在、日期不可编辑、编辑版本或覆盖校验失败、版本时
      */
-    public void deleteException(String id, Long baseVersion);
+    public void deleteException(String id);
 }

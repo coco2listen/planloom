@@ -25,14 +25,14 @@ public interface GoalAttributionMapper {
     List<GoalRow> goals(String ids);
 
     /**
-     * 批量查询目标的永久删除记录。
+     * 批量查询目标的删除状态。
      *
      * @param ids 目标标识 JSON 列表
-     * @return 有永久删除记录的目标标识
+     * @return 有删除状态的目标标识
      */
     @Select("""
-        SELECT entity_id FROM deletion_record WHERE entity_type = 'GOAL' AND field_name IS NULL
-          AND entity_id IN (SELECT value FROM json_each(#{ids}))
+        SELECT id FROM goal WHERE deleted_at IS NOT NULL
+          AND id IN (SELECT value FROM json_each(#{ids}))
         """)
     public List<Long> deletedGoals(String ids);
 

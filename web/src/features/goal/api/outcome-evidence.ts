@@ -4,7 +4,6 @@ import { ProblemError, request } from '../../../lib/http';
 import { useServiceUnavailable } from '../../../app/service-health';
 
 export interface EvidenceInput {
-  baseVersion: number;
   content: string;
   linkUrl?: string;
   localPath?: string;
@@ -13,7 +12,7 @@ export interface EvidenceInput {
 
 function useOutcomeEvidence() {
   const query = useQueryClient();
-  async function write(path: string, method: 'PUT' | 'POST', json: EvidenceInput | { baseVersion: number }) {
+  async function write(path: string, method: 'PUT' | 'POST', json?: EvidenceInput) {
     try {
       await request('/api/' + path, { method, json });
     } catch (failure) {
@@ -30,10 +29,10 @@ function useOutcomeEvidence() {
   return {
     record: (id: string, data: EvidenceInput) =>
       write('outcome-conditions/' + id + '/evidence', 'PUT', data),
-    withdraw: (id: string, baseVersion: number) =>
-      write('outcome-conditions/' + id + '/evidence/withdraw', 'POST', { baseVersion }),
-    achievement: (id: string, baseVersion: number, action: 'achieve' | 'undo-achievement') =>
-      write('milestones/' + id + '/' + action, 'POST', { baseVersion }),
+    withdraw: (id: string) =>
+      write('outcome-conditions/' + id + '/evidence/withdraw', 'POST'),
+    achievement: (id: string, action: 'achieve' | 'undo-achievement') =>
+      write('milestones/' + id + '/' + action, 'POST'),
     refresh,
   };
 }
