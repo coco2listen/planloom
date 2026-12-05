@@ -128,6 +128,8 @@ export const test = base.extend<{
             '-Duser.timezone=Asia/Shanghai',
             '-jar', serverJar,
             '--spring.profiles.active=test',
+            '--server.port=' + port,
+            '--spring.datasource.url=jdbc:sqlite:' + resolve(appHome === home ? workspace : resolve(appHome, 'Planloom'), 'planloom.db'),
             ...(traceDeadlineChecks ? [
               '--logging.level.com.planloom.execution.service.impl.ExecutionDeadlineNotification=TRACE',
               '--planloom.notification.executable=' + resolve(appHome, 'test-notification'),

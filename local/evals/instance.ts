@@ -95,6 +95,7 @@ export class IsolatedInstance {
         '-Duser.home=' + this.home,
         '-Duser.timezone=Asia/Shanghai',
         '-jar', await realpath(jar), '--spring.profiles.active=test',
+        '--server.port=' + port, '--spring.datasource.url=jdbc:sqlite:' + join(this.workspace, 'planloom.db'),
       ], { env: this.env, cwd: this.home, stdio: ['ignore', log.fd, log.fd] })
       await once(this.#child, 'spawn')
     } finally {

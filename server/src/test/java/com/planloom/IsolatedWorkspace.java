@@ -10,6 +10,9 @@ import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import com.zaxxer.hikari.HikariDataSource;
 import com.zaxxer.hikari.HikariPoolMXBean;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteDataSource;
 
 /**
  * 为依赖历史时间窗口的测试配置隔离数据库的初始日界。
@@ -19,6 +22,24 @@ import com.zaxxer.hikari.HikariPoolMXBean;
  */
 public final class IsolatedWorkspace {
     private IsolatedWorkspace() {}
+
+    public static void configure(DynamicPropertyRegistry properties, Path home) {
+        configure(properties, home, home.resolve("Planloom"));
+    }
+
+    public static void configure(DynamicPropertyRegistry properties, Path home, Path workspace) {
+        properties.add("PLANLOOM_HOME", home::toString);
+        properties.add("spring.datasource.url", () -> "jdbc:sqlite:" + workspace.resolve("planloom.db"));
+        properties.add("spring.flyway.target", () -> "29");
+    }
+
+    public static SQLiteDataSource sqlite(Path file) {
+        SQLiteConfig config = new SQLiteConfig();
+        config.enforceForeignKeys(true);
+        SQLiteDataSource source = new SQLiteDataSource(config);
+        source.setUrl("jdbc:sqlite:" + file);
+        return source;
+    }
 
     /**
      * 持有业务连接时等待后续并发请求进入同一连接池。

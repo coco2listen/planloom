@@ -1,8 +1,8 @@
 package com.planloom.execution;
 
+import com.planloom.config.FileClockTestConfig;
 import com.planloom.SqlObservation;
 import com.planloom.IsolatedWorkspace;
-import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -60,7 +60,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * @since 2026-11-20
  */
 @SpringBootTest
-@Import(SqlObservation.class)
+@Import({SqlObservation.class, FileClockTestConfig.class})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
@@ -68,7 +68,7 @@ class ExecutionContractTest {
     /**
      * MockMvc 同源请求使用的 Host。
      */
-    private static final String HOST = "127.0.0.1:18094";
+    private static final String HOST = "localhost";
     /**
      * 执行测试选定业务日期的日计划路径。
      */
@@ -104,17 +104,15 @@ class ExecutionContractTest {
     private MockMvc mvc;
     @Autowired
     private JsonMapper json;
-    private Cookie csrf;
     @Autowired
     private SqlObservation queries;
 
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry properties) throws Exception {
         home = Files.createTempDirectory(isolated, "app-");
-        Files.writeString(home.resolve("config.json"), "{\"port\":18094}");
         Files.writeString(home.resolve("test-clock.json"),
             "{\"mode\":\"FIXED\",\"instant\":\"2026-11-18T12:00:00Z\"}");
-        properties.add("PLANLOOM_HOME", home::toString);
+        IsolatedWorkspace.configure(properties, home);
     }
 
     @Test
@@ -481,8 +479,7 @@ class ExecutionContractTest {
 
     private String createReviewTask() throws Exception {
         String path = "/api/goals";
-        String bearer = Files.readString(home.resolve("mcp-token")).strip();
-        Reply created = send(post(path).header("Authorization", "Bearer " + bearer), path, "completion-task", """
+        Reply created = send(post(path), path, "completion-task", """
             {"name":"复习任务归属","tasks":[{"clientRef":"target","name":"复习事务","attribution":{}}]}
             """);
         String task = "/api/tasks/" + created.body().at("/data/idMappings/0/id").asString();
@@ -512,11 +509,10 @@ class ExecutionContractTest {
         }
 
         String plan = DAY + "/plan";
-        String bearer = Files.readString(home.resolve("mcp-token")).strip();
         String input = """
             {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","aiReason":null,"timeRange":%s}]}
             """.formatted(taskId, tag, range("11:10", "12:00"));
-        Reply created = request(post(plan).header("Authorization", "Bearer " + bearer)
+        Reply created = request(post(plan)
             .contentType(MediaType.APPLICATION_JSON).content(input), plan);
         if (created.status() != HttpStatus.CREATED.value()) {
             throw new IllegalStateException("正式计划创建失败：" + created.body());
@@ -821,11 +817,6 @@ class ExecutionContractTest {
     }
 
     private void initializeWorkspace(String zone) throws Exception {
-        MvcResult begin = mvc.perform(get("/api/health").servletPath("/api/health").header("Host", HOST)).andReturn();
-        csrf = begin.getResponse().getCookie("XSRF-TOKEN");
-        if (csrf == null) {
-            throw new IllegalStateException("健康检查没有发放 CSRF Cookie");
-        }
         IsolatedWorkspace.setInitialBoundary(home.resolve("Planloom"), zone, "04:00");
     }
 
@@ -878,13 +869,13 @@ class ExecutionContractTest {
 
     private Reply send(MockHttpServletRequestBuilder builder, String path, String key, String payload)
         throws Exception {
-        return request(builder.contentType(MediaType.APPLICATION_JSON).content(payload)
-            .header("X-XSRF-TOKEN", csrf.getValue()).cookie(csrf), path);
+        return request(builder.contentType(MediaType.APPLICATION_JSON).content(payload), path);
     }
 
     private Reply request(MockHttpServletRequestBuilder builder, String path) throws Exception {
         MvcResult result =
-            mvc.perform(builder.servletPath(path).header("Host", HOST).header("Origin", "http://" + HOST))
+            mvc.perform(builder.servletPath(path).header("Host", HOST).header("X-Planloom-Request", "1")
+                .header("Origin", "http://" + HOST))
                 .andReturn();
         MockHttpServletResponse response = result.getResponse();
         return new Reply(response.getStatus(), json.readTree(response.getContentAsByteArray()));

@@ -43,7 +43,8 @@ def start(app_home, port, fixed):
     user_home = root / "user-home"
     user_home.mkdir()
     java.extend([f"-Duser.home={user_home}", "-Duser.timezone=UTC"])
-    child = subprocess.Popen([*java, "-jar", args.jar],
+    child = subprocess.Popen([*java, "-jar", args.jar, f"--server.port={port}",
+        f"--spring.datasource.url=jdbc:sqlite:{app_home / 'Planloom' / 'planloom.db'}"],
         stdout=log, stderr=subprocess.STDOUT,
         env={**os.environ, "PLANLOOM_HOME": str(app_home), "SPRING_PROFILES_ACTIVE": "test"})
     children.append(child)

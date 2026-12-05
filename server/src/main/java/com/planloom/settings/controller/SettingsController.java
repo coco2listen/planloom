@@ -4,9 +4,7 @@ import com.planloom.common.result.Result;
 import com.planloom.config.McpTool;
 import com.planloom.config.SecurityConfig;
 import com.planloom.settings.model.dto.UpdateBusinessDaySettingsDTO;
-import com.planloom.settings.model.dto.UpdateLaunchModeDTO;
 import com.planloom.settings.model.vo.AppShellVO;
-import com.planloom.settings.model.vo.RuntimeStatusVO;
 import com.planloom.settings.model.vo.BusinessDaySettingsOutcomeVO;
 import com.planloom.settings.model.vo.BusinessDaySettingsVO;
 import com.planloom.settings.model.vo.HealthVO;
@@ -16,14 +14,11 @@ import com.planloom.settings.service.RuntimeSettingsService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -43,42 +38,8 @@ public class SettingsController {
     private final BusinessDaySettingsService settings;
     private final HttpServletRequest request;
 
-    @GetMapping("/settings/runtime")
-    public Result<RuntimeStatusVO> getRuntimeStatus() {
-
-        return Result.success(runtime.status());
-    }
-
-    @PutMapping("/settings/runtime/launch-mode")
-    public Result<RuntimeStatusVO> updateLaunchMode(@Valid @RequestBody UpdateLaunchModeDTO body) {
-
-        return Result.success(runtime.updateLaunchMode(body));
-    }
-
     /**
-     * 受理重启请求，响应发出后执行重启。
-     *
-     * @param relocationId 关联的原搬迁标识，可空
-     * @return 重启交接已准备
-     * @throws com.planloom.common.exception.BusinessException 无法准备重启
-     */
-    @Operation(summary = "重启本地服务",
-        description = "Web only. Accepts a restart of the current process at the same address. "
-            + "Available when the planning space is unavailable. When a relocation identity is supplied, "
-            + "it must match the current pending relocation before restart preparation. "
-            + "Success confirms that the restart is prepared; "
-            + "use the health check to observe the new process. If the connection closes before a response is "
-            + "received, check health before retrying.")
-    @PostMapping(RestartResponse.PATH)
-    public Result<Void> restartLocalService(
-        @RequestHeader(value = "X-Planloom-Relocation-Id", required = false) UUID relocationId) {
-
-        request.setAttribute(RestartResponse.ACTION, runtime.prepareRestart(relocationId));
-        return Result.success(null);
-    }
-
-    /**
-     * 检查本地服务身份、进程及数据库是否可用。
+     * 检查本地服务是否可用。
      *
      * @return 进程标识与健康状态
      */
@@ -94,7 +55,7 @@ public class SettingsController {
      * 读取 Web 顶栏使用的业务日期与待确认变更。
      *
      * @param includeRunningTimer 是否包含全局计时修订标识
-     * @return 顶栏状态，规划空间不可用时业务日期为空
+     * @return 顶栏状态，包含当前业务日期
      */
     @Operation(summary = "读取顶栏状态")
     @GetMapping("/app-shell")

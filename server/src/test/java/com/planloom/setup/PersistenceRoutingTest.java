@@ -1,7 +1,7 @@
 package com.planloom.setup;
 
-import com.planloom.config.WorkspaceDataSource;
-import com.planloom.config.SqliteDataSources;
+import com.planloom.config.FileClockTestConfig;
+import com.planloom.IsolatedWorkspace;
 import com.zaxxer.hikari.HikariDataSource;
 import java.io.IOException;
 import java.io.InputStream;
@@ -13,8 +13,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.context.annotation.Import;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
@@ -36,25 +38,23 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @since 2026-11-20
  */
 @SpringBootTest
+@Import(FileClockTestConfig.class)
 @ActiveProfiles("test")
 class PersistenceRoutingTest {
     @TempDir
     static Path directory;
     @Autowired
-    WorkspaceDataSource dataSource;
+    DataSource dataSource;
     @Autowired
     PlatformTransactionManager transactionManager;
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry registry) throws IOException {
         Path home = Files.createDirectory(directory.resolve("isolated"));
-        Files.writeString(home.resolve("config.json"), """
-            {"port":18108}
-            """);
         Files.writeString(home.resolve("test-clock.json"), """
             {"mode":"FIXED","instant":"2026-11-20T06:00:00Z"}
             """);
-        registry.add("PLANLOOM_HOME", home::toString);
+        IsolatedWorkspace.configure(registry, home);
     }
 
     @Test
@@ -73,7 +73,7 @@ class PersistenceRoutingTest {
             "SELECT COUNT(*) FROM pragma_journal_mode WHERE journal_mode = 'wal'")));
         observed.put("write.busy_timeout", write.execute(status -> query("PRAGMA busy_timeout")));
 
-        SQLiteDataSource external = SqliteDataSources.writable(workspace.resolve("planloom.db"));
+        SQLiteDataSource external = IsolatedWorkspace.sqlite(workspace.resolve("planloom.db"));
         try (Connection connection = external.getConnection(); Statement statement = connection.createStatement();
             ResultSet flag = statement.executeQuery("PRAGMA foreign_keys")) {
             observed.put("migration.foreign_keys", flag.next() ? flag.getInt(1) : -1);
