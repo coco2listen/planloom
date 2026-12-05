@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { snowflakeIdSchema } from '../../../lib/snowflake-id-validation';
-import type { RuleMajorAction } from '../types/rule';
+import type { RuleScopeAction } from '../types/rule';
 
-const goals = z.array(z.string().regex(/^\d{1,19}$/)).refine(ids => new Set(ids).size === ids.length);
+const goals = z.array(snowflakeIdSchema).refine(ids => new Set(ids).size === ids.length);
 const optionalDate = z.union([z.literal(''), z.iso.date()]);
 
 function validRange(from: string | null, to: string | null) {
@@ -16,10 +16,10 @@ export const ruleTextSchema = ruleTextFormSchema.strict();
 
 export type RuleTextForm = z.input<typeof ruleTextFormSchema>;
 
-export const ruleActionFields = z.object({ selected: goals, from: optionalDate, to: optionalDate });
+const ruleActionFields = z.object({ selected: goals, from: optionalDate, to: optionalDate });
 export type RuleActionForm = z.input<typeof ruleActionFields>;
 
-export function ruleActionFormSchema(action: RuleMajorAction, requiresGoals: boolean) {
+export function ruleActionFormSchema(action: RuleScopeAction, requiresGoals: boolean) {
   return ruleActionFields.superRefine((data, context) => {
     if (action === 'scope' && !validRange(data.from, data.to)) {
       context.addIssue({ code: 'custom', path: ['to'], message: '请填写完整日期区间，结束日期不能早于开始日期。' });
@@ -30,7 +30,7 @@ export function ruleActionFormSchema(action: RuleMajorAction, requiresGoals: boo
   });
 }
 
-export function ruleMajorSchema(action: RuleMajorAction) {
+export function ruleScopeActionSchema(action: RuleScopeAction) {
   if (action === 'scope') {
     return z.strictObject({
       goalIds: goals, dateFrom: z.iso.date().nullable(), dateTo: z.iso.date().nullable(),

@@ -49,3 +49,41 @@
     border-color: var(--color-rules-selected);
   }
 }
+
+.decision-actions {
+  margin-bottom: 12px;
+}
+
+.decision-editor textarea {
+  min-height: 4.5rem;
+  margin: 0;
+  resize: vertical;
+}
+
+.decision-edit-links {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.decision-edit-links li,
+.decision-dependency-option {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.decision-edit-links li {
+  justify-content: space-between;
+}
+
+.decision-edit-links button,
+.decision-dependency-option input {
+  flex: none;
+}
+
+.decision-dependency-options {
+  max-height: 11rem;
+  overflow: auto;
+}

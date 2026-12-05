@@ -1,10 +1,10 @@
 import type { GoalStatus } from '../../goal/types/goal';
 
-export interface RuleReference {
+interface RuleReference {
   id: string;
   name: string | null;
   deleted: boolean;
-  type: 'GOAL' | 'RULE';
+  type: 'GOAL';
 }
 
 export interface RuleScope {
@@ -29,8 +29,11 @@ export interface Rule {
 
 export interface RuleList {
   items: Rule[];
+  total: number;
   statusCounts: { active: number; expired: number; disabled: number };
 }
 
-export type RuleMajorAction = 'scope' | 'enable' | 'disable';
+export type RuleScopeAction = 'scope' | 'enable' | 'disable';
 export type RuleDraft = { goalIds?: string[]; dateFrom?: string | null; dateTo?: string | null };
+
+export const ruleStatusLabels = { ACTIVE: '生效中', EXPIRED: '已过期', DISABLED: '已停用' } as const;
