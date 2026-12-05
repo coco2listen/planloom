@@ -16,10 +16,11 @@ import java.time.LocalDate;
  */
 public record QuickFeedbackVO(
     @NotNull @Valid QuickFeedbackKind kind,
-    @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planItemId,
-    @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String quickFeedbackId,
+    @Pattern(regexp = "^[0-9]{1,19}$") String planItemId,
+    @NotNull @Pattern(regexp = "^[0-9]{1,19}-(TIME_SHORT|TIME_LONG|NOT_NOW)$") String quickFeedbackId,
     @JsonInclude(JsonInclude.Include.ALWAYS) @Min(1) Integer reasonableMinutes,
     @JsonInclude(JsonInclude.Include.ALWAYS) @Valid LocalDate reconsiderDate,
     @NotNull @Min(0L) Long version,
-    @NotNull Boolean voided) {
+    @NotNull Boolean voided,
+    @Pattern(regexp = "^[0-9]{1,19}$") String unplannedActivityId) {
 }

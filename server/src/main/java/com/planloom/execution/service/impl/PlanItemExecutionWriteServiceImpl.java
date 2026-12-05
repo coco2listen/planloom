@@ -64,8 +64,8 @@ public class PlanItemExecutionWriteServiceImpl implements PlanItemExecutionWrite
     }
 
     @Override
-    public DayPlanItemVO setNoteVoided(long id, VersionedActionDTO request, boolean voided) {
-        execution.setPlanItemNoteVoided(id, request, voided);
+    public DayPlanItemVO clearNote(long id) {
+        execution.clearPlanItemNote(id);
         return plans.item(id);
     }
 }

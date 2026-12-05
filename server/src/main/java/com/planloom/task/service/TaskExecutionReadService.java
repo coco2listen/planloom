@@ -29,8 +29,6 @@ public interface TaskExecutionReadService {
 
     public SearchPage search(long taskId, String taskName, TaskExecutionFactSearchDTO query);
 
-    public Map<Long, List<QuickFeedbackVO>> quickFeedback(List<Long> planItemIds);
-
     record HistoryPage(List<RecentExecutionRow> rows, int total, LocalDate nextBefore) {
     }
 
@@ -46,7 +44,7 @@ public interface TaskExecutionReadService {
         Integer estimatedProgress, String executionPosition, String issue, String note, boolean noteVoided,
         Integer reviewRound,
         Long reviewPassConfirmedAt, DispositionKind disposition, LocalDate notBeforeDate,
-        Long dayMillis, List<ExecutionSegment> segments) {
+        Long dayMillis, List<ExecutionSegment> segments, List<QuickFeedbackVO> quickFeedback) {
     }
 
 }

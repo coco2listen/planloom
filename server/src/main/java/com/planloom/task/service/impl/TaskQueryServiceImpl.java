@@ -8,10 +8,8 @@ import com.planloom.execution.model.vo.DispositionVO;
 import com.planloom.task.model.vo.TaskDetailVO.TaskExecutionDayVO;
 import com.planloom.task.model.vo.TaskDetailVO.TaskExecutionEntryVO;
 import com.planloom.common.model.enums.TimeRange;
-import com.planloom.execution.model.enums.SegmentOwnerType;
 import com.planloom.execution.model.enums.SegmentState;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
-import com.planloom.execution.model.vo.QuickFeedbackVO;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
@@ -243,18 +241,14 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     }
 
     private List<TaskExecutionDayVO> recentExecutionDays(List<RecentExecutionRow> history) {
-        List<Long> planIds = history.stream().filter(row -> row.kind() == SegmentOwnerType.PLAN_ITEM)
-            .map(RecentExecutionRow::id).toList();
-        Map<Long, List<QuickFeedbackVO>> feedback = executionFacts.quickFeedback(planIds);
         return history.stream().collect(Collectors.groupingBy(RecentExecutionRow::businessDate,
             LinkedHashMap::new, Collectors.toList())).entrySet().stream()
             .map(day -> new TaskExecutionDayVO(day.getKey(), seconds(day.getValue().getFirst().dayMillis()),
-                day.getValue().stream().map(row -> executionEntry(row, feedback)).toList()))
+                day.getValue().stream().map(TaskQueryServiceImpl::executionEntry).toList()))
             .toList();
     }
 
-    private static TaskExecutionEntryVO executionEntry(RecentExecutionRow row,
-        Map<Long, List<QuickFeedbackVO>> feedback) {
+    private static TaskExecutionEntryVO executionEntry(RecentExecutionRow row) {
         String id = Long.toString(row.id());
         ZoneId zone = ZoneId.of(row.zoneId());
         TimeRange planned = row.plannedStartAt() == null ? null
@@ -262,7 +256,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         return new TaskExecutionEntryVO(row.kind(), id, row.title(), planned, row.executionStatus(),
             seconds(row.durationMillis()), row.estimatedProgress(),
             executionSegments(row),
-            row.kind() == SegmentOwnerType.PLAN_ITEM ? feedback.getOrDefault(row.id(), List.of()) : List.of(),
+            row.quickFeedback(),
             row.executionPosition(), row.issue(),
             row.disposition() == null ? null : new DispositionVO(row.disposition(), row.notBeforeDate()),
             row.note(), row.reviewRound(),
@@ -279,7 +273,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                 row.title(),
                 row.kind(), Long.toString(segment.getId()), at(segment.getStartedAt(), zone),
                 segment.getEndedAt() == null ? SegmentState.RUNNING : SegmentState.ENDED,
-                segment.getVersion(), null, false))
+                0L, null, false))
             .toList();
     }
 

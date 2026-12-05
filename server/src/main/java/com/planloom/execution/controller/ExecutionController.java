@@ -22,6 +22,7 @@ import com.planloom.execution.model.dto.UpdateUnplannedActivityDTO;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
 import com.planloom.execution.model.vo.PlanItemTaskCompletionVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
+import com.planloom.execution.model.enums.QuickFeedbackKind;
 import com.planloom.execution.model.vo.UnplannedActivityVO;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.execution.service.UnplannedActivityDeletionService;
@@ -175,36 +176,12 @@ public class ExecutionController {
         return Result.success(execution.setActivityVoided(recordId(activityId), request, false));
     }
 
-    /**
-     * 作废计划外活动的执行备注。
-     *
-     * @param activityId 计划外活动标识
-     * @param request 归属活动的基准版本
-     * @return 封装包含最新备注状态的计划外活动的成功响应
-     * @throws BusinessException 路径标识无效、活动无效、备注不存在或备注状态、版本不符时
-     */
     @PostMapping("/unplanned-activities/{unplannedActivityId}/note/void")
     public Result<UnplannedActivityVO> voidUnplannedActivityNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
         @Valid @RequestBody VersionedActionDTO request) {
 
-        return Result.success(execution.setActivityNoteVoided(recordId(activityId), request, true));
-    }
-
-    /**
-     * 恢复计划外活动已作废的执行备注。
-     *
-     * @param activityId 计划外活动标识
-     * @param request 归属活动的基准版本
-     * @return 封装包含最新备注状态的计划外活动的成功响应
-     * @throws BusinessException 路径标识无效、活动无效、备注不存在或备注状态、版本不符时
-     */
-    @PostMapping("/unplanned-activities/{unplannedActivityId}/note/restore")
-    public Result<UnplannedActivityVO> restoreUnplannedActivityNote(
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
-        @Valid @RequestBody VersionedActionDTO request) {
-
-        return Result.success(execution.setActivityNoteVoided(recordId(activityId), request, false));
+        return Result.success(execution.clearActivityNote(recordId(activityId)));
     }
 
     /**
@@ -269,36 +246,12 @@ public class ExecutionController {
         return Result.success(planItemExecution.completeWithTask(recordId(planItemId), request));
     }
 
-    /**
-     * 作废计划项的执行备注。
-     *
-     * @param planItemId 正式计划项标识
-     * @param request 执行层基准版本
-     * @return 封装写入后读回的正式计划项的成功响应
-     * @throws BusinessException 路径标识无效、计划项或备注不存在，或备注状态、版本不符时
-     */
     @PostMapping("/plan-items/{planItemId}/execution/note/void")
     public Result<DayPlanItemVO> voidPlanItemNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
         @Valid @RequestBody VersionedActionDTO request) {
 
-        return Result.success(planItemExecution.setNoteVoided(recordId(planItemId), request, true));
-    }
-
-    /**
-     * 恢复计划项已作废的执行备注。
-     *
-     * @param planItemId 正式计划项标识
-     * @param request 执行层基准版本
-     * @return 封装写入后读回的正式计划项的成功响应
-     * @throws BusinessException 路径标识无效、计划项或备注不存在，或备注状态、版本不符时
-     */
-    @PostMapping("/plan-items/{planItemId}/execution/note/restore")
-    public Result<DayPlanItemVO> restorePlanItemNote(
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
-        @Valid @RequestBody VersionedActionDTO request) {
-
-        return Result.success(planItemExecution.setNoteVoided(recordId(planItemId), request, false));
+        return Result.success(planItemExecution.clearNote(recordId(planItemId)));
     }
 
     /**
@@ -433,13 +386,6 @@ public class ExecutionController {
         return Result.success(execution.setSegmentVoided(recordId(segmentId), request, false));
     }
 
-    /**
-     * 添加快捷反馈，并按确认时的版本替换互斥反馈。
-     *
-     * @param planItemId 计划项标识
-     * @param request 反馈内容及替换依据
-     * @return 新建的快捷反馈
-     */
     @PostMapping("/plan-items/{planItemId}/quick-feedback")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<QuickFeedbackVO> createQuickFeedback(
@@ -457,37 +403,16 @@ public class ExecutionController {
      */
     @PatchMapping("/quick-feedback/{quickFeedbackId}")
     public Result<QuickFeedbackVO> updateQuickFeedback(
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String feedbackId,
+        @Pattern(regexp = "^[0-9]{1,19}-(TIME_SHORT|TIME_LONG|NOT_NOW)$") @PathVariable("quickFeedbackId") String feedbackId,
         @Valid @RequestBody UpdateQuickFeedbackDTO request) {
-        return Result.success(execution.updateQuickFeedback(recordId(feedbackId), request));
+        return Result.success(execution.updateQuickFeedback(feedbackOwner(feedbackId), feedbackKind(feedbackId), request));
     }
 
-    /**
-     * 作废快捷反馈。
-     *
-     * @param feedbackId 反馈标识
-     * @param request 基准版本
-     * @return 已作废的快捷反馈
-     */
     @PostMapping("/quick-feedback/{quickFeedbackId}/void")
     public Result<QuickFeedbackVO> voidQuickFeedback(
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String feedbackId,
+        @Pattern(regexp = "^[0-9]{1,19}-(TIME_SHORT|TIME_LONG|NOT_NOW)$") @PathVariable("quickFeedbackId") String feedbackId,
         @Valid @RequestBody VersionedActionDTO request) {
-        return Result.success(execution.setQuickFeedbackVoided(recordId(feedbackId), request, true));
-    }
-
-    /**
-     * 恢复快捷反馈。
-     *
-     * @param feedbackId 反馈标识
-     * @param request 基准版本
-     * @return 恢复后的快捷反馈
-     */
-    @PostMapping("/quick-feedback/{quickFeedbackId}/restore")
-    public Result<QuickFeedbackVO> restoreQuickFeedback(
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String feedbackId,
-        @Valid @RequestBody VersionedActionDTO request) {
-        return Result.success(execution.setQuickFeedbackVoided(recordId(feedbackId), request, false));
+        return Result.success(execution.clearQuickFeedback(feedbackOwner(feedbackId), feedbackKind(feedbackId)));
     }
 
     /**
@@ -534,20 +459,12 @@ public class ExecutionController {
         return Result.success(null);
     }
 
-    /**
-     * 永久删除快捷反馈。
-     *
-     * @param quickFeedbackId 目标标识
-     * @param baseVersion 删除所依据的版本
-     * @return 删除成功或合法重放时的成功响应
-     * @throws BusinessException 数据不存在、版本冲突
-     */
     @DeleteMapping("/quick-feedback/{quickFeedbackId}")
     public Result<Void> deleteQuickFeedback(
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String quickFeedbackId,
+        @Pattern(regexp = "^[0-9]{1,19}-(TIME_SHORT|TIME_LONG|NOT_NOW)$") @PathVariable("quickFeedbackId") String quickFeedbackId,
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion) {
 
-        execution.deleteQuickFeedback(recordId(quickFeedbackId), baseVersion);
+        execution.clearQuickFeedback(feedbackOwner(quickFeedbackId), feedbackKind(quickFeedbackId));
         return Result.success(null);
     }
 
@@ -585,4 +502,35 @@ public class ExecutionController {
         return Result.success(null);
     }
 
+    @PostMapping("/unplanned-activities/{unplannedActivityId}/quick-feedback")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Result<QuickFeedbackVO> createActivityQuickFeedback(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+        @Valid @RequestBody CreateQuickFeedbackDTO request) {
+        return Result.success(execution.createActivityQuickFeedback(recordId(activityId), request));
+    }
+
+    @PatchMapping("/unplanned-activities/{unplannedActivityId}/quick-feedback/{kind}")
+    public Result<QuickFeedbackVO> updateActivityQuickFeedback(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+        @PathVariable("kind") QuickFeedbackKind kind,
+        @Valid @RequestBody UpdateQuickFeedbackDTO request) {
+        return Result.success(execution.updateActivityQuickFeedback(recordId(activityId), kind, request));
+    }
+
+    @DeleteMapping("/unplanned-activities/{unplannedActivityId}/quick-feedback/{kind}")
+    public Result<Void> deleteActivityQuickFeedback(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+        @PathVariable("kind") QuickFeedbackKind kind) {
+        execution.clearActivityQuickFeedback(recordId(activityId), kind);
+        return Result.success(null);
+    }
+
+    private static long feedbackOwner(String feedbackId) {
+        return recordId(feedbackId.substring(0, feedbackId.indexOf('-')));
+    }
+
+    private static QuickFeedbackKind feedbackKind(String feedbackId) {
+        return QuickFeedbackKind.valueOf(feedbackId.substring(feedbackId.indexOf('-') + 1));
+    }
 }
