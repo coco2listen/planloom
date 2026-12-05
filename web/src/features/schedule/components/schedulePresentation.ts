@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { ActivityTagRefVO, ColorKey } from '../types/schedule';
 
-export const weekdays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
 export const colors: Record<ColorKey, string> = {
   study: '学习', review: '复习', practice: '实践', work: '工作', planning: '规划',
   meal: '用餐', exercise: '运动', sleep: '睡眠', rest: '休息', free: '自由',

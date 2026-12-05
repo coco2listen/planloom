@@ -35,23 +35,15 @@ export interface Problem {
     startedAt: string;
     endedAt?: string;
   }[];
-  actualLaunchMode?: 'MANUAL' | 'LOGIN' | 'UNRECOGNIZED' | 'UNKNOWN';
-  launchModeFailure?: {
-    reason: 'PERMISSION_DENIED' | 'WRITE_FAILED' | 'LAUNCHCTL_FAILED' | 'TIMEOUT';
-    path?: { path: string; displayPath: string };
-    actualMode: NonNullable<Problem['actualLaunchMode']>;
-  };
   coverageIssues?: CoverageIssueVO[];
   activityTagReferences?: {
-    weekTemplateSlotCount: number;
-    pendingTemplateSlotCount: number;
+    templateSlotCount: number;
     exceptionDates: string[];
   };
 }
 
 export interface CoverageIssueVO {
-  kind: 'GAP' | 'OVERLAP';
-  weekday?: number;
+  kind: 'GAP' | 'OVERLAP' | 'ZERO_LENGTH' | 'OUTSIDE_DAY';
   businessDate?: string;
   start: string;
   end: string;

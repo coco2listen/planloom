@@ -23,20 +23,12 @@ export interface BusinessDayIntervalVO {
 }
 
 export interface BusinessDaySettingsVO {
-  current: BusinessDayConfigVO;
-  lastSaved: BusinessDayConfigVO;
+  configuration: BusinessDayConfigVO;
   currentBusinessDay: BusinessDayIntervalVO;
   nextBusinessDay: BusinessDayIntervalVO;
-  allowedActions: 'CHANGE'[];
-  blockedActions: [];
 }
 
 export interface UpdateBusinessDaySettingsDTO {
   boundaryTime: string;
   zoneId: string;
-}
-
-export interface BusinessDaySettingsOutcomeVO {
-  outcome: 'IMMEDIATE' | 'SCHEDULED' | 'CANCELLED';
-  effectiveFromDate: string;
 }

@@ -4,7 +4,6 @@ import { snowflakeIdSchema } from '../../../lib/snowflake-id-validation';
 
 export const activityTagNameMax = 200;
 
-const baseVersionSchema = z.int().min(0);
 const clockTimeSchema = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/);
 const slotFields = {
   activityTagId: snowflakeIdSchema,
@@ -16,16 +15,8 @@ const templateSlotSchema = z.object({
   ...slotFields,
 });
 
-export const scheduleTemplateVersionSchema = z.object({
-  versionId: snowflakeIdSchema,
-  effectiveAt: z.iso.datetime(),
-  savedAt: z.iso.datetime(),
-  superseded: z.boolean(),
-});
-
 export const saveScheduleTemplateSchema = z.object({
-  baseSlots: z.array(templateSlotSchema),
-  weekdayOverrides: z.array(z.object({ weekday: z.int().min(1).max(7), slots: z.array(templateSlotSchema) })).max(7),
+  baseSlots: z.array(templateSlotSchema).max(1440),
 });
 
 const exceptionSlotSchema = z.object({
@@ -36,16 +27,7 @@ const exceptionSlotSchema = z.object({
 
 export const createScheduleExceptionSchema = z.object({
   businessDate: z.iso.date(),
-  slots: z.array(exceptionSlotSchema),
-});
-
-export const updateScheduleExceptionSchema = z.object({
-  baseVersion: baseVersionSchema,
-  slots: z.array(exceptionSlotSchema),
-});
-
-export const deleteScheduleExceptionParamsSchema = z.object({
-  baseVersion: baseVersionSchema,
+  slots: z.array(exceptionSlotSchema).max(1440),
 });
 
 const activityTagNameSchema = z.string().min(1).max(activityTagNameMax);
@@ -66,18 +48,14 @@ export const updateActivityTagSchema = z.object({
 });
 
 export const updateScheduleSettingsSchema = z.object({
-  baseVersion: baseVersionSchema,
   focusMinutes: z.int().min(1).optional(),
   restMinutes: z.int().min(0).optional(),
-  requireOnTimeRest: z.boolean().optional(),
   researchAdviceEnabled: z.boolean().optional(),
 });
 
 export const scheduleSettingsSchema = z.object({
-  version: baseVersionSchema,
   focusMinutes: z.int().min(1),
   restMinutes: z.int().min(0),
-  requireOnTimeRest: z.boolean().optional(),
   researchAdviceEnabled: z.boolean(),
 });
 
@@ -86,16 +64,14 @@ export const activityTagSchema = createActivityTagSchema.extend({
   builtinCode: z.string().nullable(),
   colorKey: colorKeySchema.nullable(),
   includeInPlan: z.boolean(),
-  disabledAt: z.iso.datetime().nullable(),
+  disabledAt: z.iso.datetime({ offset: true }).nullable(),
   allowedActions: z.array(z.enum(['UPDATE', 'DISABLE', 'ENABLE'])),
 });
 
 export const scheduleExceptionSchema = z.object({
   exceptionId: snowflakeIdSchema,
-  version: baseVersionSchema,
   businessDate: z.iso.date(),
   changedSlotSummary: z.array(z.string()),
-  effectiveAt: z.iso.datetime({ offset: true }),
   slots: z.array(z.object({})),
   editable: z.boolean(),
 });
