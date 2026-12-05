@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.Version;
 import com.planloom.execution.model.enums.DispositionKind;
 import java.time.LocalDate;
 import lombok.Getter;
@@ -28,7 +27,6 @@ public class Disposition {
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private LocalDate notBeforeDate;
     private Long clearedAt;
-    @Version
     private Long version;
     private Long createdAt;
     private Long updatedAt;

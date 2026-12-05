@@ -11,5 +11,5 @@ import java.time.LocalDate;
  * @since 2026-11-20
  */
 public record AttributionCorrection(@TableId(type = IdType.INPUT) long id, long taskId, LocalDate dateFrom,
-    LocalDate dateTo, long fromGoalId, Long toGoalId, long operationId, long confirmedAt) {
+    LocalDate dateTo, long fromGoalId, Long toGoalId, long confirmedAt) {
 }

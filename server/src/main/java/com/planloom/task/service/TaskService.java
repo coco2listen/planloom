@@ -1,6 +1,5 @@
 package com.planloom.task.service;
 
-import com.planloom.audit.service.AuditService.OperationResult;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.task.model.dto.CreateRootTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
@@ -16,7 +15,6 @@ import com.planloom.task.model.vo.TaskListVO;
 import com.planloom.task.model.vo.TaskVO;
 import java.time.Instant;
 import java.util.List;
-import java.util.function.LongConsumer;
 
 /**
  * 任务创建及列表读取。
@@ -45,10 +43,9 @@ public interface TaskService {
      * 在创建目标的事务中以正式标识写入所有嵌套任务。
      *
      * @param tasks 已解析临时引用的任务
-     * @param operation 目标创建操作记录
      * @param now 同批对象的生效时间
      */
-    public void createNested(List<NestedTask> tasks, long operation, Instant now);
+    public void createNested(List<NestedTask> tasks, Instant now);
 
     /**
      * 读取组合筛选后的平铺任务列表。
@@ -85,7 +82,7 @@ public interface TaskService {
      * @param request 待合并的属性及结构
      * @return 原操作标识及当前任务
      */
-    public OperationResult<TaskVO> update(long id, UpdateTaskDTO request);
+    public TaskVO update(long id, UpdateTaskDTO request);
 
     /**
      * 从 Web 修改任务属性和执行详情。
@@ -94,7 +91,7 @@ public interface TaskService {
      * @param request 待合并的属性
      * @return 原操作标识及当前任务
      */
-    public OperationResult<TaskVO> updateDetails(long id, UpdateTaskDetailsDTO request);
+    public TaskVO updateDetails(long id, UpdateTaskDetailsDTO request);
 
     /**
      * 替换根任务当前归属，并在同一生效时刻更新整棵子树的有效归属区间。
@@ -112,10 +109,9 @@ public interface TaskService {
      * @param id 任务标识
      * @param action 生命周期动作
      * @param request 版本依据
-     * @param mcp 是否为 MCP 渠道
      * @return 当前任务
      */
-    public TaskVO transition(long id, TaskAction action, VersionedActionDTO request, boolean mcp);
+    public TaskVO transition(long id, TaskAction action, VersionedActionDTO request);
 
     /**
      * 验证任务范围修改。
@@ -125,7 +121,7 @@ public interface TaskService {
      * @param now 确认时刻
      * @return 在当前审批事务中以确认操作标识执行的写入
      */
-    public LongConsumer prepareRouteScope(long taskId, UpdateTaskDetailsDTO request, Instant now);
+    public Runnable prepareRouteScope(long taskId, UpdateTaskDetailsDTO request, Instant now);
 
     /**
      * 验证任务取消。
@@ -134,7 +130,7 @@ public interface TaskService {
      * @param now 确认时刻
      * @return 在当前审批事务中以确认操作标识执行的写入
      */
-    public LongConsumer prepareRouteCancellation(long taskId, Instant now);
+    public Runnable prepareRouteCancellation(long taskId, Instant now);
 
     /**
      * 嵌套任务的正式标识及解析后的创建内容。

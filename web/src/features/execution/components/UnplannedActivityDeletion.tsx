@@ -5,7 +5,6 @@ import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { getDayPlan } from '../../dayplan/api/dayplan';
-import { residueLabel } from '../../goal/components/deletion-copy';
 import { deleteUnplannedActivity, previewUnplannedActivityDeletion } from '../api/execution';
 import type { UnplannedActivityDeletionPreviewVO, UnplannedActivityVO } from '../types/execution';
 import './UnplannedActivityDeletion.css';
@@ -60,15 +59,13 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
 
   async function confirm() {
     if (!preview?.result.deletable || disabled || sent.current) return;
-    const { previewBasis } = preview.result;
-    const { version } = preview.activity;
     await send(async () => {
       setError(undefined);
       try {
-        await deleteUnplannedActivity(id, version, previewBasis);
+        await deleteUnplannedActivity(id);
         finish();
       } catch (failure) {
-        if (deletionNeedsPreview(failure, ['VERSION_CONFLICT', 'PREVIEW_OUTDATED', 'ACTIVITY_HAS_REVIEW_PASS', 'RECORD_NOT_VOIDED'])) {
+        if (deletionNeedsPreview(failure, ['ACTIVITY_HAS_REVIEW_PASS', 'RECORD_NOT_VOIDED'])) {
               setOutdated(true);
           await prepare();
         } else {
@@ -134,7 +131,7 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
 }
 
 function DeletionImpact({ preview, name }: { preview: UnplannedActivityDeletionPreviewVO; name: string }) {
-  const { segmentCount, dispositionCount, revokedReviewPassCount, residualTextMatches } = preview;
+  const { segmentCount, dispositionCount, revokedReviewPassCount } = preview;
   return <>
     <section className="activity-deletion-group">
       <h3>将删除</h3>
@@ -144,14 +141,6 @@ function DeletionImpact({ preview, name }: { preview: UnplannedActivityDeletionP
         {dispositionCount > 0 && <li>处置意愿记录 {dispositionCount} 条</li>}
         {revokedReviewPassCount > 0 && <li>已撤销的复习达标 {revokedReviewPassCount} 条</li>}
       </ul>
-    </section>
-    <section className="activity-deletion-residue">
-      <h3>{residualTextMatches.length ? '以下文字提到了该名称，删除后不会自动修改' : '未发现匹配的残留文字'}</h3>
-      {residualTextMatches.map(match => <section className="activity-deletion-group" key={JSON.stringify(match)}>
-        <h3 title={'记录 ' + match.entityId}>{residueLabel(match)}</h3>
-        <p>「{match.snippet}」</p>
-      </section>)}
-      <p className="muted">按名称匹配，可能遗漏简称、旧名称或间接提及。没有匹配不代表没有残留。只读的历史在删除后仍可能显示这些文字。</p>
     </section>
   </>;
 }

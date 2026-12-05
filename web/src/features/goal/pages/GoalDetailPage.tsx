@@ -126,7 +126,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
     const blockedSuggestion = goal.allowedActions.includes('CANCEL') ? '可先取消目标，再归档。'
       : goal.allowedActions.includes('ARCHIVE') ? '可归档此目标。' : undefined;
     menuEntries.push({ id: 'DELETE', label: '删除目标', render: menu =>
-      <GoalDeletionDialog goalId={goalId} target={goalTarget} menu={menu} blockedSuggestion={blockedSuggestion}
+      <GoalDeletionDialog target={goalTarget} menu={menu} blockedSuggestion={blockedSuggestion}
         onDeleted={({ name }) => void onGoalDeleted(name)} /> });
   }
   const routeIsEmpty = phases.length === 0 && milestones.length === 0;
@@ -289,7 +289,7 @@ function MilestoneDetails({ goalId, phases, milestones, onDeleted, onApplied, mi
     entries.push({ id: 'UNDO_ACHIEVEMENT', label: '纠正达成', render: menu => <MilestoneEvidenceActions milestone={milestone} phases={phases} menu={menu} onApplied={onApplied} /> });
   }
   if (milestone.allowedActions.includes('DELETE') || milestone.blockedActions.some(action => action.action === 'DELETE' && action.reason !== 'GOAL_CANCELLED')) {
-    entries.push({ id: 'DELETE', label: '永久删除', render: menu => <GoalDeletionDialog goalId={goalId}
+    entries.push({ id: 'DELETE', label: '永久删除', render: menu => <GoalDeletionDialog
       target={target} onDeleted={onDeleted} menu={menu} /> });
   }
   const triggerId = milestoneTriggerId(milestone.milestoneId);

@@ -1,7 +1,6 @@
 package com.planloom.task.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.task.mapper.TaskGoalLinkMapper;
@@ -28,7 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class TaskRouteAttributionService {
     private final TaskGoalLinkMapper links;
     private final TaskMapper tasks;
-    private final AuditService audit;
 
     /**
      * @param milestoneId 里程碑标识
@@ -53,11 +51,10 @@ public class TaskRouteAttributionService {
      * 改写当前规划中的阶段引用。目标归属未变化，过去投入与有效目标区间无需改写。
      *
      * @param alignments 同事务内计算出的归属明细
-     * @param operation 路线确认操作
      * @param time 路线确认时刻
      */
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
-    public void applyMilestoneMove(List<PhaseAlignment> alignments, long operation, long time) {
+    public void applyMilestoneMove(List<PhaseAlignment> alignments, long time) {
         for (PhaseAlignment alignment : alignments) {
             long taskId = alignment.taskId();
             List<TaskAttributionDTO> before = attributions(taskId);
@@ -71,7 +68,6 @@ public class TaskRouteAttributionService {
                 .eq("id", taskId)
                 .set("version", version)
                 .set("updated_at", time));
-            audit.revision(operation, "TASK", taskId, version, "attributions", before, attributions(taskId));
         }
     }
 

@@ -2,10 +2,8 @@ import { z } from 'zod';
 import { snowflakeIdSchema } from '../../../lib/snowflake-id-validation';
 import type { RuleMajorAction } from '../types/rule';
 
-const version = { baseVersion: z.number().int().nonnegative() };
 const goals = z.array(z.string().regex(/^\d{1,19}$/)).refine(ids => new Set(ids).size === ids.length);
 const optionalDate = z.union([z.literal(''), z.iso.date()]);
-const previewBasis = z.string().regex(/^pv1:[0-9a-f]{64}$/);
 
 function validRange(from: string | null, to: string | null) {
   return from && to ? from <= to : !from && !to;
@@ -32,16 +30,15 @@ export function ruleActionFormSchema(action: RuleMajorAction, requiresGoals: boo
   });
 }
 
-export function ruleMajorSchema(action: RuleMajorAction, apply: boolean) {
-  const basis = apply ? { previewBasis } : {};
+export function ruleMajorSchema(action: RuleMajorAction) {
   if (action === 'scope') {
     return z.strictObject({
-      ...version, ...basis, goalIds: goals, dateFrom: z.iso.date().nullable(), dateTo: z.iso.date().nullable(),
+      goalIds: goals, dateFrom: z.iso.date().nullable(), dateTo: z.iso.date().nullable(),
     }).refine(data => validRange(data.dateFrom, data.dateTo));
   }
   return action === 'enable'
-    ? z.strictObject({ ...version, ...basis, goalIds: goals.refine(ids => ids.length > 0).optional() })
-    : z.strictObject({ ...version, ...basis });
+    ? z.strictObject({ goalIds: goals.refine(ids => ids.length > 0).optional() })
+    : z.strictObject({});
 }
 
 const ruleScopeResponseSchema = z.object({
@@ -53,7 +50,6 @@ const ruleScopeResponseSchema = z.object({
 
 export const ruleResponseSchema = ruleTextFormSchema.extend({
   ruleId: snowflakeIdSchema,
-  version: z.int().nonnegative(),
   status: z.enum(['ACTIVE', 'DISABLED']),
   displayStatus: z.enum(['ACTIVE', 'EXPIRED', 'DISABLED']),
   scope: ruleScopeResponseSchema,

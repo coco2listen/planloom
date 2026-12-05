@@ -74,9 +74,6 @@
     SELECT #{id}, value FROM json_each(#{targets})
   </insert>
 
-  <select id="deleted" resultType="boolean">
-    SELECT EXISTS (SELECT 1 FROM deletion_record WHERE entity_type = 'DECISION' AND entity_id = #{id} AND field_name IS NULL)
-  </select>
     <sql id="deletedTargets">
         SELECT json_extract(value, '$.type'), json_extract(value, '$.id') FROM json_each(#{targets})
     </sql>

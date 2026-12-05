@@ -3,7 +3,6 @@ import type { AttributionCorrectionBase } from '../../../../../local/src/protoco
 type GoalRef = AttributionCorrectionBase['fromGoal'];
 
 export interface AttributionCorrectionPreview extends AttributionCorrectionBase {
-  previewBasis: string;
   affectedSegmentIds?: string[];
   deltas: { goal: GoalRef; month: string; deltaSeconds: number; alreadyCounted: boolean }[];
   globalTotalUnchanged: boolean;

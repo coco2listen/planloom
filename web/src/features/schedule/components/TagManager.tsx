@@ -27,7 +27,7 @@ import type { GridLocation } from './scheduleCellDraft';
 type TagAction =
   | { kind: 'create'; data: CreateActivityTagDTO }
   | { kind: 'update'; tagId: string; data: UpdateActivityTagDTO }
-  | { kind: 'disable' | 'enable'; tagId: string; data: { baseVersion: number } };
+  | { kind: 'disable' | 'enable'; tagId: string };
 
 const tagActionId = (id: string, action: 'edit' | 'disable' | 'enable') => 'schedule-tag-' + id + '-' + action;
 
@@ -53,12 +53,13 @@ export function TagManager({ open, close, onClosed, restoreFocus, reload, page, 
   const [action, setAction] = useState<{ kind: 'disable' | 'enable'; tag: ActivityTagVO }>();
   const [submitted, setSubmitted] = useState<TagAction>();
   const save = useMutation({
+    scope: { id: 'schedule-activity-tags' },
     mutationFn: async (change: TagAction) => {
       switch (change.kind) {
         case 'create': return createActivityTag(change.data);
         case 'update': return updateActivityTag(change.tagId, updateActivityTagSchema.parse(change.data));
-        case 'disable': return disableActivityTag(change.tagId, change.data);
-        case 'enable': return enableActivityTag(change.tagId, change.data);
+        case 'disable': return disableActivityTag(change.tagId);
+        case 'enable': return enableActivityTag(change.tagId);
       }
     },
     onSuccess: (response, change) => {
@@ -70,7 +71,7 @@ export function TagManager({ open, close, onClosed, restoreFocus, reload, page, 
         const data = cached.data.data;
         const exists = data.activityTags.some(tag => tag.activityTagId === saved.activityTagId);
         const activityTags = exists ? data.activityTags.map(tag =>
-          tag.activityTagId === saved.activityTagId && tag.version <= saved.version ? saved : tag)
+          tag.activityTagId === saved.activityTagId ? saved : tag)
           : [...data.activityTags, saved];
         return { ...cached, data: { ...cached.data, data: { ...data, activityTags } } };
       });
@@ -145,7 +146,7 @@ export function TagManager({ open, close, onClosed, restoreFocus, reload, page, 
                 <div className="row justify-end">
                   <Button variant="ghost" size="sm" onClick={() => updateForm(undefined)}>取消</Button>
                   <Button variant={action.kind === 'disable' ? 'destructive' : 'default'} size="sm"
-                    onClick={() => mutate({ kind: action.kind, tagId: tag.activityTagId, data: { baseVersion: tag.version } })}>
+                    onClick={() => mutate({ kind: action.kind, tagId: tag.activityTagId })}>
                     {action.kind === 'disable' ? '确认停用' : '确认恢复启用'}
                   </Button>
                 </div>
@@ -215,11 +216,11 @@ function TagForm({ value, tags, cancel, submit }: {
   return <form className="schedule-tag-inline stack" noValidate onSubmit={form.handleSubmit((values) => {
     const { name, category, colorKey, includeInPlan } = values;
     if (original) {
-      const data: UpdateActivityTagDTO = { baseVersion: original.version };
+      const data: UpdateActivityTagDTO = {};
       if (!original.builtinCode && name !== original.name) data.name = name;
       if (!original.builtinCode && colorKey !== original.colorKey) data.colorKey = colorKey;
       if (category === 'LIFE' && includeInPlan !== original.includeInPlan) data.includeInPlan = includeInPlan;
-      if (Object.keys(data).length > 1) submit({ kind: 'update', tagId: original.activityTagId, data });
+      if (Object.keys(data).length > 0) submit({ kind: 'update', tagId: original.activityTagId, data });
     } else {
       submit({ kind: 'create', data: { name, category, colorKey, ...(category === 'LIFE' ? { includeInPlan } : {}) } });
     }

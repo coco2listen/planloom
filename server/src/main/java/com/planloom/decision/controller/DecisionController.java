@@ -4,7 +4,6 @@ import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.result.Result;
-import com.planloom.config.McpTool;
 import com.planloom.decision.model.dto.CreateDecisionDTO;
 import com.planloom.decision.model.dto.UpdateDecisionDTO;
 import com.planloom.decision.model.enums.DecisionStatus;
@@ -12,7 +11,6 @@ import com.planloom.decision.model.enums.LinkTargetType;
 import com.planloom.decision.model.vo.DecisionListVO;
 import com.planloom.decision.model.vo.DecisionVO;
 import com.planloom.decision.service.DecisionService;
-import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -56,9 +54,6 @@ public class DecisionController {
      * @param query 可选状态及成对的关联对象参数
      * @return 决策列表与计数
      */
-    @McpTool("list_decisions")
-    @Operation(summary = "读取决策",
-        description = "Grouped by status (pending, confirmed, skipped), newest update first within a group.")
     @GetMapping("/decisions")
     public Result<DecisionListVO> listDecisions(
         @RequestParam MultiValueMap<String, String> query) {
@@ -84,9 +79,6 @@ public class DecisionController {
      * @param input 决策内容
      * @return 已保存的当前决策
      */
-    @McpTool(value = "create_decision", mcpOnly = true)
-    @Operation(summary = "创建决策",
-        description = "MCP only. CONFIRMED needs a conclusion; dependencies are checked with recursive CTEs.")
     @PostMapping("/decisions")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<DecisionVO> createDecision(
@@ -102,9 +94,6 @@ public class DecisionController {
      * @param input 需要变更的字段及基准版本
      * @return 已保存的当前决策
      */
-    @McpTool(value = "update_decision", mcpOnly = true)
-    @Operation(summary = "修改决策",
-        description = "MCP only. Status may move freely among the three values; it never confirms a major operation (05 Q11.5).")
     @PatchMapping("/decisions/{decisionId}")
     public Result<DecisionVO> updateDecision(
         @PathVariable String decisionId,

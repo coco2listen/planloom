@@ -1,6 +1,5 @@
 package com.planloom.execution.service;
 
-import com.planloom.audit.service.AuditService.OperationResult;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
@@ -34,7 +33,7 @@ public interface PlanItemExecutionWriteService {
      * @param request 拟写入的处置意愿
      * @return 操作标识与当前正式计划项
      */
-    public OperationResult<DayPlanItemVO> updateDisposition(long id, UpdateDispositionDTO request);
+    public DayPlanItemVO updateDisposition(long id, UpdateDispositionDTO request);
 
     /**
      * 修改计划项执行状态，可在同一事务停止该项绑定的计时，并读回完整的正式计划项。

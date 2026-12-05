@@ -1,124 +1,75 @@
 package com.planloom.rule.service.impl;
 
-import com.planloom.audit.service.AuditService.OperationResult;
-import static com.planloom.rule.service.RuleCoreService.parseId;
-
-import com.planloom.rule.service.RuleService;
-import com.planloom.rule.service.RuleCoreService;
-import com.planloom.audit.model.enums.LastChange;
-import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.FieldEdits;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
+import com.planloom.common.patch.FieldEdits;
 import com.planloom.goal.model.entity.Goal;
-import com.planloom.pendingchange.mapper.PendingChangeMapper;
-import com.planloom.pendingchange.model.enums.PendingChangeTargetType;
-import com.planloom.pendingchange.model.enums.PendingChangeType;
-import com.planloom.pendingchange.model.vo.PendingChangeVO;
-import com.planloom.pendingchange.service.PendingChangeExecutor.Prepared;
-import com.planloom.pendingchange.service.PendingChangeService;
-import com.planloom.pendingchange.service.PendingChangeService.Proposal;
 import com.planloom.rule.mapper.RuleMapper;
-import com.planloom.rule.mapper.RuleMapper.Provenance;
 import com.planloom.rule.mapper.RuleMapper.ReferencedGoal;
 import com.planloom.rule.model.dto.ChangeRuleScopeDTO;
 import com.planloom.rule.model.dto.CreateRuleDTO;
 import com.planloom.rule.model.dto.EnableRuleDTO;
-import com.planloom.rule.model.dto.EnableRuleDraftDTO;
-import com.planloom.rule.model.dto.RuleMajorActionDTO;
-import com.planloom.rule.model.dto.RuleScopeDraftDTO;
 import com.planloom.rule.model.dto.UpdateRuleTextDTO;
 import com.planloom.rule.model.entity.Rule;
 import com.planloom.rule.model.entity.Rule.Status;
 import com.planloom.rule.model.vo.RuleListVO;
 import com.planloom.rule.model.vo.RuleListVO.RuleStatusCountsVO;
-import com.planloom.rule.model.vo.RuleScopePreviewVO;
-import com.planloom.rule.model.vo.RuleStatusPreviewVO;
 import com.planloom.rule.model.vo.RuleVO;
 import com.planloom.rule.model.vo.RuleVO.Action;
 import com.planloom.rule.model.vo.RuleVO.BlockReason;
 import com.planloom.rule.model.vo.RuleVO.DisplayStatus;
 import com.planloom.rule.model.vo.RuleVO.RuleBlockedActionVO;
 import com.planloom.rule.model.vo.RuleWriteOutcomeVO;
-import com.planloom.rule.service.RuleCoreService.Create;
-import com.planloom.rule.service.RuleCoreService.Disable;
-import com.planloom.rule.service.RuleCoreService.Enable;
+import com.planloom.rule.service.RuleCoreService;
 import com.planloom.rule.service.RuleCoreService.Scope;
+import com.planloom.rule.service.RuleService;
 import com.planloom.settings.service.BusinessDayService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
-import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * 规则读取、编辑与 Web 直接操作及 MCP 提议的事务边界。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Service
 @RequiredArgsConstructor
 public class RuleServiceImpl implements RuleService {
-    private static final String CREATE = "createRule";
-    private static final String UPDATE = "updateRuleText";
     private final RuleMapper mapper;
-    private final PendingChangeMapper pendingRows;
     private final RuleCoreService core;
-    private final PendingChangeService pending;
-    private final AuditService audit;
     private final BusinessDayService days;
     private final Clock clock;
     private final ObjectMapper json;
 
     @Override
     @Transactional(readOnly = true)
-    public RuleListVO list(LocalDate date, List<Long> goals, boolean includeDisabled, boolean mcp) {
+    public RuleListVO list(LocalDate date, List<Long> goals, boolean includeDisabled) {
         LocalDate today = days.today();
         List<Rule> rules = mapper.list(date, includeDisabled);
-        List<PendingChangeVO> proposals = date == null ? pending.forRules(mcp) : List.of();
-        List<RuleVO> items = views(rules, proposals, today, date == null ? null : Set.copyOf(goals));
+        List<RuleVO> items = views(rules, today, date == null ? null : Set.copyOf(goals));
         Map<String, Integer> counts = mapper.statusCounts(today).stream()
             .collect(Collectors.toMap(RuleMapper.StatusCount::status, RuleMapper.StatusCount::count));
         return new RuleListVO(items, items.size(), new RuleStatusCountsVO(
-            counts.getOrDefault("ACTIVE", 0), counts.getOrDefault("EXPIRED", 0), counts.getOrDefault("DISABLED", 0)),
-            proposals.stream().filter(change -> change.changeType() == PendingChangeType.RULE_CREATE).toList());
+            counts.getOrDefault("ACTIVE", 0), counts.getOrDefault("EXPIRED", 0), counts.getOrDefault("DISABLED", 0)));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public RuleWriteOutcomeVO create(CreateRuleDTO input) {
         Scope scope = RuleCoreService.scope(input.goalIds(), input.dateFrom(), input.dateTo());
-        Create payload = new Create(input.body(), scope);
         Instant now = clock.instant();
-        Prepared<?> prepared = core.prepareCreate(payload, now);
-        if (scope.dateFrom() == null) {
-            Long supersedes = input.supersedesPendingChangeId() == null ? null
-                : parseId(input.supersedesPendingChangeId(), "supersedesPendingChangeId");
-            return propose(new Proposal(PendingChangeType.RULE_CREATE, PendingChangeTargetType.RULE, null,
-                input.aiNote(), supersedes, CREATE), payload, prepared, now);
-        }
-        if (input.supersedesPendingChangeId() != null) {
-            throw RuleCoreService.invalid("supersedesPendingChangeId", "临时规则直接建立，不能取代待确认变更");
-        }
-        return apply(CREATE, true, prepared, now);
+        long id = core.create(input.body(), scope, now);
+        return RuleWriteOutcomeVO.applied(readRule(id, now));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public OperationResult<RuleVO> update(long id, UpdateRuleTextDTO input, boolean mcp) {
+    public RuleVO update(long id, UpdateRuleTextDTO input) {
         Rule rule = core.require(id);
         if (rule.status() == Status.DISABLED) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.INVALID_STATUS_TRANSITION, "规则已停用，请先恢复");
@@ -127,142 +78,43 @@ public class RuleServiceImpl implements RuleService {
         String body = fields.submit("body", rule.body(), input.body());
         fields.requireSubmitted();
         Instant now = clock.instant();
-        long operation = audit.operation(UPDATE, mcp, now);
         if (fields.changed()) {
-            long version = rule.version() + 1;
             mapper.updateById(new Rule(id, body, rule.dateFrom(), rule.dateTo(), rule.status(), rule.disabledReason(),
-                version, rule.createdAt(), now.toEpochMilli()));
-            fields.revise(audit, operation, RuleCoreService.TYPE, id, version);
+                rule.createdAt(), now.toEpochMilli()));
         }
-        return new OperationResult<>(operation, readRule(id, mcp));
+        return readRule(id, now);
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public RuleScopePreviewVO previewScope(long id, RuleScopeDraftDTO input) {
-        core.checkVersion(core.require(id), input.baseVersion());
+    @Transactional(rollbackFor = Exception.class)
+    public RuleWriteOutcomeVO scope(long id, ChangeRuleScopeDTO input) {
         Scope scope = RuleCoreService.scope(input.goalIds(), input.dateFrom(), input.dateTo());
-        return scopeReferences(() -> core.prepareScope(id, scope, clock.instant())).preview().ruleScopeChange();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public RuleStatusPreviewVO previewDisable(long id, long version) {
-        core.checkVersion(core.require(id), version);
-        return core.prepareDisable(id, clock.instant()).preview().ruleDisable();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public RuleStatusPreviewVO previewEnable(long id, EnableRuleDraftDTO input) {
-        core.checkVersion(core.require(id), input.baseVersion());
-        Enable payload = new Enable(RuleCoreService.parseIds(input.goalIds()));
-        return scopeReferences(() -> core.prepareEnable(id, payload, clock.instant())).preview().ruleEnable();
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public RuleWriteOutcomeVO scope(long id, ChangeRuleScopeDTO input, boolean mcp) {
-        return major(new Major(id, input.baseVersion(), "changeRuleScope", PendingChangeType.RULE_SCOPE_CHANGE,
-            mcp, input.previewBasis(), input.aiNote(), input.supersedesPendingChangeId()),
-            () -> RuleCoreService.scope(input.goalIds(), input.dateFrom(), input.dateTo()), core::prepareScope);
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public RuleWriteOutcomeVO disable(long id, RuleMajorActionDTO input, boolean mcp) {
-        return major(new Major(id, input.baseVersion(), "disableRule", PendingChangeType.RULE_DISABLE,
-            mcp, input.previewBasis(), input.aiNote(), input.supersedesPendingChangeId()),
-            Disable::new, (target, payload, now) -> core.prepareDisable(target, now));
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public RuleWriteOutcomeVO enable(long id, EnableRuleDTO input, boolean mcp) {
-        return major(new Major(id, input.baseVersion(), "enableRule", PendingChangeType.RULE_ENABLE,
-            mcp, input.previewBasis(), input.aiNote(), input.supersedesPendingChangeId()),
-            () -> new Enable(RuleCoreService.parseIds(input.goalIds())), core::prepareEnable);
-    }
-
-    private <T extends Record> RuleWriteOutcomeVO major(Major action, Supplier<T> request,
-        Preparation<T> preparation) {
-        String basis = channelBasis(action);
-        core.checkVersion(core.require(action.id()), action.version());
-        T payload = request.get();
         Instant now = clock.instant();
-        Prepared<?> prepared = scopeReferences(() -> preparation.prepare(action.id(), payload, now));
-        if (action.mcp()) {
-            Long replace =
-                present(action.supersedes()) ? parseId(action.supersedes().get(), "supersedesPendingChangeId")
-                    : null;
-            String note = present(action.note()) ? action.note().get() : null;
-            return propose(new Proposal(action.type(), PendingChangeTargetType.RULE, action.id(), note, replace,
-                action.operation()), payload, prepared, now);
-        }
-        if (!prepared.preview().previewBasis().equals(basis)) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.PREVIEW_OUTDATED, "规则预览已过期，请重新预览");
-        }
-        return apply(action.operation(), false, prepared, now);
+        core.changeScope(id, scope, now);
+        return RuleWriteOutcomeVO.applied(readRule(id, now));
     }
 
-    private static <T> T scopeReferences(Supplier<T> prepare) {
-        try {
-            return prepare.get();
-        } catch (BusinessException error) {
-            if (error.problem().getCode() == ProblemCode.REFERENCE_INVALID) {
-                throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.RULE_SCOPE_INVALID,
-                    error.getMessage());
-            }
-            throw error;
-        }
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public RuleWriteOutcomeVO disable(long id) {
+        Instant now = clock.instant();
+        core.disable(id, now);
+        return RuleWriteOutcomeVO.applied(readRule(id, now));
     }
 
-    private static String channelBasis(Major action) {
-        if (action.mcp()) {
-            if (present(action.basis())) {
-                throw RuleCoreService.invalid("previewBasis", "MCP 提议不能提交 Web 预览依据");
-            }
-            if (present(action.note()) && action.note().get() == null) {
-                throw RuleCoreService.invalid("aiNote", "AI 说明不能是 null");
-            }
-            if (present(action.supersedes()) && action.supersedes().get() == null) {
-                throw RuleCoreService.invalid("supersedesPendingChangeId", "取代标识不能是 null");
-            }
-            return null;
-        }
-        if (present(action.note())) {
-            throw RuleCoreService.invalid("aiNote", "Web 不能提交 AI 说明");
-        }
-        if (present(action.supersedes())) {
-            throw RuleCoreService.invalid("supersedesPendingChangeId", "Web 不能取代待确认变更");
-        }
-        if (!present(action.basis()) || action.basis().get() == null) {
-            throw RuleCoreService.invalid("previewBasis", "必须先预览规则改动");
-        }
-        return action.basis().get();
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public RuleWriteOutcomeVO enable(long id, EnableRuleDTO input) {
+        Instant now = clock.instant();
+        core.enable(id, RuleCoreService.parseIds(input.goalIds()), now);
+        return RuleWriteOutcomeVO.applied(readRule(id, now));
     }
 
-    private static boolean present(JsonNullable<?> value) {
-        return value != null && value.isPresent();
+    private RuleVO readRule(long id, Instant now) {
+        return views(List.of(core.require(id)), days.currentDate(now), null).getFirst();
     }
 
-    private RuleWriteOutcomeVO propose(Proposal proposal, Record payload, Prepared<?> prepared,
-        Instant now) {
-        return RuleWriteOutcomeVO.proposed(pending.propose(proposal, payload, prepared, now));
-    }
-
-    private RuleWriteOutcomeVO apply(String name, boolean mcp, Prepared<?> prepared, Instant now) {
-        long operation = audit.operation(name, mcp, now);
-        long id = prepared.execution().apply(operation);
-        return RuleWriteOutcomeVO.applied(readRule(id, mcp));
-    }
-
-    private RuleVO readRule(long id, boolean mcp) {
-        return views(List.of(core.require(id)), pending.forRules(mcp), days.today(), null).getFirst();
-    }
-
-    private List<RuleVO> views(List<Rule> rules, List<PendingChangeVO> proposals, LocalDate today,
-        Set<Long> planningGoals) {
+    private List<RuleVO> views(List<Rule> rules, LocalDate today, Set<Long> planningGoals) {
         if (rules.isEmpty()) {
             return List.of();
         }
@@ -270,7 +122,7 @@ public class RuleServiceImpl implements RuleService {
         Map<Long, List<ReferencedGoal>> goals = mapper.scopeGoals(ids).stream().collect(
             Collectors.groupingBy(RuleMapper.RuleGoal::ruleId,
                 Collectors.mapping(
-                    goal -> new ReferencedGoal(goal.goalId(), goal.name(), goal.status(), goal.version()),
+                    goal -> new ReferencedGoal(goal.goalId(), goal.name(), goal.status()),
                     Collectors.toList())));
         List<Rule> included = planningGoals == null ? rules : rules.stream().filter(rule -> {
             List<ReferencedGoal> scope = goals.getOrDefault(rule.id(), List.of());
@@ -280,30 +132,11 @@ public class RuleServiceImpl implements RuleService {
             return scope.stream().filter(item -> item.status() != Goal.Status.CANCELLED)
                 .anyMatch(item -> planningGoals.isEmpty() || planningGoals.contains(item.goalId()));
         }).toList();
-        if (included.isEmpty()) {
-            return List.of();
-        }
-        Map<Long, Provenance> provenance = mapper.provenance(json.writeValueAsString(included.stream()
-            .map(Rule::id).toList())).stream().collect(Collectors.toMap(Provenance::ruleId, Function.identity()));
-        Set<Long> operations = provenance.values().stream()
-            .flatMap(item -> Stream.of(item.operationId(), item.disabledOperationId())).filter(Objects::nonNull)
-            .collect(Collectors.toSet());
-        Map<Long, LastChange> sources = audit.sources(operations);
-        Set<Long> fromProposal = operations.isEmpty() ? Set.of()
-            : Set.copyOf(pendingRows.appliedOperations(json.writeValueAsString(operations)));
-        Map<String, List<PendingChangeVO>> byRule = proposals.stream()
-            .filter(change -> change.target().id() != null)
-            .collect(Collectors.groupingBy(change -> change.target().id()));
-        return included.stream().map(rule -> {
-            String id = Long.toString(rule.id());
-            Provenance source = provenance.get(rule.id());
-            return view(rule, today, goals.getOrDefault(rule.id(), List.of()), source, sources,
-                source != null && fromProposal.contains(source.operationId()), byRule.getOrDefault(id, List.of()));
-        }).toList();
+        return included.stream().map(rule -> view(rule, today, goals.getOrDefault(rule.id(), List.of())))
+            .toList();
     }
 
-    private static RuleVO view(Rule rule, LocalDate today, List<ReferencedGoal> goals, Provenance source,
-        Map<Long, LastChange> sources, boolean fromProposal, List<PendingChangeVO> proposals) {
+    private static RuleVO view(Rule rule, LocalDate today, List<ReferencedGoal> goals) {
         boolean disabled = rule.status() == Status.DISABLED;
         boolean expired = rule.dateTo() != null && rule.dateTo().isBefore(today);
         DisplayStatus display =
@@ -311,39 +144,14 @@ public class RuleServiceImpl implements RuleService {
         List<Action> allowed = disabled ? List.of(Action.ENABLE) : List.of(Action.UPDATE_TEXT, Action.CHANGE_SCOPE,
             Action.DISABLE);
         List<RuleBlockedActionVO> blocked = disabled ? allowedWhileEnabled() : List.of();
-        LastChange disabledSource = source == null || source.disabledOperationId() == null ? null
-            : sources.get(source.disabledOperationId());
-        Instant disabledAt = disabled
-            ? (disabledSource == null ? Instant.ofEpochMilli(rule.updatedAt()) : disabledSource.changedAt().toInstant())
-            : null;
-        LastChange change = source == null ? new LastChange(
-            Instant.ofEpochMilli(rule.updatedAt()).atOffset(java.time.ZoneOffset.UTC),
-            com.planloom.audit.model.enums.OperationChannel.SYSTEM, null) : sources.get(source.operationId());
-        return new RuleVO(Long.toString(rule.id()), rule.version(), rule.body(), rule.status(), display,
-            rule.disabledReason(), disabledAt, RuleCoreService.viewScope(rule, goals), change,
-            fromProposal, proposals, allowed, blocked);
+        Instant disabledAt = disabled ? Instant.ofEpochMilli(rule.updatedAt()) : null;
+        return new RuleVO(Long.toString(rule.id()), rule.body(), rule.status(), display, rule.disabledReason(),
+            disabledAt, RuleCoreService.viewScope(rule, goals), allowed, blocked);
     }
 
     private static List<RuleBlockedActionVO> allowedWhileEnabled() {
         return List.of(new RuleBlockedActionVO(Action.UPDATE_TEXT, BlockReason.RULE_DISABLED),
             new RuleBlockedActionVO(Action.CHANGE_SCOPE, BlockReason.RULE_DISABLED),
             new RuleBlockedActionVO(Action.DISABLE, BlockReason.RULE_DISABLED));
-    }
-
-    private record Major(long id, long version, String operation, PendingChangeType type, boolean mcp,
-        JsonNullable<String> basis, JsonNullable<String> note, JsonNullable<String> supersedes) {
-    }
-
-    @FunctionalInterface
-    private interface Preparation<T> {
-        /**
-         * 根据已提交参数计算变更影响。
-         *
-         * @param id 规则标识
-         * @param payload 已验证的提交参数
-         * @param now 本次操作时刻
-         * @return 预览和执行方案
-         */
-        Prepared<?> prepare(long id, T payload, Instant now);
     }
 }

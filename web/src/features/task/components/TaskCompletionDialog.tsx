@@ -134,16 +134,16 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
     if (!preview.data) return;
     const { version, completion, undo: reversal } = preview.data;
     if (plan && completion) {
-      const body = { baseVersion: plan.version, taskBaseVersion: version, taskPreviewBasis: completion.previewBasis,
+      const body = { baseVersion: plan.version, taskBaseVersion: version,
         stopRunningSegmentId: plan.stopRunningSegmentId };
       return () => completePlanItemWithTask(plan.itemId, body);
     }
     if (reversal) {
-      const body = { baseVersion: version, previewBasis: reversal.previewBasis };
+      const body = { baseVersion: version };
       return () => undoTaskCompletion(taskId, body);
     }
     if (completion) {
-      const body = { baseVersion: version, previewBasis: completion.previewBasis };
+      const body = { baseVersion: version };
       return () => completeTask(taskId, body);
     }
   }

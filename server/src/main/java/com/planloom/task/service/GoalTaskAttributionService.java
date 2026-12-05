@@ -51,11 +51,10 @@ public interface GoalTaskAttributionService {
      * @param goalId 待删除的目标
      * @param exclusive 要标记删除的专属任务及其后代
      * @param shared 仅需更新当前归属的共享根任务
-     * @param operation 删除操作
      * @param now 操作时刻
      */
     public void deleteForGoal(long goalId, List<AffectedTask> exclusive, List<AffectedTask> shared,
-        long operation, Instant now);
+        Instant now);
 
     /** 删除目标会改变当前归属的任务。 */
     public record AffectedTask(long id, String name, long version, List<TaskGoalLink> links) {

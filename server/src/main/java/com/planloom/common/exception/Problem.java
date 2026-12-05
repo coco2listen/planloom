@@ -29,7 +29,6 @@ public final class Problem {
     private final ProblemCode code;
     private List<FieldError> fieldErrors;
     private GraphViolation graphViolation;
-    private VersionConflict versionConflict;
     private List<SegmentConflict> segmentConflicts;
     private List<SchedulingConflictVO> schedulingConflicts;
     private List<ExecutionFact> executionFacts;
@@ -41,7 +40,6 @@ public final class Problem {
     private List<DeletionBlockerVO> deletionBlockers;
     private String goalStatus;
     private String currentStatus;
-    private String existingPendingChangeId;
     private List<CoverageIssueVO> coverageIssues;
     private String existingScheduleExceptionId;
     private ProblemActivityTagReferences activityTagReferences;

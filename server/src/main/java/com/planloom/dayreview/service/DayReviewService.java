@@ -14,8 +14,7 @@ public interface DayReviewService {
      * 读取所选业务日期的正式计划及执行事实。
      *
      * @param date 业务日期
-     * @param mcp 是否为 MCP 请求
      * @return 复盘聚合数据，未来日期可由业务日状态识别
      */
-    public DayReviewVO review(LocalDate date, boolean mcp);
+    public DayReviewVO review(LocalDate date);
 }

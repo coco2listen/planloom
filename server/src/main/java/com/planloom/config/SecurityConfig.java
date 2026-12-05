@@ -21,9 +21,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {
-    public static boolean isMcp(HttpServletRequest request) {
-        return false;
-    }
 
     @Bean
     WebServerFactoryCustomizer<ConfigurableServletWebServerFactory> loopbackListener() {

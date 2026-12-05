@@ -4,14 +4,12 @@ import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.result.Result;
-import com.planloom.config.McpTool;
 import com.planloom.stats.model.dto.StatsQueryDTO;
 import com.planloom.stats.model.enums.StatsDimension;
 import com.planloom.stats.model.enums.StatsPeriod;
 import com.planloom.stats.model.vo.StatsVO;
 import com.planloom.stats.model.enums.StatsFilterKind;
 import com.planloom.stats.service.StatsService;
-import io.swagger.v3.oas.annotations.Operation;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -50,15 +48,6 @@ public class StatsController {
      * @return 统计页面的数据
      * @throws BusinessException 参数不合法或引用的对象不存在
      */
-    @McpTool("get_stats")
-    @Operation(summary = "读取统计页面聚合数据", description = "Stats page aggregate shared by Web and MCP (ticket 51 Q1). "
-        + "Computed in one read-only transaction with one server \"now\"; no write side effects, no cache or stored "
-        + "statistics. The period containing anchor is used as a whole; the current period counts valid facts up to "
-        + "the current business date only. filter narrows measures, buckets and trend; breakdown always covers the "
-        + "whole dimension (Q2). Unfinished segments are never counted (Q8). Every parameter may be omitted: "
-        + "period MONTH, anchor the current business date, dimension GOAL, filter ALL; dynamic defaults use the same "
-        + "server now as the rest of the read. A present but invalid parameter is an error, never silently replaced "
-        + "by its default (ticket 51 round 3).")
     @GetMapping("/stats")
     public Result<StatsVO> getStats(
         @RequestParam(required = false) String period,

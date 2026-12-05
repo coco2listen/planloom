@@ -2,11 +2,9 @@ package com.planloom.decision.service.impl;
 
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.FieldEdits;
+import com.planloom.common.patch.FieldEdits;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
-import com.planloom.common.exception.FieldValue;
 import com.planloom.common.exception.GraphViolation;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
@@ -56,25 +54,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class DecisionServiceImpl implements DecisionService {
-    /** 审计资源类型。 */
-    private static final String TYPE = "DECISION";
-    /** 创建操作标识。 */
-    private static final String CREATE = "createDecision";
-    /** 更新操作标识。 */
-    private static final String UPDATE = "updateDecision";
     /** 关联集合的逻辑字段名。 */
     private static final String LINKS = "links";
     /** 依赖集合的逻辑字段名。 */
     private static final String DEPENDS_ON = "dependsOn";
-    /** MCP 提交的依赖集合字段名。 */
-    private static final String DEPENDENCY_IDS = "dependsOnDecisionIds";
     /** 关联集合规范顺序与读取时一致。 */
     private static final Comparator<Link> LINK_ORDER = Comparator
         .comparing((Link link) -> link.type().name()).thenComparingLong(Link::id);
 
     private final DecisionMapper mapper;
     private final ObjectMapper json;
-    private final AuditService audit;
     private final IdentifierGenerator identifiers;
     private final Clock clock;
 
@@ -105,14 +94,6 @@ public class DecisionServiceImpl implements DecisionService {
         replaceLinks(id, links);
         replaceDependencies(id, dependencies);
 
-        long operation = audit.operation(CREATE, true, now);
-        FieldEdits fields = new FieldEdits();
-        fields.submit("question", null, input.question());
-        fields.submit("conclusion", null, input.conclusion());
-        fields.submit("status", null, input.status());
-        submitLinks(fields, null, links);
-        submitDependencies(fields, null, dependencies);
-        fields.revise(audit, operation, TYPE, id, 0);
         return read(id);
     }
 
@@ -126,11 +107,10 @@ public class DecisionServiceImpl implements DecisionService {
         DecisionStatus status = fields.submit("status", current.status(), input.status());
         List<Link> links = editLinks(id, input.links(), fields);
         List<Long> dependencies = editDependencies(id, input.dependsOnDecisionIds(), fields);
-        fields.check(audit, TYPE, id, current.version(), input.baseVersion());
+        fields.requireSubmitted();
         requireConclusion(status, conclusion);
 
         Instant now = clock.instant();
-        long operation = audit.operation(UPDATE, true, now);
         if (fields.changed()) {
             long version = current.version() + 1;
             mapper.update(Wrappers.<Decision>update().eq("id", id).set("question", question)
@@ -143,7 +123,6 @@ public class DecisionServiceImpl implements DecisionService {
                 validateDependencies(id, dependencies);
                 replaceDependencies(id, dependencies);
             }
-            fields.revise(audit, operation, TYPE, id, version);
         }
         return read(id);
     }
@@ -157,13 +136,13 @@ public class DecisionServiceImpl implements DecisionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public void unlinkDeletedTarget(LinkTargetType type, long id, long operation, Instant now) {
-        unlinkDeletedTargets(Set.of(new DeletedTarget(type, id)), operation, now);
+    public void unlinkDeletedTarget(LinkTargetType type, long id, Instant now) {
+        unlinkDeletedTargets(Set.of(new DeletedTarget(type, id)), now);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public void unlinkDeletedTargets(Set<DeletedTarget> targets, long operation, Instant now) {
+    public void unlinkDeletedTargets(Set<DeletedTarget> targets, Instant now) {
         List<Long> decisions = linkedDecisions(targets).values().stream().flatMap(List::stream)
             .distinct().sorted().toList();
         if (decisions.isEmpty()) {
@@ -180,12 +159,7 @@ public class DecisionServiceImpl implements DecisionService {
             long version = decision.version() + 1;
             mapper.update(Wrappers.<Decision>update().eq("id", decision.id())
                 .set("version", version).set("updated_at", now.toEpochMilli()));
-            audit.revision(operation, TYPE, decision.id(), version, LINKS, linkKeys(before), linkKeys(after));
         }
-    }
-
-    private static List<DecisionLinkDTO> linkKeys(List<Link> links) {
-        return links.stream().map(link -> new DecisionLinkDTO(link.type(), Long.toString(link.id()))).toList();
     }
 
     private List<Link> editLinks(long id, List<DecisionLinkDTO> input, FieldEdits fields) {
@@ -207,28 +181,11 @@ public class DecisionServiceImpl implements DecisionService {
     }
 
     private List<Link> submitLinks(FieldEdits fields, List<Link> before, List<Link> after) {
-        return fields.submitNullable(LINKS, before, JsonNullable.of(after), this::linkValues,
-            DecisionServiceImpl::linkKeys);
+        return fields.submitNullable(LINKS, before, JsonNullable.of(after));
     }
 
     private List<Long> submitDependencies(FieldEdits fields, List<Long> before, List<Long> after) {
-        return fields.submitNullable(DEPENDS_ON, before, JsonNullable.of(after), this::dependencyValues,
-            ids -> ids.stream().map(String::valueOf).toList());
-    }
-
-    private FieldValue linkValues(List<Link> links) {
-        Map<Link, String> names = names(links);
-        return FieldValue.references(links.stream()
-            .map(link -> ref(RefTargetType.valueOf(link.type().name()), link.id(), names.get(link))).toList());
-    }
-
-    private FieldValue dependencyValues(List<Long> dependencies) {
-        Map<Long, String> questions = HashMap.newHashMap(dependencies.size());
-        for (Decision decision : referencedDecisions(dependencies)) {
-            questions.put(decision.id(), decision.question());
-        }
-        return FieldValue.references(dependencies.stream()
-            .map(id -> ref(RefTargetType.DECISION, id, questions.get(id))).toList());
+        return fields.submitNullable(DEPENDS_ON, before, JsonNullable.of(after));
     }
 
     private static PreviewRefVO ref(RefTargetType type, long id, String name) {
@@ -282,9 +239,6 @@ public class DecisionServiceImpl implements DecisionService {
     private Decision requireDecision(long id) {
         Decision decision = mapper.selectById(id);
         if (decision == null) {
-            if (mapper.deleted(id)) {
-                throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "决策已删除");
-            }
             throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "决策不存在");
         }
         return decision;

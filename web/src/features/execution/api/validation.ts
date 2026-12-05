@@ -60,7 +60,6 @@ export const recordActivityResultSchema = z.object({
   stopRunningSegmentId: snowflakeIdSchema.optional(),
   taskCompletion: z.object({
     baseVersion,
-    previewBasis: z.string().regex(/^pv1:[0-9a-f]{64}$/),
   }).optional(),
 });
 

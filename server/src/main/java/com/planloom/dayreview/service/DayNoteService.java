@@ -1,6 +1,5 @@
 package com.planloom.dayreview.service;
 
-import com.planloom.common.exception.BusinessException;
 import com.planloom.dayreview.model.dto.UpdateDayNoteDTO;
 import com.planloom.dayreview.model.enums.DayNoteKind;
 import com.planloom.dayreview.model.vo.DayNoteVO;
@@ -40,9 +39,8 @@ public interface DayNoteService {
      *
      * @param date 业务日期
      * @param change 备注种类及正文
-     * @param mcp 是否由 MCP 调用
      * @return 当前有效正文及更新时间
      * @throws BusinessException 未来日期填写事实或经验
      */
-    public DayNoteVO update(LocalDate date, UpdateDayNoteDTO change, boolean mcp);
+    public DayNoteVO update(LocalDate date, UpdateDayNoteDTO change);
 }

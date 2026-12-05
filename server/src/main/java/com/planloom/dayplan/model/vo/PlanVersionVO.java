@@ -1,11 +1,9 @@
 package com.planloom.dayplan.model.vo;
 
-import com.planloom.audit.model.enums.LastChange;
 import com.planloom.dayplan.model.enums.PlanVersionOrigin;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import java.util.List;
 
 /**
@@ -15,7 +13,6 @@ import java.util.List;
  * @since 2026-11-20
  */
 public record PlanVersionVO(
-    @NotNull @Valid LastChange change,
     @NotNull List<@Valid PlanVersionChangeVO> changes,
     @Valid PlanVersionDraftOriginVO draftOrigin,
     @NotNull Boolean isCurrent,
@@ -23,6 +20,5 @@ public record PlanVersionVO(
     @NotNull @Min(0) Integer itemCount,
     @NotNull List<@Valid PlanVersionItemVO> items,
     @NotNull @Valid PlanVersionOrigin origin,
-    @NotNull @Min(1) Integer versionNo,
-    @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String operationId) {
+    @NotNull @Min(1) Integer versionNo) {
 }

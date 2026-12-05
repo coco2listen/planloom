@@ -15,7 +15,7 @@ import java.time.LocalDate;
 public record Rule(@TableId(type = IdType.INPUT) long id, String body,
     @TableField(updateStrategy = FieldStrategy.ALWAYS) LocalDate dateFrom,
     @TableField(updateStrategy = FieldStrategy.ALWAYS) LocalDate dateTo, Status status,
-    @TableField(updateStrategy = FieldStrategy.ALWAYS) DisabledReason disabledReason, long version,
+    @TableField(updateStrategy = FieldStrategy.ALWAYS) DisabledReason disabledReason,
     @TableField(updateStrategy = FieldStrategy.NEVER) long createdAt, long updatedAt) {
     /**
      * 规则的持久化启停状态。

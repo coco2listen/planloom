@@ -4,7 +4,6 @@ import { useRef, useState, type FormEvent } from 'react';
 import { BusinessDatePicker } from '../../../components/common/BusinessDatePicker';
 import { Feedback } from '../../../components/common/Feedback';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
-import { ProblemError } from '../../../lib/http';
 import { useListGoals } from '../../goal/api/goals';
 import { investment } from '../../goal/pages/goal-display';
 import { useCurrentBusinessDate } from '../../settings/api/app-shell';
@@ -67,7 +66,7 @@ function CorrectionForm({ data, submitting, close, onApplied }: {
   const disconnected = useServiceUnavailable();
   const goals = useListGoals({ status: 'all', includeArchived: true, sort: 'NAME' });
   const scope = fromValid && toValid ? attributionScope.safeParse({
-    ...draft, baseVersion: task.version, toGoalId: draft.toGoalId === 'none' ? null : draft.toGoalId,
+    ...draft, toGoalId: draft.toGoalId === 'none' ? null : draft.toGoalId,
   }).data : undefined;
   const preview = useAttributionCorrectionPreview(task.taskId, scope);
   const initialDates = useRef({ from: draft.dateFrom, to: draft.dateTo });
@@ -89,14 +88,10 @@ function CorrectionForm({ data, submitting, close, onApplied }: {
     setSaving(true);
     setError(undefined);
     try {
-      const input = { ...scope, previewBasis: preview.data.previewBasis };
-      await correctTaskAttribution(task.taskId, input);
+      await correctTaskAttribution(task.taskId, scope);
       onApplied();
     } catch (failure) {
       setError(failure);
-      if (failure instanceof ProblemError && failure.problem.code === 'PREVIEW_OUTDATED') {
-        await preview.refetch();
-      }
     } finally {
       submitting.current = false;
       setSaving(false);

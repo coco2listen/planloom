@@ -1,6 +1,5 @@
 package com.planloom.task.service;
 
-import com.planloom.common.exception.BusinessException;
 import com.planloom.task.model.dto.UpdateTaskNoteDTO;
 import com.planloom.task.model.vo.TaskNoteVO;
 import com.planloom.task.model.vo.TaskNotesVO;
@@ -28,9 +27,8 @@ public interface TaskNoteService {
      *
      * @param taskId 任务标识
      * @param change 备注范围、种类和正文
-     * @param mcp 是否由 MCP 调用
      * @return 当前有效的正文与更新时间
      * @throws BusinessException 任务不存在、已删除或阶段名称无效
      */
-    public TaskNoteVO update(long taskId, UpdateTaskNoteDTO change, boolean mcp);
+    public TaskNoteVO update(long taskId, UpdateTaskNoteDTO change);
 }

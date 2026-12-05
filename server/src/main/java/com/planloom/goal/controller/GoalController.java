@@ -1,9 +1,6 @@
 package com.planloom.goal.controller;
 
-import com.planloom.common.exception.BusinessException;
 import com.planloom.common.result.Result;
-import com.planloom.config.McpTool;
-import com.planloom.config.SecurityConfig;
 import com.planloom.goal.model.dto.CreateGoalDTO;
 import com.planloom.goal.model.dto.GoalListQueryDTO;
 import com.planloom.goal.model.dto.GoalListQueryDTO.Deadline;
@@ -14,8 +11,6 @@ import com.planloom.goal.model.vo.GoalCreatedVO;
 import com.planloom.goal.model.vo.GoalDetailVO;
 import com.planloom.goal.model.vo.GoalListVO;
 import com.planloom.goal.service.GoalService;
-import io.swagger.v3.oas.annotations.Operation;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
@@ -38,39 +33,15 @@ import static com.planloom.common.web.ListQueryParameters.enumValue;
 import static com.planloom.common.web.ListQueryParameters.enumList;
 import static com.planloom.common.web.ListQueryParameters.invalid;
 
-/**
- * 目标的双渠道读取和 MCP 创建。
- *
- * @author silas
- * @since 2026-11-20
- */
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class GoalController {
-    /** 名称搜索文本的最大长度。 */
     private static final int MAX_QUERY_LENGTH = 200;
-    /** 归档开关开启的查询值。 */
     private static final String INCLUDE_ARCHIVED = "true";
-    /** 归档开关关闭的查询值。 */
     private static final String EXCLUDE_ARCHIVED = "false";
-    /** 业务日期的固定格式。 */
-
     private final GoalService goals;
 
-    /**
-     * 经 MCP 创建目标和初始路线。
-     *
-     * @param input 目标、阶段及里程碑
-     * @return 目标详情和正式标识映射
-     * @throws BusinessException 引用或阶段图约束失败时
-     */
-    @McpTool(value = "create_goal", mcpOnly = true)
-    @Operation(summary = "创建目标及其规划结构",
-        description = "MCP only. Creates the goal with optional phases, milestones and tasks in one transaction using "
-            + "request-scoped clientRef (ticket 49 Q15). Each batched root task requires an attribution to the new "
-            + "goal. Subtasks inherit the attribution of their final root. Existing tasks may only be referenced as "
-            + "parents or dependency targets. Validation failure rolls back the entire creation.")
     @PostMapping("/goals")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<GoalCreatedVO> createGoal(
@@ -79,39 +50,17 @@ public class GoalController {
         return Result.success(goals.create(input));
     }
 
-    /**
-     * 读取当前调用渠道可用的目标详情。
-     *
-     * @param goalId 目标标识
-     * @param request 当前 HTTP 请求，用于识别调用渠道
-     * @return 目标详情与进度
-     * @throws BusinessException 标识无效或目标不存在时
-     */
-    @McpTool("get_goal_detail")
-    @Operation(summary = "读取目标详情页聚合数据",
-        description = "Goal detail page aggregate. Full change history is read separately through the audit module. allowedActions follows the calling channel.")
     @GetMapping("/goals/{goalId}")
     public Result<GoalDetailVO> getGoalDetail(
-        @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
-        HttpServletRequest request) {
+        @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId) {
 
         try {
-            return Result.success(goals.detail(Long.parseLong(goalId), SecurityConfig.isMcp(request)));
+            return Result.success(goals.detail(Long.parseLong(goalId)));
         } catch (NumberFormatException error) {
             throw invalid("goalId");
         }
     }
 
-    /**
-     * 筛选并排序目标列表。
-     *
-     * @param query HTTP 查询参数
-     * @return 组合筛选后的目标列表
-     * @throws BusinessException 筛选或排序参数无效时
-     */
-    @McpTool("list_goals")
-    @Operation(summary = "读取目标列表",
-        description = "Goal list with filters (OR within a dimension, AND across). Sorted, then by goal id for stability; items missing the sort field go last. Not paged.")
     @GetMapping("/goals")
     public Result<GoalListVO> listGoals(
         @RequestParam MultiValueMap<String, String> query) {

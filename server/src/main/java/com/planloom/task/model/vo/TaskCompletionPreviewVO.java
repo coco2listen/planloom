@@ -14,7 +14,7 @@ import static com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS;
  * @since 2026-11-20
  */
 public record TaskCompletionPreviewVO(
-    String previewBasis, PreviewRefVO task, @JsonInclude(ALWAYS) String completionCriteria,
+    PreviewRefVO task, @JsonInclude(ALWAYS) String completionCriteria,
     List<PreviewRefVO> incompleteDescendants, List<TaskField> lockedFields,
     LocalDate completionBusinessDate, boolean reviewSequenceWillStart,
     @JsonInclude(ALWAYS) LocalDate firstReviewDueDate) {

@@ -1,7 +1,6 @@
 package com.planloom.execution.model.vo;
 
 import com.planloom.execution.model.enums.UnplannedActivityBlockReason;
-import com.planloom.goal.model.vo.ResidualNoticeVO.ResidualTextMatchVO;
 import java.util.List;
 
 /**
@@ -10,7 +9,7 @@ import java.util.List;
  * @author silas
  * @since 2026-11-21
  */
-public record UnplannedActivityDeletionPreviewVO(String unplannedActivityId, String previewBasis, boolean deletable,
+public record UnplannedActivityDeletionPreviewVO(String unplannedActivityId, boolean deletable,
     List<UnplannedActivityBlockReason> blockedReasons, int segmentCount, int dispositionCount,
-    int revokedReviewPassCount, List<ResidualTextMatchVO> residualTextMatches) {
+    int revokedReviewPassCount) {
 }

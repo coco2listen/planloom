@@ -1633,10 +1633,9 @@ class DayPlanContractTest {
 
     private Reply saveBoundary(String boundary, String key) throws Exception {
         String path = "/api/settings/business-day";
-        long version = read(get(path)).data().path("version").asLong();
         return write(put(path), key, """
-            {"zoneId":"UTC","boundaryTime":"%s","baseVersion":%d}
-            """.formatted(boundary, version), false);
+            {"zoneId":"UTC","boundaryTime":"%s"}
+            """.formatted(boundary), false);
     }
 
     private String enableAndConfigure() throws Exception {

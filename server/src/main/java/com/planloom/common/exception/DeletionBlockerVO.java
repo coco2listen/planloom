@@ -62,8 +62,6 @@ public record DeletionBlockerVO(Kind kind, long count, Long seconds, List<LocalD
         TASK_ATTRIBUTIONS,
         /** 引用里程碑的退出条件。 */
         EXIT_CONDITION_REFERENCES,
-        /** 未处理的提议。 */
-        PENDING_CHANGES,
         /** 专属任务仍被删除范围外的任务强制依赖。 */
         EXTERNAL_TASK_DEPENDENCIES
     }

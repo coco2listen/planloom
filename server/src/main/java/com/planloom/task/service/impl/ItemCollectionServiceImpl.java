@@ -3,7 +3,6 @@ package com.planloom.task.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.settings.service.BusinessDayService;
@@ -54,12 +53,6 @@ public class ItemCollectionServiceImpl implements ItemCollectionService {
     /** 每次读取的处理记录数。 */
     private static final int HISTORY_PAGE_SIZE = 50;
 
-    /** 共享内容的审计实体。 */
-    private static final String COLLECTION = "ITEM_COLLECTION";
-    /** 独立版本的条目审计实体。 */
-    private static final String ITEM = "COLLECTION_ITEM";
-
-    private final AuditService audit;
     private final TaskMapper tasks;
     private final ItemCollectionMapper collections;
     private final CollectionItemMapper items;
@@ -84,16 +77,14 @@ public class ItemCollectionServiceImpl implements ItemCollectionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public ItemCollectionVO create(CreateItemCollectionDTO input, boolean mcp) {
+    public ItemCollectionVO create(CreateItemCollectionDTO input) {
         long taskId = recordId(input.taskId());
         requireTask(taskId);
         long id = identifiers.nextId(input).longValue();
         Instant now = clock.instant();
         ItemCollection row = new ItemCollection(id, requireLabel(input.name()), now.toEpochMilli());
         collections.insert(row);
-        long operation = audit.operation("createItemCollection", mcp, now);
-        audit.initialRevision(operation, COLLECTION, id, "name", row.name());
-        addLink(taskId, id, operation);
+        addLink(taskId, id);
         return collectionView(row);
     }
 
@@ -108,32 +99,28 @@ public class ItemCollectionServiceImpl implements ItemCollectionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public void link(long taskId, long collectionId, boolean mcp) {
+    public void link(long taskId, long collectionId) {
         requireTask(taskId);
         requireCollection(collectionId);
         if (!linked(taskId, collectionId)) {
-            long operation = audit.operation("linkTaskItemCollection", mcp, clock.instant());
-            addLink(taskId, collectionId, operation);
+            addLink(taskId, collectionId);
         }
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public CollectionItemVO addItem(long collectionId, CreateCollectionItemDTO input, boolean mcp) {
+    public CollectionItemVO addItem(long collectionId, CreateCollectionItemDTO input) {
         requireCollection(collectionId);
         Instant now = clock.instant();
         CollectionItem row = new CollectionItem(identifiers.nextId(input).longValue(), collectionId,
             requireLabel(input.title()), input.content(), 0, now.toEpochMilli(), now.toEpochMilli());
         items.insert(row);
-        long operation = audit.operation("createCollectionItem", mcp, now);
-        audit.initialRevision(operation, ITEM, row.id(), "name", row.title());
-        audit.initialRevision(operation, ITEM, row.id(), "content", row.content());
         return itemView(row);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public CollectionItemVO updateItem(long collectionId, long itemId, UpdateCollectionItemDTO input, boolean mcp) {
+    public CollectionItemVO updateItem(long collectionId, long itemId, UpdateCollectionItemDTO input) {
         CollectionItem row = requireItem(collectionId, itemId);
         boolean titleSent = provided(input.title());
         boolean contentSent = provided(input.content());
@@ -150,13 +137,6 @@ public class ItemCollectionServiceImpl implements ItemCollectionService {
         items.update(Wrappers.<CollectionItem>update().eq("id", itemId)
             .set(titleSent, "title", title).set(contentSent, "content", content)
             .set("version", version).set("updated_at", now.toEpochMilli()));
-        long operation = audit.operation("updateCollectionItem", mcp, now);
-        if (!Objects.equals(title, row.title())) {
-            audit.revision(operation, ITEM, itemId, version, "name", row.title(), title);
-        }
-        if (!Objects.equals(content, row.content())) {
-            audit.revision(operation, ITEM, itemId, version, "content", row.content(), content);
-        }
         return new CollectionItemVO(Long.toString(itemId), title, content, version);
     }
 
@@ -182,7 +162,7 @@ public class ItemCollectionServiceImpl implements ItemCollectionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public ItemProcessingRecordVO record(long collectionId, long itemId, RecordItemProcessingDTO input, boolean mcp) {
+    public ItemProcessingRecordVO record(long collectionId, long itemId, RecordItemProcessingDTO input) {
         CollectionItem item = requireItem(collectionId, itemId);
         Task task = requireTask(recordId(input.taskId()));
         if (!linked(task.id(), collectionId)) {
@@ -197,8 +177,6 @@ public class ItemCollectionServiceImpl implements ItemCollectionService {
         ItemProcessingRecord row = new ItemProcessingRecord(identifiers.nextId(input).longValue(), collectionId,
             itemId, task.id(), task.name(), input.businessDate(), input.result(), now.toEpochMilli());
         records.insert(row);
-        long operation = audit.operation("recordItemProcessing", mcp, now);
-        audit.revision(operation, ITEM, itemId, item.version(), "itemProcessing", null, Long.toString(row.id()));
         return recordView(row);
     }
 
@@ -206,9 +184,8 @@ public class ItemCollectionServiceImpl implements ItemCollectionService {
         return field != null && field.isPresent();
     }
 
-    private void addLink(long taskId, long collectionId, long operation) {
+    private void addLink(long taskId, long collectionId) {
         links.insert(new TaskItemCollection(identifiers.nextId(collectionId).longValue(), taskId, collectionId));
-        audit.initialRevision(operation, COLLECTION, collectionId, "linkedTask", Long.toString(taskId));
     }
 
     private boolean linked(long taskId, long collectionId) {

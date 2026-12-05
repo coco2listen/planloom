@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import com.planloom.common.exception.PreviewRefVO;
-import com.planloom.pendingchange.model.vo.PendingChangePreviewVO;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
@@ -15,7 +14,7 @@ import java.util.List;
  * @author silas
  * @since 2026-11-20
  */
-public record AttributionCorrectionPreviewVO(String previewBasis, LocalDate dateFrom, LocalDate dateTo,
+public record AttributionCorrectionPreviewVO(LocalDate dateFrom, LocalDate dateTo,
     PreviewRefVO fromGoal, @JsonInclude(JsonInclude.Include.ALWAYS) @JsonSetter(nulls = Nulls.SET) PreviewRefVO toGoal,
     int segmentCount, int dayCount,
     @JsonInclude(JsonInclude.Include.ALWAYS) @JsonSetter(nulls = Nulls.SET) Long totalSeconds,
@@ -30,17 +29,4 @@ public record AttributionCorrectionPreviewVO(String previewBasis, LocalDate date
     public record AttributionDeltaVO(PreviewRefVO goal, YearMonth month, long deltaSeconds, boolean alreadyCounted) {
     }
 
-    /**
-     * 待确认变更的类型化预览。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    public record ProposalVO(
-        AttributionCorrectionPreviewVO taskAttributionCorrection) implements PendingChangePreviewVO {
-        @Override
-        public String previewBasis() {
-            return taskAttributionCorrection.previewBasis();
-        }
-    }
 }

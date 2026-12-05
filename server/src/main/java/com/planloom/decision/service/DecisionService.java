@@ -71,19 +71,17 @@ public interface DecisionService {
      *
      * @param type 待删除的对象类型
      * @param id 待删除的对象标识
-     * @param operation 本次删除的审计操作
      * @param now 操作时刻
      */
-    public void unlinkDeletedTarget(LinkTargetType type, long id, long operation, Instant now);
+    public void unlinkDeletedTarget(LinkTargetType type, long id, Instant now);
 
     /**
      * 在同一操作中解除多个对象的关联，每个决策只记录一次 links 修订。
      *
      * @param targets 同时删除的对象
-     * @param operation 本次删除的审计操作
      * @param now 操作时刻
      */
-    public void unlinkDeletedTargets(Set<DeletedTarget> targets, long operation, Instant now);
+    public void unlinkDeletedTargets(Set<DeletedTarget> targets, Instant now);
 
     /** 正在永久删除的决策关联目标。 */
     public record DeletedTarget(LinkTargetType type, long id) {

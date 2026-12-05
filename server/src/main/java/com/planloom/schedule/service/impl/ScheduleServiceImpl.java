@@ -3,21 +3,12 @@ package com.planloom.schedule.service.impl;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.planloom.audit.model.enums.LastChange;
-import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.FieldEdits;
+import com.planloom.common.patch.FieldEdits;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
-import com.planloom.common.exception.FieldValue;
-import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemActivityTagReferences;
 import com.planloom.common.exception.ProblemCode;
-import com.planloom.common.exception.RefTargetType;
-import com.planloom.common.exception.SlotValue;
-import com.planloom.common.exception.VersionConflict;
-import com.planloom.common.exception.VersionConflictField;
 import com.planloom.common.model.dto.LocalDateTimeDTO;
-import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.common.model.enums.TimeRange;
 import com.planloom.schedule.model.dto.CreateActivityTagDTO;
 import com.planloom.schedule.model.dto.CreateScheduleExceptionDTO;
@@ -112,7 +103,6 @@ import static com.planloom.common.exception.ProblemCode.INVALID_STATUS_TRANSITIO
 import static com.planloom.common.exception.ProblemCode.SCHEDULE_COVERAGE_INVALID;
 import static com.planloom.common.exception.ProblemCode.SCHEDULE_EXCEPTION_EXISTS;
 import static com.planloom.common.exception.ProblemCode.VALIDATION_FAILED;
-import static com.planloom.common.exception.ProblemCode.VERSION_CONFLICT;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
@@ -153,9 +143,6 @@ public class ScheduleServiceImpl implements ScheduleService {
     /** 活动标签名称对应的持久化列。 */
     private static final String TAG_NAME_COLUMN = "name";
 
-    /** 修改字段为空或版本位于当前版本之后。 */
-    private static final String INVALID_EDIT = "缺少有效的修改字段或编辑版本";
-
     private final Clock clock;
     private final BusinessDayService businessDays;
     private final ActivityTagMapper tags;
@@ -167,38 +154,6 @@ public class ScheduleServiceImpl implements ScheduleService {
     private final ScheduleSettingMapper preferences;
     private final RepetitionSettingService repetition;
     private final ScheduleSlots slots;
-    private final AuditService audit;
-
-    @Override
-    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
-    public void initializeDefaults(long operationId, Instant now) {
-        long at = now.toEpochMilli();
-        for (BuiltinTag builtin : BuiltinTag.values()) {
-            ActivityTag tag = new ActivityTag();
-            tag.setName(builtin.label);
-            tag.setCategory(builtin.category);
-            tag.setBuiltinCode(builtin.name());
-            tag.setIncludeInPlan(false);
-            tag.setVersion(0L);
-            tag.setCreatedAt(at);
-            tag.setUpdatedAt(at);
-            tags.insert(tag);
-            audit.revision(operationId, TAG, tag.getId(), 0, "name", null, tag.getName());
-            audit.revision(operationId, TAG, tag.getId(), 0, "category", null, tag.getCategory());
-            audit.revision(operationId, TAG, tag.getId(), 0, "builtinCode", null, tag.getBuiltinCode());
-            audit.revision(operationId, TAG, tag.getId(), 0, "includeInPlan", null, false);
-        }
-
-        ScheduleSetting settings = new ScheduleSetting();
-        settings.setId(1L);
-        settings.setFocusMinutes(50);
-        settings.setRestMinutes(10);
-        settings.setRequireOnTimeRest(false);
-        settings.setResearchAdviceEnabled(false);
-        settings.setVersion(0L);
-        settings.setUpdatedAt(at);
-        preferences.insert(settings);
-    }
 
     @Override
     public EffectiveScheduleDayVO effectiveDay(LocalDate date) {
@@ -475,7 +430,6 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     @Transactional(rollbackFor = RuntimeException.class)
     public ActivityTagVO createTag(CreateActivityTagDTO request) {
-        String operation = "createActivityTag";
         Instant now = clock.instant();
         ActivityTagCategory category = request.category();
         requireLife(category, request.includeInPlan());
@@ -486,23 +440,14 @@ public class ScheduleServiceImpl implements ScheduleService {
         tag.setCategory(category.name());
         tag.setColorKey(request.colorKey().wireValue());
         tag.setIncludeInPlan(Boolean.TRUE.equals(request.includeInPlan()));
-        tag.setVersion(0L);
         tag.setCreatedAt(now.toEpochMilli());
         tag.setUpdatedAt(now.toEpochMilli());
         tags.insert(tag);
-        long op = audit.operation(operation, false, now);
-        audit.revision(op, TAG, tag.getId(), 0, "name", null, name);
-        audit.revision(op, TAG, tag.getId(), 0, "category", null, category.name());
-        audit.revision(op, TAG, tag.getId(), 0, "colorKey", null, tag.getColorKey());
-        if (category == ActivityTagCategory.LIFE) {
-            audit.revision(op, TAG, tag.getId(), 0, "includeInPlan", null, tag.getIncludeInPlan());
-        }
         return tagView(tag);
     }
 
     @Transactional(rollbackFor = RuntimeException.class)
     public ActivityTagVO updateTag(String id, UpdateActivityTagDTO request) {
-        String operation = "updateActivityTag";
         ActivityTag row = requireTag(id);
         String name = request.name() == null ? null : validName(request.name());
         ColorKey colorKey = request.colorKey();
@@ -525,14 +470,13 @@ public class ScheduleServiceImpl implements ScheduleService {
         FieldEdits fields = new FieldEdits();
         fields.submit("name", row.getName(), name);
         fields.submitNullable("colorKey", row.getColorKey(),
-            color == null ? JsonNullable.undefined() : JsonNullable.of(color), FieldValue::enumValue);
+            color == null ? JsonNullable.undefined() : JsonNullable.of(color));
         fields.submit("includeInPlan", row.getIncludeInPlan(), include);
-        fields.check(audit, TAG, row.getId(), row.getVersion(), request.baseVersion(), INVALID_EDIT);
+        fields.requireSubmitted();
         if (name != null && row.getDisabledAt() == null) {
             uniqueName(name, row.getId());
         }
         Instant now = clock.instant();
-        long op = audit.operation(operation, false, now);
         if (fields.changed()) {
             if (name != null) {
                 row.setName(name);
@@ -545,20 +489,15 @@ public class ScheduleServiceImpl implements ScheduleService {
             }
             row.setUpdatedAt(now.toEpochMilli());
             requireUpdated(tags.updateById(row));
-            fields.revise(audit, op, TAG, row.getId(), row.getVersion());
         }
         return tagView(row);
     }
 
     @Transactional(rollbackFor = RuntimeException.class)
-    public ActivityTagVO setTagEnabled(String id, VersionedActionDTO request, boolean enabled) {
-        String operation = enabled ? "enableActivityTag" : "disableActivityTag";
+    public ActivityTagVO setTagEnabled(String id, boolean enabled) {
         ActivityTag row = requireTag(id);
         Instant now = clock.instant();
         Long next = enabled ? null : now.toEpochMilli();
-        FieldEdits fields = new FieldEdits();
-        fields.submit("disabled", row.getDisabledAt() != null, !enabled);
-        fields.check(audit, TAG, row.getId(), row.getVersion(), request.baseVersion(), INVALID_EDIT);
         if (enabled == (row.getDisabledAt() == null)) {
             throw new BusinessException(CONFLICT, INVALID_STATUS_TRANSITION, "活动标签已处于该状态");
         }
@@ -567,11 +506,9 @@ public class ScheduleServiceImpl implements ScheduleService {
         } else {
             checkTagReferences(row.getId(), now);
         }
-        long op = audit.operation(operation, false, now);
         row.setDisabledAt(next);
         row.setUpdatedAt(now.toEpochMilli());
         requireUpdated(tags.updateById(row));
-        fields.revise(audit, op, TAG, row.getId(), row.getVersion());
         return tagView(row);
     }
 
@@ -608,9 +545,8 @@ public class ScheduleServiceImpl implements ScheduleService {
             request.requireOnTimeRest());
         Boolean research = fields.submit("researchAdviceEnabled", row.getResearchAdviceEnabled(),
             request.researchAdviceEnabled());
-        fields.check(audit, SETTINGS, row.getId(), row.getVersion(), request.baseVersion(), INVALID_EDIT);
+        fields.requireSubmitted();
         Instant now = clock.instant();
-        long op = audit.operation(UPDATE_SETTINGS, false, now);
         if (fields.changed()) {
             row.setFocusMinutes(focus);
             row.setRestMinutes(rest);
@@ -618,7 +554,6 @@ public class ScheduleServiceImpl implements ScheduleService {
             row.setResearchAdviceEnabled(research);
             row.setUpdatedAt(now.toEpochMilli());
             requireUpdated(preferences.updateById(row));
-            fields.revise(audit, op, SETTINGS, row.getId(), row.getVersion());
         }
         return settingsView(row);
     }
@@ -688,7 +623,6 @@ public class ScheduleServiceImpl implements ScheduleService {
         actions.add(row.getDisabledAt() == null ? ActivityTagAction.DISABLE : ActivityTagAction.ENABLE);
         return new ActivityTagVO(
             row.getId().toString(),
-            row.getVersion(),
             row.getName(),
             ActivityTagCategory.fromValue(row.getCategory()),
             row.getBuiltinCode(),
@@ -777,12 +711,8 @@ public class ScheduleServiceImpl implements ScheduleService {
         Map<Long, List<ScheduleTemplateSlot>> byVersion = templateSlotsByVersion(page);
         LongFunction<ActivityTagRefVO> refs = slotReferences(byVersion.values().stream().flatMap(List::stream),
             Stream.empty());
-        Map<Long, LastChange> sources = audit.sources(
-            page.stream().map(ScheduleTemplateVersion::getOperationId).collect(Collectors.toSet()));
         List<ScheduleTemplateHistoryItemVO> items = page.stream().map(row -> new ScheduleTemplateHistoryItemVO(
-            template(row, byVersion.getOrDefault(row.getId(), List.of()), refs),
-            row.getOperationId().toString(),
-            sources.get(row.getOperationId()))).toList();
+            template(row, byVersion.getOrDefault(row.getId(), List.of()), refs))).toList();
         String next = hasMore ? Base64.getUrlEncoder().withoutPadding().encodeToString(
             page.getLast().getId().toString().getBytes(StandardCharsets.US_ASCII)) : null;
         return new ScheduleTemplateHistoryVO(items, total, next);
@@ -837,15 +767,7 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public ScheduleTemplateVersionVO saveTemplate(@Nullable String version, SaveScheduleTemplateDTO request) {
-        if (version == null) {
-            throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "请提供已读回的作息模板版本");
-        }
-        ScheduleTemplateVersion latest = latestTemplate();
-        String current = latest == null ? "unconfigured" : latest.getId().toString();
-        if (!version.equals(current)) {
-            throw new BusinessException(CONFLICT, VERSION_CONFLICT, "作息已在其他位置更新");
-        }
+    public ScheduleTemplateVersionVO saveTemplate(SaveScheduleTemplateDTO request) {
         Instant now = clock.instant();
         List<ScheduleTemplateSlotDTO> raw = Stream.concat(request.baseSlots().stream(),
             request.weekdayOverrides().stream().flatMap(override -> override.slots().stream())).toList();
@@ -860,12 +782,10 @@ public class ScheduleServiceImpl implements ScheduleService {
             mask |= flag;
             drafted.addAll(draftSlots(override.weekday(), override.slots(), active));
         }
-        long operation = audit.operation(SAVE_TEMPLATE, false, now);
         ScheduleTemplateVersion row = new ScheduleTemplateVersion();
         row.setEffectiveAt(now.toEpochMilli());
         row.setSavedAt(now.toEpochMilli());
         row.setWeekdayMask(mask);
-        row.setOperationId(operation);
         row.setSuperseded(false);
         versions.update(Wrappers.<ScheduleTemplateVersion>update()
             .gt("effective_at", now.toEpochMilli()).eq("superseded", false).set("superseded", true));
@@ -941,7 +861,6 @@ public class ScheduleServiceImpl implements ScheduleService {
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public ScheduleExceptionVO createException(CreateScheduleExceptionDTO request) {
-        String operation = "createScheduleException";
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
         LocalDate date = request.businessDate();
@@ -954,8 +873,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         }
         Day day = businessDays.day(date);
         List<ScheduleExceptionSlot> draft = exceptionDraft(request.slots());
-        ScheduleSlots.Resolution resolved = validateException(draft, day,
-            slotReferences(Stream.empty(), draft.stream()));
+        validateException(draft, day, slotReferences(Stream.empty(), draft.stream()));
         ScheduleException row = new ScheduleException();
         row.setBusinessDate(date.toString());
         row.setVersion(0L);
@@ -964,16 +882,12 @@ public class ScheduleServiceImpl implements ScheduleService {
         row.setDeleted(false);
         exceptions.insert(row);
         recordExceptionRevision(row, draft, exceptionEffectiveAt(date, today, now));
-        long op = audit.operation(operation, false, now);
-        audit.revision(op, EXCEPTION, row.getId(), row.getVersion(), "businessDate", null, date);
-        audit.revision(op, EXCEPTION, row.getId(), row.getVersion(), "slots", null, slotHistory(resolved.slots()));
         return exceptionView(row, today);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public ScheduleExceptionVO updateException(String id, UpdateScheduleExceptionDTO request) {
-        String operation = "updateScheduleException";
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
         ScheduleException row = requireException(identifier(id));
@@ -984,40 +898,29 @@ public class ScheduleServiceImpl implements ScheduleService {
         List<ScheduleExceptionSlot> draft = exceptionDraft(request.slots());
         LongFunction<ActivityTagRefVO> refs =
             slotReferences(Stream.empty(), Stream.concat(before.stream(), draft.stream()));
-        ScheduleSlots.Resolution resolved = validateException(draft, day, refs);
-        List<EffectiveSlotVO> currentSlots = validateException(before, day, refs).slots();
-        checkExceptionVersion(row, request.baseVersion(), currentSlots, resolved.slots(),
-            VersionConflict.OperationEnum.MODIFY);
-        long op = audit.operation(operation, false, now);
+        validateException(draft, day, refs);
         if (!revisionSlots(before).equals(revisionSlots(draft))) {
             row.setUpdatedAt(now.toEpochMilli());
+            row.setVersion(row.getVersion() + 1);
             requireUpdated(exceptions.updateById(row));
             recordExceptionRevision(row, draft, exceptionEffectiveAt(date, today, now));
-            audit.revision(op, EXCEPTION, row.getId(), row.getVersion(), "slots",
-                slotHistory(currentSlots), slotHistory(resolved.slots()));
         }
         return exceptionView(row, today);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public void deleteException(String id, Long baseVersion) {
-        String operation = "deleteScheduleException";
+    public void deleteException(String id) {
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
         ScheduleException row = requireException(identifier(id));
         LocalDate date = LocalDate.parse(row.getBusinessDate());
         checkExceptionDate(date, today);
-        List<ScheduleExceptionSlot> before = storedExceptionSlots(row);
-        ScheduleSlots.Resolution resolved = validateException(before, businessDays.day(date),
-            slotReferences(Stream.empty(), before.stream()));
-        checkExceptionVersion(row, baseVersion, resolved.slots(), null, VersionConflict.OperationEnum.DELETE);
-        long op = audit.operation(operation, false, now);
         row.setDeleted(true);
+        row.setVersion(row.getVersion() + 1);
         row.setUpdatedAt(now.toEpochMilli());
         requireUpdated(exceptions.updateById(row));
         recordExceptionRevision(row, List.of(), exceptionEffectiveAt(date, today, now));
-        audit.revision(op, EXCEPTION, row.getId(), row.getVersion(), "slots", slotHistory(resolved.slots()), null);
     }
 
     private static long exceptionEffectiveAt(LocalDate date, LocalDate today, Instant now) {
@@ -1025,48 +928,6 @@ public class ScheduleServiceImpl implements ScheduleService {
         return date.equals(today) ? now.toEpochMilli() : Long.MIN_VALUE;
     }
 
-    private void checkExceptionVersion(ScheduleException row, long base, List<EffectiveSlotVO> current,
-        List<EffectiveSlotVO> proposed, VersionConflict.OperationEnum operation) {
-        if (base > row.getVersion()) {
-            throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "无效的编辑版本");
-        }
-        audit.source(EXCEPTION, row.getId(), "slots", base).ifPresent(source -> {
-            FieldValue actual = slotValue(current);
-            VersionConflictField field = proposed == null ? VersionConflictField.deletion("slots", actual, source)
-                : VersionConflictField.modification("slots", actual, slotValue(proposed), source);
-            throw VersionConflict.failure("作息例外时段已有更新", row.getVersion(), operation, List.of(field));
-        });
-    }
-
-    private static FieldValue slotValue(List<EffectiveSlotVO> slots) {
-        return FieldValue.scheduleSlots(slots.stream()
-            .map(slot -> new SlotValue(slot.startLocal(), slot.endLocal(), slot.anchoredStart(),
-                slot.anchoredEnd(), new PreviewRefVO(RefTargetType.ACTIVITY_TAG,
-                    slot.activityTag().activityTagId(), slot.activityTag().name(), false)))
-            .toList());
-    }
-
-    private static List<ExceptionSlotHistory> slotHistory(List<EffectiveSlotVO> slots) {
-        return slots.stream().map(slot -> new ExceptionSlotHistory(slot.startLocal(), slot.endLocal(),
-            slot.anchoredStart(), slot.anchoredEnd(), slot.activityTag().activityTagId())).toList();
-    }
-
-    /**
-     * 按保存时有效的业务日记录锚定端点。历史渲染再按标识解析标签。
-     *
-     * @author silas
-     * @since 2026-11-21
-     */
-    private record ExceptionSlotHistory(String startLocal, String endLocal, boolean anchoredStart, boolean anchoredEnd,
-        String activityTagId) {
-    }
-
-    /**
-     * 写入修订历史和预览基准的作息例外时段值，保留原始本地端点与偏移。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     private record ExceptionSlotRevision(String startLocal, Integer startOffsetMinutes, String endLocal,
         Integer endOffsetMinutes, String activityTagId, boolean fixedOccupied) {
     }
@@ -1255,60 +1116,4 @@ public class ScheduleServiceImpl implements ScheduleService {
             !date.isBefore(today));
     }
 
-    /**
-     * 规划空间初始化时写入的内置活动标签及其类别。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    private enum BuiltinTag {
-        /**
-         * 学习任务标签。
-         */
-        STUDY("学习", "TASK"),
-        /**
-         * 复习任务标签。
-         */
-        REVIEW("复习", "TASK"),
-        /**
-         * 实践任务标签。
-         */
-        PRACTICE("实践", "TASK"),
-        /**
-         * 工作任务标签。
-         */
-        WORK("工作", "TASK"),
-        /**
-         * 规划任务标签。
-         */
-        PLANNING("规划", "TASK"),
-        /**
-         * 用餐生活标签。
-         */
-        MEAL("用餐", "LIFE"),
-        /**
-         * 运动生活标签。
-         */
-        EXERCISE("运动", "LIFE"),
-        /**
-         * 睡眠生活标签。
-         */
-        SLEEP("睡眠", "LIFE"),
-        /**
-         * 休息生活标签。
-         */
-        REST("休息", "LIFE"),
-        /**
-         * 自由活动标签，归于生活类。
-         */
-        FREE("自由", "LIFE");
-
-        private final String label;
-        private final String category;
-
-        BuiltinTag(String label, String category) {
-            this.label = label;
-            this.category = category;
-        }
-    }
 }

@@ -1,10 +1,7 @@
 package com.planloom.execution.controller;
 
-import com.planloom.audit.service.AuditService.OperationResult;
-import com.planloom.common.exception.BusinessException;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.common.result.Result;
-import com.planloom.config.McpTool;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.execution.model.dto.RecordActivityResultDTO;
 import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
@@ -22,8 +19,6 @@ import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
 import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
 import com.planloom.execution.model.dto.UpdateQuickFeedbackDTO;
 import com.planloom.execution.model.dto.UpdateUnplannedActivityDTO;
-import com.planloom.execution.model.enums.ExecutionDeletionTarget;
-import com.planloom.execution.model.vo.ExecutionDeletionVO;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
 import com.planloom.execution.model.vo.PlanItemTaskCompletionVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
@@ -32,20 +27,16 @@ import com.planloom.execution.service.ExecutionService;
 import com.planloom.execution.service.UnplannedActivityDeletionService;
 import com.planloom.execution.model.vo.UnplannedActivityDeletionPreviewVO;
 import com.planloom.execution.service.PlanItemExecutionWriteService;
-import io.swagger.v3.oas.annotations.Operation;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -54,7 +45,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import static com.planloom.audit.service.AuditService.OPERATION_ID_HEADER;
 import static com.planloom.common.web.RecordIds.recordId;
 
 /**
@@ -73,30 +63,6 @@ public class ExecutionController {
     private final PlanItemExecutionWriteService planItemExecution;
 
     /**
-     * 读取指定执行对象的永久删除事实，按整个操作影响的业务日期定位。
-     *
-     * @param operationAffectedBusinessDate 删除操作影响的业务日期
-     * @param targetType 执行对象类型
-     * @param targetId 执行对象标识
-     * @return 无内容的删除元数据，无对应证据时包含空数据
-     * @throws BusinessException 对象标识超出允许范围时
-     */
-    @McpTool("get_execution_deletion")
-    @Operation(summary = "读取指定执行对象的永久删除事实",
-        description = "Read the latest recorded permanent deletion of this exact target in the current planning space "
-            + "for a business date affected by the operation. The date may belong to another object in the cascade. "
-            + "A null result leaves the request outcome unknown. The result contains no erased content.")
-    @GetMapping("/days/{operationAffectedBusinessDate}/execution-deletions")
-    public Result<ExecutionDeletionVO> getExecutionDeletion(
-        @PathVariable("operationAffectedBusinessDate") @DateTimeFormat(
-            iso = DateTimeFormat.ISO.DATE) LocalDate operationAffectedBusinessDate,
-        @RequestParam("targetType") ExecutionDeletionTarget targetType,
-        @RequestParam("targetId") @Pattern(regexp = "[0-9]{1,19}") String targetId) {
-
-        return Result.success(execution.deletion(operationAffectedBusinessDate, targetType, recordId(targetId)));
-    }
-
-    /**
      * 读取作息卡的执行记录，必要时为该卡建立记录。
      *
      * @param date 作息卡的业务日期
@@ -104,11 +70,6 @@ public class ExecutionController {
      * @return 封装作息卡执行记录的成功响应
      * @throws BusinessException 卡片时段不匹配有效作息
      */
-    @Operation(
-        summary = "准备作息卡执行记录",
-        description = "Returns the activity for the schedule card or creates it without changing the formal plan. "
-            + "The card must match an effective non-sleep schedule range on its owner date. "
-            + "Existing records can be retrieved after the schedule changes.")
     @PostMapping("/days/{businessDate}/schedule-activities")
     public Result<UnplannedActivityVO> ensureScheduleActivity(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
@@ -125,10 +86,6 @@ public class ExecutionController {
      * @return 封装新增的计划外活动的成功响应
      * @throws BusinessException 日期尚未开放、关联引用无效或时段无效、重叠时
      */
-    @Operation(
-        summary = "记录计划外活动",
-        description = "Today or a past business date. Does not change the formal plan. timeRange is optional "
-            + "(ticket 48 Q27). Marking as review requires a linked task.")
     @PostMapping("/days/{businessDate}/unplanned-activities")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<UnplannedActivityVO> createUnplannedActivity(
@@ -146,14 +103,6 @@ public class ExecutionController {
      * @return 封装修改后的计划外活动的成功响应
      * @throws BusinessException 路径标识无效、活动不存在或已作废、版本冲突或提交字段无效时
      */
-    @Operation(
-        summary = "修改计划外活动（Web）",
-        description = "Name, tag, linked task, review marking, note and disposition. Disposition requires a "
-            + "linked task; unlinking the task while a valid disposition exists is rejected. "
-            + "Reassigning a running activity to a different ordinary task, or removing its review marking "
-            + "while it runs, requires all of that task’s direct predecessors to be completed. "
-            + "Creating or changing a review association requires an active reference to its source task. "
-            + "Schedule-backed activities only accept note changes.")
     @PatchMapping("/unplanned-activities/{unplannedActivityId}")
     public Result<UnplannedActivityVO> updateUnplannedActivity(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
@@ -169,9 +118,6 @@ public class ExecutionController {
      * @param request 本次结果及版本
      * @return 写入后的活动
      */
-    @Operation(summary = "记录计划外活动本次结果",
-        description = "Stores the result and stops the bound running timer atomically. "
-            + "Optionally completes an ordinary linked task with its existing completion preview.")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/execution-result")
     public Result<UnplannedActivityVO> recordActivityResult(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
@@ -189,21 +135,12 @@ public class ExecutionController {
      * @return 当前的计划外活动
      * @throws BusinessException 活动失效或未关联任务时
      */
-    @Operation(
-        summary = "写入计划外活动处置意愿（MCP）",
-        description = "MCP only. Requires a linked task. Updates the current disposition and shares the activity "
-            + "version with Web.")
-    @McpTool(value = "update_unplanned_activity_disposition", mcpOnly = true)
     @PatchMapping("/unplanned-activities/{unplannedActivityId}/disposition")
     public Result<UnplannedActivityVO> updateUnplannedActivityDisposition(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
-        @Valid @RequestBody UpdateDispositionDTO request,
-        HttpServletResponse response) {
+        @Valid @RequestBody UpdateDispositionDTO request) {
 
-        OperationResult<UnplannedActivityVO> resultWithOperation =
-            execution.updateUnplannedActivityDisposition(recordId(activityId), request);
-        response.setHeader(OPERATION_ID_HEADER, Long.toString(resultWithOperation.operationId()));
-        return Result.success(resultWithOperation.body());
+        return Result.success(execution.updateUnplannedActivityDisposition(recordId(activityId), request));
     }
 
     /**
@@ -214,10 +151,6 @@ public class ExecutionController {
      * @return 封装变更作废状态后的计划外活动的成功响应
      * @throws BusinessException 路径标识无效、活动状态或版本不符、仍在计时或恢复的时段有重叠时
      */
-    @Operation(
-        summary = "作废计划外活动",
-        description = "Voids its valid segments with void_source ACTIVITY in the same transaction. Rejected "
-            + "while it carries a valid review pass or a running timer.")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/void")
     public Result<UnplannedActivityVO> voidUnplannedActivity(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
@@ -234,10 +167,6 @@ public class ExecutionController {
      * @return 封装变更作废状态后的计划外活动的成功响应
      * @throws BusinessException 路径标识无效、活动状态或版本不符、仍在计时或恢复的时段有重叠时
      */
-    @Operation(
-        summary = "恢复已作废的计划外活动",
-        description = "Restores only ACTIVITY-sourced segments, each re-checked; any overlap fails the whole "
-            + "restore and lists every conflicting segment.")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/restore")
     public Result<UnplannedActivityVO> restoreUnplannedActivity(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
@@ -254,7 +183,6 @@ public class ExecutionController {
      * @return 封装包含最新备注状态的计划外活动的成功响应
      * @throws BusinessException 路径标识无效、活动无效、备注不存在或备注状态、版本不符时
      */
-    @Operation(summary = "作废执行备注", description = "Version of the owner (execution layer or activity).")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/note/void")
     public Result<UnplannedActivityVO> voidUnplannedActivityNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
@@ -271,7 +199,6 @@ public class ExecutionController {
      * @return 封装包含最新备注状态的计划外活动的成功响应
      * @throws BusinessException 路径标识无效、活动无效、备注不存在或备注状态、版本不符时
      */
-    @Operation(summary = "撤销作废执行备注", description = "Version of the owner.")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/note/restore")
     public Result<UnplannedActivityVO> restoreUnplannedActivityNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
@@ -288,10 +215,6 @@ public class ExecutionController {
      * @return 封装写入后读回的正式计划项的成功响应
      * @throws BusinessException 路径标识无效、计划项不存在、提交字段无效、备注已作废或版本冲突时
      */
-    @Operation(
-        summary = "修改计划项执行备注与处置意愿（Web）",
-        description = "Edit the execution note or disposition. Future dates and LIFE items accept only the note. "
-            + "Disposition writes bump the execution layer version and write field_revision(disposition).")
     @PatchMapping("/plan-items/{planItemId}/execution")
     public Result<DayPlanItemVO> updatePlanItemExecution(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
@@ -309,20 +232,12 @@ public class ExecutionController {
      * @return 当前的正式计划项，重放时若该项已移出则返回空数据
      * @throws BusinessException 新写入时当前计划不含该项、日期未开放或字段不适用时
      */
-    @Operation(summary = "写入计划项处置意愿（MCP）",
-        description = "MCP only; updates a plan item disposition (04 Q8). Updates the current disposition and shares the "
-            + "execution layer version with Web.")
-    @McpTool(value = "update_plan_item_disposition", mcpOnly = true)
     @PatchMapping("/plan-items/{planItemId}/disposition")
     public Result<DayPlanItemVO> updatePlanItemDisposition(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
-        @Valid @RequestBody UpdateDispositionDTO request,
-        HttpServletResponse response) {
+        @Valid @RequestBody UpdateDispositionDTO request) {
 
-        OperationResult<DayPlanItemVO> resultWithOperation =
-            planItemExecution.updateDisposition(recordId(planItemId), request);
-        response.setHeader(OPERATION_ID_HEADER, Long.toString(resultWithOperation.operationId()));
-        return Result.success(resultWithOperation.body());
+        return Result.success(planItemExecution.updateDisposition(recordId(planItemId), request));
     }
 
     /**
@@ -333,15 +248,6 @@ public class ExecutionController {
      * @return 封装写入后读回的正式计划项的成功响应
      * @throws BusinessException 路径标识无效、计划项不存在、版本冲突、正在计时或新状态与有效时段不一致时
      */
-    @Operation(
-        summary = "修改计划项执行状态",
-        description = "Status is a field of the execution layer and can change on any plan date. "
-            + "With a running timer on this item, "
-            + "stopRunningSegmentId must name it; stopping uses the server time in the same "
-            + "transaction. NOT_STARTED is rejected while valid segments exist. "
-            + "A change to IN_PROGRESS for an ordinary task requires all direct predecessors to be completed. "
-            + "Moving a plan item to IN_PROGRESS also requires any linked task to still exist in current work,"
-            + " including a review item.")
     @PostMapping("/plan-items/{planItemId}/execution/status")
     public Result<DayPlanItemVO> updatePlanItemExecutionStatus(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
@@ -355,14 +261,6 @@ public class ExecutionController {
      * @param request 执行和任务版本、计时及预览依据
      * @return 正式计划项与任务完成确认结果
      */
-    @Operation(
-        summary = "标为已完成并同时确认任务完成",
-        description = "One transaction: stop the bound timer if needed, set COMPLETED on any plan date, "
-            + "confirm the linked task through the task Service (incomplete subtasks are shown by the preview; "
-            + "a review sequence starts when the task needs review). Never an internal HTTP call or another module "
-            + "Mapper. taskPreviewBasis comes from previewTaskCompletion and is recomputed in the same write "
-            + "transaction (409 PREVIEW_OUTDATED on mismatch); the combined action never bypasses it "
-            + "(ticket 49 Q3).")
     @PostMapping("/plan-items/{planItemId}/execution/complete-with-task")
     public Result<PlanItemTaskCompletionVO> completePlanItemWithTask(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
@@ -379,7 +277,6 @@ public class ExecutionController {
      * @return 封装写入后读回的正式计划项的成功响应
      * @throws BusinessException 路径标识无效、计划项或备注不存在，或备注状态、版本不符时
      */
-    @Operation(summary = "作废执行备注", description = "Version of the owner (execution layer or activity).")
     @PostMapping("/plan-items/{planItemId}/execution/note/void")
     public Result<DayPlanItemVO> voidPlanItemNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
@@ -396,7 +293,6 @@ public class ExecutionController {
      * @return 封装写入后读回的正式计划项的成功响应
      * @throws BusinessException 路径标识无效、计划项或备注不存在，或备注状态、版本不符时
      */
-    @Operation(summary = "撤销作废执行备注", description = "Version of the owner.")
     @PostMapping("/plan-items/{planItemId}/execution/note/restore")
     public Result<DayPlanItemVO> restorePlanItemNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
@@ -413,15 +309,6 @@ public class ExecutionController {
      * @return 封装新开始的执行时段的成功响应
      * @throws BusinessException 路径标识无效、计划项不存在、日期或状态不允许计时、版本冲突或计时绑定不匹配时
      */
-    @Operation(
-        summary = "开始计划项计时",
-        description = "Server time on any plan date. The actual start determines the segment business date. "
-            + "Optionally pauses the bound running timer (stopRunningSegmentId) at the "
-            + "same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires "
-            + "resumeExecution true. status takes part in the field conflict check only when it "
-            + "changes. All in one transaction. "
-            + "Ordinary task items require all direct predecessors to be completed before any timer is stopped. "
-            + "Any linked task must still exist in current work, including for review items.")
     @PostMapping("/plan-items/{planItemId}/timer")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> startPlanItemTimer(
@@ -439,13 +326,6 @@ public class ExecutionController {
      * @return 封装新开始的执行时段的成功响应
      * @throws BusinessException 路径标识无效、活动不存在或已作废、日期不允许计时或计时绑定不匹配时
      */
-    @Operation(
-        summary = "开始计划外活动计时",
-        description = "Starts the timer for an activity that has no confirmed result. "
-            + "An activity linked to an ordinary task requires all direct predecessors "
-            + "to be completed before any timer is stopped. Review activities keep their independent rules. "
-            + "Any linked task must still exist in current work. Schedule-backed activities can start on any date. "
-            + "Their segments use the actual start business date.")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/timer")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> startUnplannedActivityTimer(
@@ -463,11 +343,6 @@ public class ExecutionController {
      * @return 封装已结束的执行时段的成功响应
      * @throws BusinessException 路径标识无效、计时已变化、版本不符或结束时刻无效时
      */
-    @Operation(
-        summary = "停止、暂停计时或修正结束时刻",
-        description = "Stops the running segment at the server time, or at endedAt (end correction). A true pause flag records an explicit pause. endedAt "
-            + "must be after the start and not after now; global overlap is re-checked. The owner "
-            + "execution status never changes.")
     @PostMapping("/execution-segments/{segmentId}/stop")
     public Result<ExecutionSegmentVO> stopTimer(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
@@ -484,11 +359,6 @@ public class ExecutionController {
      * @return 封装补录的执行时段的成功响应
      * @throws BusinessException 路径标识无效、计划项不存在、版本冲突或时段无效、重叠时
      */
-    @Operation(
-        summary = "为计划项补录执行时段",
-        description = "The start must belong to the plan item business date. Overlap is checked in the write "
-            + "transaction and guarded by constraints. A NOT_STARTED item becomes IN_PROGRESS in the "
-            + "same transaction (ticket 48 Q34); COMPLETED and INCOMPLETE are unchanged.")
     @PostMapping("/plan-items/{planItemId}/execution-segments")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> createPlanItemExecutionSegment(
@@ -506,7 +376,6 @@ public class ExecutionController {
      * @return 封装补录的执行时段的成功响应
      * @throws BusinessException 路径标识无效、活动不存在或已作废、版本冲突或时段无效、重叠时
      */
-    @Operation(summary = "为计划外活动补录执行时段", description = "Same rules as plan item backfill, without status changes.")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/execution-segments")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> createUnplannedActivityExecutionSegment(
@@ -524,11 +393,6 @@ public class ExecutionController {
      * @return 封装修正后的执行时段的成功响应
      * @throws BusinessException 路径标识无效、时段不存在、已作废或仍在计时，版本冲突或新时段无效、重叠时
      */
-    @Operation(summary = "修改已结束的执行时段",
-        description = "Only ended, valid segments; a running segment is ended through stopTimer. Changes to the actual "
-            + "completion date of a valid review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until that pass "
-            + "is undone. This also protects existing investments in the same round from being corrected into a "
-            + "later business date than the confirmed date.")
     @PatchMapping("/execution-segments/{segmentId}")
     public Result<ExecutionSegmentVO> updateExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
@@ -545,10 +409,6 @@ public class ExecutionController {
      * @return 封装变更作废状态后的执行时段的成功响应
      * @throws BusinessException 路径标识无效、时段状态或版本不符、归属活动已作废或恢复的时段有重叠时
      */
-    @Operation(summary = "作废执行时段",
-        description = "void_source SELF. Voided segments are excluded from statistics and overlap checks. Changes to the "
-            + "actual completion date of a valid review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until "
-            + "that pass is undone.")
     @PostMapping("/execution-segments/{segmentId}/void")
     public Result<ExecutionSegmentVO> voidExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
@@ -565,10 +425,6 @@ public class ExecutionController {
      * @return 封装变更作废状态后的执行时段的成功响应
      * @throws BusinessException 路径标识无效、时段状态或版本不符、归属活动已作废或恢复的时段有重叠时
      */
-    @Operation(summary = "撤销作废执行时段",
-        description = "Re-checks overlap. Not allowed while the owner activity is voided. A NOT_STARTED plan item becomes "
-            + "IN_PROGRESS in the same transaction (ticket 48 Q34). Changes to the actual completion date of a "
-            + "valid review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until that pass is undone.")
     @PostMapping("/execution-segments/{segmentId}/restore")
     public Result<ExecutionSegmentVO> restoreExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
@@ -584,7 +440,6 @@ public class ExecutionController {
      * @param request 反馈内容及替换依据
      * @return 新建的快捷反馈
      */
-    @Operation(summary = "添加快捷反馈")
     @PostMapping("/plan-items/{planItemId}/quick-feedback")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<QuickFeedbackVO> createQuickFeedback(
@@ -600,7 +455,6 @@ public class ExecutionController {
      * @param request 基准版本及修改字段
      * @return 修改后的快捷反馈
      */
-    @Operation(summary = "修改快捷反馈附加信息")
     @PatchMapping("/quick-feedback/{quickFeedbackId}")
     public Result<QuickFeedbackVO> updateQuickFeedback(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String feedbackId,
@@ -615,7 +469,6 @@ public class ExecutionController {
      * @param request 基准版本
      * @return 已作废的快捷反馈
      */
-    @Operation(summary = "作废快捷反馈")
     @PostMapping("/quick-feedback/{quickFeedbackId}/void")
     public Result<QuickFeedbackVO> voidQuickFeedback(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String feedbackId,
@@ -630,7 +483,6 @@ public class ExecutionController {
      * @param request 基准版本
      * @return 恢复后的快捷反馈
      */
-    @Operation(summary = "恢复快捷反馈")
     @PostMapping("/quick-feedback/{quickFeedbackId}/restore")
     public Result<QuickFeedbackVO> restoreQuickFeedback(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String feedbackId,
@@ -644,8 +496,6 @@ public class ExecutionController {
      * @param activityId 活动标识
      * @return 该活动的当前删除预览
      */
-    @Operation(summary = "预览永久删除计划外活动",
-        description = "Web-only preview without side effects: deletion scope, blockers, related records and free-text residue matches (schema.md 4.8).")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/deletion-preview")
     public Result<UnplannedActivityDeletionPreviewVO> previewUnplannedActivityDeletion(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId) {
@@ -660,16 +510,10 @@ public class ExecutionController {
      * @param basis 预览返回的依据
      * @return 删除或重放成功的响应
      */
-    @Operation(summary = "永久删除计划外活动",
-        description = "Only a voided activity without a valid review pass. Deletes its segments (with attribution), "
-            + "dispositions (including cleared) and revoked review pass rows in one transaction, and recomputes the "
-            + "preview basis in the write transaction (409 PREVIEW_OUTDATED on mismatch, ticket 49 Q3).")
     @DeleteMapping("/unplanned-activities/{unplannedActivityId}")
     public Result<Void> deleteUnplannedActivity(
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
-        @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
-        @NotNull @Size(min = 1, max = 512) @RequestParam("previewBasis") String basis) {
-        activityDeletion.delete(recordId(activityId), baseVersion, basis);
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId) {
+        activityDeletion.delete(recordId(activityId));
         return Result.success(null);
     }
 
@@ -681,10 +525,6 @@ public class ExecutionController {
      * @return 删除成功或合法重放时的成功响应
      * @throws BusinessException 时段不存在、计时仍运行、版本冲突
      */
-    @Operation(summary = "永久删除执行时段",
-        description = "Deletes the segment, its goal attribution rows and field revisions, and writes a content-free "
-            + "deletion record. Changes to the actual completion date of a valid review pass are rejected with "
-            + "ACTIVITY_HAS_REVIEW_PASS until that pass is undone.")
     @DeleteMapping("/execution-segments/{segmentId}")
     public Result<Void> deleteExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
@@ -702,8 +542,6 @@ public class ExecutionController {
      * @return 删除成功或合法重放时的成功响应
      * @throws BusinessException 数据不存在、版本冲突
      */
-    @Operation(summary = "永久删除快捷反馈",
-        description = "Permanently deletes the feedback and keeps a content-free deletion record.")
     @DeleteMapping("/quick-feedback/{quickFeedbackId}")
     public Result<Void> deleteQuickFeedback(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String quickFeedbackId,
@@ -721,9 +559,6 @@ public class ExecutionController {
      * @return 删除成功或合法重放时的成功响应
      * @throws BusinessException 数据不存在、版本冲突
      */
-    @Operation(summary = "永久删除执行备注",
-        description = "Field-level permanent deletion: clears the note and its revisions and writes "
-            + "deletion_record(field_name = note). 404 when there is no note.")
     @DeleteMapping("/plan-items/{planItemId}/execution/note")
     public Result<Void> deletePlanItemNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
@@ -741,9 +576,6 @@ public class ExecutionController {
      * @return 删除成功或合法重放时的成功响应
      * @throws BusinessException 数据不存在、版本冲突
      */
-    @Operation(summary = "永久删除执行备注",
-        description = "Field-level permanent deletion: clears the note and its revisions and writes "
-            + "deletion_record(field_name = note). 404 when there is no note.")
     @DeleteMapping("/unplanned-activities/{unplannedActivityId}/note")
     public Result<Void> deleteUnplannedActivityNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String unplannedActivityId,

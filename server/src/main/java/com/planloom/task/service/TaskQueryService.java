@@ -1,6 +1,5 @@
 package com.planloom.task.service;
 
-import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
 import com.planloom.task.model.vo.TaskDetailVO;
 import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
@@ -17,7 +16,6 @@ import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.Phase;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -34,11 +32,9 @@ public interface TaskQueryService {
      * 在固定业务时刻聚合任务详情。
      *
      * @param taskId 任务标识
-     * @param mcp 是否为 MCP 渠道
-     * @param pendingChanges 同事务内读取的待确认变更
      * @return 任务详情
      */
-    public TaskDetailVO detail(long taskId, boolean mcp, List<PendingChangeVO> pendingChanges);
+    public TaskDetailVO detail(long taskId);
 
     /**
      * 按业务日期倒序分页读取完整的任务执行记录。
@@ -165,7 +161,7 @@ public interface TaskQueryService {
      * @since 2026-11-20
      */
     record PlanTaskFacts(String name, List<String> goalPath, SchedulabilityVO schedulability,
-        Instant statusChangedAt, List<PredecessorVO> predecessors, boolean completable, boolean deleted) {
+        List<PredecessorVO> predecessors, boolean completable, boolean deleted) {
         public List<PredecessorVO> unmetPredecessors() {
             return predecessors.stream().filter(predecessor -> !predecessor.satisfied()).toList();
         }
@@ -176,10 +172,9 @@ public interface TaskQueryService {
      *
      * @param taskId 任务标识
      * @param today 请求固定的业务日期
-     * @param mcp 是否使用 MCP 渠道
      * @return 任务属性快照
      */
-    public TaskVO view(long taskId, LocalDate today, boolean mcp);
+    public TaskVO view(long taskId, LocalDate today);
 
     /**
      * 读取筛选并排序的任务。

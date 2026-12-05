@@ -11,10 +11,6 @@ public enum ProblemCode {
     MALFORMED_REQUEST,
     /** 请求字段或参数未通过校验。 */
     VALIDATION_FAILED,
-    /** MCP 令牌未通过验证。 */
-    MCP_TOKEN_INVALID,
-    /** 已识别的调用渠道无权执行该操作。 */
-    CHANNEL_FORBIDDEN,
     /** 请求来源、Host 或 CSRF 凭据未通过检查。 */
     REQUEST_REJECTED,
     /** 找不到指定的资源或操作。 */
@@ -23,10 +19,6 @@ public enum ProblemCode {
     METHOD_NOT_ALLOWED,
     /** 操作不支持请求体的媒体类型。 */
     UNSUPPORTED_MEDIA_TYPE,
-    /** 请求基于旧版本，与资源的当前字段值冲突。 */
-    VERSION_CONFLICT,
-    /** 已有待确认变更阻止本次操作。 */
-    PENDING_CHANGE_EXISTS,
     /** 该业务日期已有正式计划的发布记录。 */
     PLAN_ALREADY_PUBLISHED,
     /** 引用的资源已被永久删除。 */
@@ -35,10 +27,6 @@ public enum ProblemCode {
     SEGMENT_OVERLAP,
     /** 本地服务或规划空间数据库不可用。 */
     SERVICE_UNAVAILABLE,
-    /** Web 请求基于另一个本地服务进程，未执行操作。 */
-    SERVICE_PROCESS_CHANGED,
-    /** MCP 进程无法核实写入是否已经生效。 */
-    RESULT_UNVERIFIED,
     /** 服务内部异常阻止请求完成。 */
     INTERNAL_ERROR,
     /** 业务日期缺少有效作息配置。 */
@@ -101,8 +89,6 @@ public enum ProblemCode {
     FIELD_NOT_APPLICABLE,
     /** 任务当前不满足完成条件。 */
     TASK_NOT_COMPLETABLE,
-    /** 预览所依据的状态已发生变化，需要重新预览。 */
-    PREVIEW_OUTDATED,
     /** 本次调整需要走重大路线变更流程。 */
     ROUTE_CHANGE_REQUIRED,
     /** 当前状态不允许请求的状态转换。 */
@@ -115,8 +101,6 @@ public enum ProblemCode {
     EVIDENCE_INCOMPLETE,
     /** 已有引用或其他约束阻止永久删除。 */
     DELETION_BLOCKED,
-    /** 待确认变更已经处理。 */
-    PENDING_CHANGE_RESOLVED,
     /** 请求会使依赖图或层级关系无效。 */
     GRAPH_INVALID,
     /** 指定任务归属或历史归属无效。 */
@@ -158,12 +142,6 @@ public enum ProblemCode {
     SCHEDULE_EXCEPTION_INVALID,
     /** 业务日区间无法合法衔接，或本次保存会改动已固化区间。 */
     INVALID_INTERVAL,
-    /** 启动方式在确认前已发生变化。 */
-    LAUNCH_MODE_CHANGED,
-    /** 未能更新本地服务启动方式。 */
-    LAUNCH_MODE_UPDATE_FAILED,
-    /** 当前服务无法准备重启。 */
-    SERVICE_RESTART_FAILED,
     /** 集成安装目录格式无效。 */
     INTEGRATION_DIRECTORY_INVALID,
     /** 集成安装目录不存在或不是目录。 */

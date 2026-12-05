@@ -1,6 +1,5 @@
 package com.planloom.goal.service;
 
-import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.goal.model.dto.RecordEvidenceDTO;
 import com.planloom.goal.model.vo.MilestoneVO;
 import com.planloom.goal.model.vo.OutcomeConditionVO;
@@ -28,7 +27,7 @@ public interface OutcomeEvidenceService {
      * @param input 成果条件版本
      * @return 更新后的成果条件
      */
-    public OutcomeConditionVO withdraw(long conditionId, VersionedActionDTO input);
+    public OutcomeConditionVO withdraw(long conditionId);
 
     /**
      * 确认里程碑达成或纠正前次达成。
@@ -38,5 +37,5 @@ public interface OutcomeEvidenceService {
      * @param undo 是否纠正达成
      * @return 更新后的里程碑
      */
-    public MilestoneVO achievement(long milestoneId, VersionedActionDTO input, boolean undo);
+    public MilestoneVO achievement(long milestoneId, boolean undo);
 }

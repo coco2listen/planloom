@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { appliedRuleResponseSchema, ruleMajorSchema, ruleResponseSchema, ruleTextSchema } from './validation';
 import { ProblemError, request } from '../../../lib/http';
-import type { Rule, RuleDraft, RuleList, RuleMajorAction, RuleMajorPreview } from '../types/rule';
+import type { Rule, RuleDraft, RuleList, RuleMajorAction } from '../types/rule';
 
 export function useRules(includeDisabled: boolean) {
   return useQuery<RuleList>({
@@ -36,20 +36,15 @@ export function useRuleWrite(id: string) {
     return updated;
   }
 
-  async function preview(action: RuleMajorAction, json: RuleDraft) {
-    return submit<RuleMajorPreview>(path + '/' + action + '/preview', 'POST', ruleMajorSchema(action, false).parse(json));
-  }
-
-  async function apply(action: RuleMajorAction, json: RuleDraft & { previewBasis: string }) {
+  async function apply(action: RuleMajorAction, json: RuleDraft) {
     await submit<{ outcome: 'APPLIED'; rule: Rule }>(path + '/' + action, action === 'scope' ? 'PUT' : 'POST',
-      ruleMajorSchema(action, true).parse(json), {
+      ruleMajorSchema(action).parse(json), {
         validateData: value => appliedRuleResponseSchema.safeParse(value).success && value.rule.ruleId === id
-          && value.rule.version >= json.baseVersion
           && (action !== 'disable' || value.rule.status === 'DISABLED')
           && (action !== 'enable' || value.rule.status === 'ACTIVE'),
       });
     await refresh();
   }
 
-  return { edit, preview, apply, refresh };
+  return { edit, apply, refresh };
 }

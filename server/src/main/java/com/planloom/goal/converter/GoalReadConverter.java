@@ -5,7 +5,6 @@ import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalMapper.ConditionRow;
 import com.planloom.goal.mapper.GoalMapper.EvidenceTaskRow;
 import com.planloom.goal.mapper.GoalMapper.GoalStatsRow;
-import com.planloom.audit.model.vo.HistoryEntryVO;
 import com.planloom.goal.mapper.GoalMapper.MilestoneTaskCount;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Milestone;
@@ -33,7 +32,6 @@ import com.planloom.goal.service.OutcomeEvidenceReadService;
 import com.planloom.goal.service.RouteDeletionEligibility.Restrictions;
 import com.planloom.goal.service.GoalDeletionService;
 import com.planloom.goal.service.OutcomeEvidenceReadService.Check;
-import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -42,18 +40,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/**
- * 将同一读取快照中的持久化数据组装为目标页面数据。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Component
 @RequiredArgsConstructor
 public class GoalReadConverter {
@@ -62,7 +53,7 @@ public class GoalReadConverter {
     public GoalListItemVO item(Goal goal, GoalStatsRow stats, LocalDate today,
         List<GoalTaskDependencyVO> dependencyBlockers) {
         return new GoalListItemVO(Long.toString(goal.id()), goal.name(), goal.description(), goal.status(),
-            goal.archivedAt() != null, stats.pending(), goal.priority(), goal.nature(), goal.recentFocus(),
+            goal.archivedAt() != null, goal.priority(), goal.nature(), goal.recentFocus(),
             goal.deadlineDate(), deadlineHint(goal, today),
             new ProgressRatioVO(stats.milestonesDone(), stats.milestonesTotal()),
             new ProgressRatioVO(stats.tasksDone(), stats.tasksTotal()), stats.totalInvestment(),
@@ -70,30 +61,18 @@ public class GoalReadConverter {
             instant(goal.createdAt()), instant(goal.updatedAt()), dependencyBlockers);
     }
 
-    /**
-     * 组装目标路线视图所需的阶段、里程碑及其关联数据。
-     *
-     * @author silas
-     * @since 2026-12-01
-     */
     public record RouteRows(List<Phase> phases, List<PhasePrecedence> edges, List<Milestone> milestones,
         Map<Long, Milestone> referencedMilestones, List<ConditionRow> conditions, List<EvidenceTaskRow> tasks,
         List<MilestoneTaskCount> taskCounts,
-        Set<Long> evidenceEdited, Restrictions deletion, boolean phaseOnly) {
+        Restrictions deletion, boolean phaseOnly) {
     }
 
-    /**
-     * 同一批路线数据生成的阶段和里程碑视图。
-     *
-     * @author silas
-     * @since 2026-12-01
-     */
     public record RouteViews(List<PhaseVO> phases, List<MilestoneVO> milestones) {
     }
 
-    public GoalDetailVO detail(Goal goal, LocalDate today, boolean mcp, Long statusChangedAt, RouteRows rows,
-        GoalStatsRow stats, List<HistoryEntryVO> history, List<PendingChangeVO> pendingChanges) {
-        RouteViews route = route(goal, mcp, rows);
+    public GoalDetailVO detail(Goal goal, LocalDate today, RouteRows rows,
+        GoalStatsRow stats) {
+        RouteViews route = route(goal, rows);
         Map<Phase.Status, Long> phaseCounts =
             rows.phases().stream().collect(Collectors.groupingBy(Phase::status, Collectors.counting()));
         Map<Milestone.Status, Long> milestoneCounts =
@@ -107,12 +86,12 @@ public class GoalReadConverter {
             new ProgressRatioVO(stats.tasksDone(), stats.tasksTotal()), stats.totalInvestment(),
             stats.monthInvestment(),
             YearMonth.from(today));
-        return new GoalDetailVO(header(goal, today, mcp, statusChangedAt), pendingChanges, route.phases(),
+        return new GoalDetailVO(header(goal, today), route.phases(),
             route.milestones(),
-            progress, history);
+            progress);
     }
 
-    public RouteViews route(Goal goal, boolean mcp, RouteRows rows) {
+    public RouteViews route(Goal goal, RouteRows rows) {
         Map<Long, List<String>> predecessor =
             rows.edges().stream().collect(Collectors.groupingBy(PhasePrecedence::successorPhaseId,
                 Collectors.mapping(edge -> Long.toString(edge.predecessorPhaseId()), Collectors.toList())));
@@ -139,61 +118,54 @@ public class GoalReadConverter {
             .collect(Collectors.groupingBy(check -> check.condition().milestoneId()));
         Function<Check, OutcomeConditionVO> conditionView = check -> condition(check,
             milestonesById.get(check.condition().referencedMilestoneId()), tasksById.get(check.condition().taskId()),
-            mcp, cancelled);
+            cancelled);
         List<PhaseVO> phaseViews = rows.phases().stream().map(phase -> {
             List<Check> current = phaseConditions.getOrDefault(phase.id(), List.of());
             return phase(phase, predecessor.getOrDefault(phase.id(), List.of()),
                 successor.getOrDefault(phase.id(), List.of()), current.stream().map(conditionView).toList(),
                 OutcomeEvidenceReadService.summary(current), milestoneIds.getOrDefault(phase.id(), List.of()),
-                cancelled, mcp, rows.deletion().phaseBlocked(phase.id()));
+                cancelled, rows.deletion().phaseBlocked(phase.id()));
         }).toList();
         List<MilestoneVO> milestoneViews = rows.phaseOnly() ? List.of() : rows.milestones().stream().map(milestone -> {
             List<Check> current = milestoneConditions.getOrDefault(milestone.id(), List.of());
-            boolean modified = evidenceModified(milestone, current, rows.evidenceEdited());
+            boolean modified = evidenceModified(milestone, current);
             return milestone(milestone, current.stream().map(conditionView).toList(),
                 OutcomeEvidenceReadService.summary(current),
-                linkedTasks.getOrDefault(milestone.id(), 0L), modified, mcp, cancelled, rows.deletion());
+                linkedTasks.getOrDefault(milestone.id(), 0L), modified, cancelled, rows.deletion());
         }).toList();
         return new RouteViews(phaseViews, milestoneViews);
     }
 
-    private static boolean evidenceModified(Milestone milestone, List<Check> checks, Set<Long> evidenceEdited) {
+    private static boolean evidenceModified(Milestone milestone, List<Check> checks) {
         if (milestone.achievedAt() == null) {
             return false;
-        }
-        if (evidenceEdited.contains(milestone.id())) {
-            return true;
         }
         return checks.stream().map(Check::condition).map(ConditionRow::evidenceChangedAt)
             .filter(Objects::nonNull).anyMatch(changed -> changed > milestone.achievedAt());
     }
 
-    public GoalHeaderVO header(Goal goal, LocalDate today, boolean mcp, Long statusChangedAt) {
+    public GoalHeaderVO header(Goal goal, LocalDate today) {
         List<Action> actions = new ArrayList<>();
         actions.add(Action.UPDATE);
         if (goal.status() == Goal.Status.ACTIVE) {
             actions.addAll(List.of(Action.PAUSE, Action.CANCEL));
-            if (!mcp) {
-                actions.add(Action.COMPLETE);
-            }
+            actions.add(Action.COMPLETE);
         } else if (goal.status() == Goal.Status.PAUSED) {
             actions.addAll(List.of(Action.RESUME, Action.CANCEL));
-            if (!mcp) {
-                actions.add(Action.COMPLETE);
-            }
-        } else if (!mcp) {
+            actions.add(Action.COMPLETE);
+        } else {
             if (goal.status() == Goal.Status.COMPLETED && goal.archivedAt() == null) {
                 actions.add(Action.UNDO_COMPLETION);
             }
             actions.add(goal.archivedAt() == null ? Action.ARCHIVE : Action.UNARCHIVE);
         }
-        List<BlockReason> restrictions = mcp ? List.of() : goalDeletion.restrictions(goal.id());
-        if (!mcp && restrictions.isEmpty()) {
+        List<BlockReason> restrictions = goalDeletion.restrictions(goal.id());
+        if (restrictions.isEmpty()) {
             actions.add(Action.DELETE);
         }
         return new GoalHeaderVO(Long.toString(goal.id()), goal.version(), goal.name(), goal.status(),
             instant(goal.archivedAt()),
-            instant(statusChangedAt), goal.description(), goal.currentLevel(), goal.expectedOutcome(),
+            goal.description(), goal.currentLevel(), goal.expectedOutcome(),
             goal.completionCriteria(),
             goal.deadlineDate(), goal.resourceLimits(), goal.priority(), goal.nature(), goal.recentFocus(),
             goal.progressNote(), deadlineHint(goal, today),
@@ -203,7 +175,7 @@ public class GoalReadConverter {
 
     private static PhaseVO phase(Phase phase, List<String> predecessors, List<String> successors,
         List<OutcomeConditionVO> conditions, EvidenceSummaryVO evidence, List<String> milestoneIds, boolean cancelled,
-        boolean mcp, boolean deletionBlocked) {
+        boolean deletionBlocked) {
         List<PhaseVO.Action> actions = new ArrayList<>();
         List<PhaseVO.BlockedActionVO> blocked = new ArrayList<>();
         if (cancelled) {
@@ -211,13 +183,11 @@ public class GoalReadConverter {
         } else {
             actions.add(PhaseVO.Action.UPDATE_INFO);
         }
-        if (!mcp) {
-            if (cancelled || deletionBlocked) {
-                blocked.add(new PhaseVO.BlockedActionVO(PhaseVO.Action.DELETE, cancelled
-                    ? PhaseVO.BlockReason.GOAL_CANCELLED : PhaseVO.BlockReason.HAS_BUSINESS_HISTORY));
-            } else {
-                actions.add(PhaseVO.Action.DELETE);
-            }
+        if (cancelled || deletionBlocked) {
+            blocked.add(new PhaseVO.BlockedActionVO(PhaseVO.Action.DELETE, cancelled
+                ? PhaseVO.BlockReason.GOAL_CANCELLED : PhaseVO.BlockReason.HAS_BUSINESS_HISTORY));
+        } else {
+            actions.add(PhaseVO.Action.DELETE);
         }
         return new PhaseVO(Long.toString(phase.id()), phase.version(), phase.name(), phase.description(),
             phase.status(),
@@ -228,7 +198,7 @@ public class GoalReadConverter {
     }
 
     private static MilestoneVO milestone(Milestone milestone, List<OutcomeConditionVO> conditions,
-        EvidenceSummaryVO evidence, long linkedTasks, boolean modified, boolean mcp, boolean cancelled,
+        EvidenceSummaryVO evidence, long linkedTasks, boolean modified, boolean cancelled,
         Restrictions deletion) {
         boolean achieved = milestone.status() == Milestone.Status.ACHIEVED;
         List<MilestoneVO.Action> actions = new ArrayList<>();
@@ -243,28 +213,22 @@ public class GoalReadConverter {
             } else if (milestone.status() == Milestone.Status.PAUSED) {
                 actions.addAll(List.of(MilestoneVO.Action.RESUME, MilestoneVO.Action.CANCEL));
             }
-            if (!mcp) {
-                if (achieved) {
-                    actions.add(MilestoneVO.Action.UNDO_ACHIEVEMENT);
-                } else if (evidence.valid() == evidence.total()) {
-                    actions.add(MilestoneVO.Action.ACHIEVE);
-                } else {
-                    blocked.add(new MilestoneVO.BlockedActionVO(MilestoneVO.Action.ACHIEVE,
-                        MilestoneVO.BlockReason.EVIDENCE_MISSING, evidence.total() - evidence.valid()));
-                }
+            if (achieved) {
+                actions.add(MilestoneVO.Action.UNDO_ACHIEVEMENT);
+            } else if (evidence.valid() == evidence.total()) {
+                actions.add(MilestoneVO.Action.ACHIEVE);
+            } else {
+                blocked.add(new MilestoneVO.BlockedActionVO(MilestoneVO.Action.ACHIEVE,
+                    MilestoneVO.BlockReason.EVIDENCE_MISSING, evidence.total() - evidence.valid()));
             }
         }
-        if (!mcp) {
-            boolean pending = deletion.pendingMilestones().contains(milestone.id());
-            boolean history = deletion.historyOrReferences().contains(milestone.id());
-            if (cancelled || history || pending) {
-                MilestoneVO.BlockReason reason = cancelled ? MilestoneVO.BlockReason.GOAL_CANCELLED
-                    : pending ? MilestoneVO.BlockReason.HAS_PENDING_CHANGE
-                        : MilestoneVO.BlockReason.HAS_BUSINESS_HISTORY;
-                blocked.add(new MilestoneVO.BlockedActionVO(MilestoneVO.Action.DELETE, reason));
-            } else {
-                actions.add(MilestoneVO.Action.DELETE);
-            }
+        boolean history = deletion.historyOrReferences().contains(milestone.id());
+        if (cancelled || history) {
+            MilestoneVO.BlockReason reason = cancelled ? MilestoneVO.BlockReason.GOAL_CANCELLED
+                : MilestoneVO.BlockReason.HAS_BUSINESS_HISTORY;
+            blocked.add(new MilestoneVO.BlockedActionVO(MilestoneVO.Action.DELETE, reason));
+        } else {
+            actions.add(MilestoneVO.Action.DELETE);
         }
         return new MilestoneVO(Long.toString(milestone.id()), milestone.version(), milestone.name(),
             milestone.description(),
@@ -273,9 +237,8 @@ public class GoalReadConverter {
             List.copyOf(actions), List.copyOf(blocked));
     }
 
-    /** @return 成果条件的当前证明和可用操作 */
     public static OutcomeConditionVO condition(Check check, Milestone milestone,
-        EvidenceTaskRow evidenceTask, boolean mcp, boolean cancelled) {
+        EvidenceTaskRow evidenceTask, boolean cancelled) {
         ConditionRow row = check.condition();
         PreviewRefVO reference =
             milestone == null ? null : ref(RefTargetType.MILESTONE, milestone.id(), milestone.name());
@@ -290,7 +253,7 @@ public class GoalReadConverter {
         }
         List<OutcomeConditionVO.Action> actions = new ArrayList<>();
         List<OutcomeConditionVO.BlockedActionVO> blocked = new ArrayList<>();
-        if (!mcp && row.referencedMilestoneId() == null && row.retiredAt() == null) {
+        if (row.referencedMilestoneId() == null && row.retiredAt() == null) {
             if (cancelled) {
                 blocked.add(new OutcomeConditionVO.BlockedActionVO(OutcomeConditionVO.Action.RECORD_EVIDENCE,
                     OutcomeConditionVO.BlockReason.GOAL_CANCELLED));

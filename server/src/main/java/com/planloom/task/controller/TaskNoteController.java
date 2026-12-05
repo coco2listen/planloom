@@ -1,11 +1,6 @@
 package com.planloom.task.controller;
 
-import com.planloom.common.exception.BusinessException;
 import com.planloom.common.result.Result;
-import com.planloom.config.McpTool;
-import com.planloom.config.SecurityConfig;
-import io.swagger.v3.oas.annotations.Operation;
-import jakarta.servlet.http.HttpServletRequest;
 import com.planloom.task.model.dto.UpdateTaskNoteDTO;
 import com.planloom.task.model.vo.TaskNoteVO;
 import com.planloom.task.model.vo.TaskNotesVO;
@@ -43,9 +38,6 @@ public class TaskNoteController {
      * @return 符合条件的备注
      * @throws BusinessException 任务不存在或阶段名称无效
      */
-    @McpTool("list_task_notes")
-    @Operation(summary = "读取任务和内部阶段备注",
-        description = "Read current notes for a candidate task or subtask. Supply stageName to read only that exact internal stage.")
     @GetMapping("/tasks/{taskId}/notes")
     public Result<TaskNotesVO> list(
         @PathVariable("taskId") @Pattern(regexp = "[0-9]{1,19}") String taskId,
@@ -63,15 +55,11 @@ public class TaskNoteController {
      * @return 更新后的备注
      * @throws BusinessException 任务不存在、已删除或阶段名称无效
      */
-    @McpTool("update_task_note")
-    @Operation(summary = "保存任务或内部阶段备注",
-        description = "Replace one authorized note by kind and exact stage name. Omit stageName for the task itself. An empty or whitespace-only content clears this note.")
     @PutMapping("/tasks/{taskId}/notes")
     public Result<TaskNoteVO> update(
         @PathVariable("taskId") @Pattern(regexp = "[0-9]{1,19}") String taskId,
-        @Valid @RequestBody UpdateTaskNoteDTO change,
-        HttpServletRequest request) {
+        @Valid @RequestBody UpdateTaskNoteDTO change) {
 
-        return Result.success(notes.update(recordId(taskId), change, SecurityConfig.isMcp(request)));
+        return Result.success(notes.update(recordId(taskId), change));
     }
 }

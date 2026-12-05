@@ -22,8 +22,7 @@ public class ReviewPass {
     private String actualCompletionBusinessDate;
     private Long confirmedAt;
     private Long revokedAt;
-    private Long operationId;
-    private Long revokedOperationId;
+    private Long batchId;
 
     /**
      * 获取轮次使用的实际完成业务日。旧达标沿用原承载业务日。

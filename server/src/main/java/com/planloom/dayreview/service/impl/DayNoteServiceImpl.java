@@ -1,6 +1,5 @@
 package com.planloom.dayreview.service.impl;
 
-import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.dayreview.mapper.DayNoteMapper;
@@ -38,7 +37,6 @@ public class DayNoteServiceImpl implements DayNoteService {
 
     private final DayNoteMapper notes;
     private final BusinessDayService businessDays;
-    private final AuditService audit;
     private final Clock clock;
 
     @Override
@@ -68,7 +66,7 @@ public class DayNoteServiceImpl implements DayNoteService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public DayNoteVO update(LocalDate date, UpdateDayNoteDTO change, boolean mcp) {
+    public DayNoteVO update(LocalDate date, UpdateDayNoteDTO change) {
         String label = dateLabel(date);
         Instant now = clock.instant();
         boolean clear = change.content().isBlank();
@@ -78,14 +76,12 @@ public class DayNoteServiceImpl implements DayNoteService {
 
         if (clear) {
             if (notes.clear(label, change.kind()) != 0) {
-                audit.operation("updateDayNote", mcp, now);
             }
             return new DayNoteVO(date, change.kind(), null, null);
         }
 
         NoteRow row = new NoteRow(label, change.kind(), change.content(), now.toEpochMilli());
         if (notes.save(row) != 0) {
-            audit.operation("updateDayNote", mcp, now);
             return view(row);
         }
         return view(notes.list(label, label, change.kind(), null).getFirst());

@@ -12,7 +12,7 @@ const dayInterval = z.looseObject({ businessDate: date, durationMinutes: z.int()
 const dayConfig = z.looseObject({ effectiveFromDate: date, zoneId: text, zoneDisplayName: text, boundaryTime: text });
 const businessDaySettings = z.looseObject({
   current: dayConfig, currentBusinessDay: dayInterval, nextBusinessDay: dayInterval,
-  lastSaved: dayConfig, version, allowedActions: actions,
+  lastSaved: dayConfig, allowedActions: actions,
   blockedActions: z.array(z.looseObject({ action: text, reason: text })),
 });
 
@@ -157,7 +157,7 @@ const legacySchedule = effectiveSchedule.partial({
   focusMinutes: true, restMinutes: true, researchAdviceEnabled: true,
 });
 const tags = z.looseObject({
-  items: z.array(activityTag.extend({ version, includeInPlan: z.boolean(), disabledAt: timestamp.nullable(), allowedActions: actions })),
+  items: z.array(activityTag.extend({ includeInPlan: z.boolean(), disabledAt: timestamp.nullable(), allowedActions: actions })),
   total: version,
 });
 const forDate = z.strictObject({ businessDate: date });

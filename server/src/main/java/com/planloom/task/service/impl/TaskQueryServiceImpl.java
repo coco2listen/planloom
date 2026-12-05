@@ -1,12 +1,8 @@
 package com.planloom.task.service.impl;
 
-import com.planloom.audit.model.enums.HistoryEntityType;
-import com.planloom.audit.service.EntityHistoryService;
-import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import com.planloom.task.mapper.TaskMapper.DependencyRow;
 import com.planloom.task.mapper.TaskMapper.ExecutionRow;
 import com.planloom.task.mapper.TaskMapper.PlanPredecessorRow;
-import com.planloom.task.mapper.TaskMapper.StatusChangeRow;
 import com.planloom.task.mapper.TaskMapper.RecentExecutionRow;
 import com.planloom.execution.converter.QuickFeedbackConverter;
 import com.planloom.execution.model.vo.DispositionVO;
@@ -127,7 +123,6 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     /** 业务日期范围包含今天在内连续七日。 */
     private static final int LAST_WEEK_OFFSET = 6;
 
-    private final EntityHistoryService changeHistory;
     private final TaskMapper tasks;
     private final AttributionCorrectionMapper corrections;
     private final PlanVersionItemMapper planVersionItems;
@@ -141,32 +136,32 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     private final Clock clock;
 
     @Override
-    public TaskVO view(long taskId, LocalDate today, boolean mcp) {
-        return view(requirePath(taskId), today, mcp, !mcp && tasks.hasPendingChange(taskId));
+    public TaskVO view(long taskId, LocalDate today) {
+        return view(requirePath(taskId), today);
     }
 
-    private TaskVO view(List<Task> path, LocalDate today, boolean mcp, boolean hasPendingChange) {
+    private TaskVO view(List<Task> path, LocalDate today) {
         Task task = path.getFirst();
         long taskId = task.id();
         Task parent = path.size() > 1 ? path.get(1) : null;
         Task root = parent == null ? null : path.getLast();
         ActivityTagRefVO tag = task.activityTagId() == null ? null : schedule.tagRef(task.activityTagId().toString());
-        List<TaskBlockedActionVO> restrictions = blockedActions(taskId, mcp, hasPendingChange);
-        List<TaskAction> available = new ArrayList<>(actions(task, mcp));
-        if (!mcp && restrictions.isEmpty()) {
+        List<TaskBlockedActionVO> restrictions = blockedActions(taskId);
+        List<TaskAction> available = new ArrayList<>(actions(task));
+        if (restrictions.isEmpty()) {
             available.add(TaskAction.DELETE);
         }
         return new TaskVO(Long.toString(taskId), task.version(), task.name(), tag, task.description(),
             task.priority(), task.dueDate(), task.estimatedMinutes(), task.completionCriteria(),
             task.executionScope(), task.materials(), task.steps(), task.needsReview(), task.status(),
             instant(task.archivedAt()), instant(task.completedAt()), task.completedBusinessDate(),
-            instant(tasks.statusChangedAt(taskId)), taskRef(parent), taskRef(root),
+            taskRef(parent), taskRef(root),
             dueHint(task.status(), task.dueDate(), today),
             TaskField.lockedAt(task.status()), List.copyOf(available), restrictions, task.waitingFor());
     }
 
     @Override
-    public TaskDetailVO detail(long taskId, boolean mcp, List<PendingChangeVO> pendingChanges) {
+    public TaskDetailVO detail(long taskId) {
         LocalDate today = businessDays.today();
         List<Task> path = requirePath(taskId);
         Task task = path.getFirst();
@@ -182,7 +177,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             .filter(Objects::nonNull).reduce(Long::sum).orElse(null);
         long done = subtasks.stream().filter(child -> child.status() == TaskStatus.COMPLETED).count();
         long total = subtasks.stream().filter(child -> child.status() != TaskStatus.CANCELLED).count();
-        TaskVO view = view(path, today, mcp, !pendingChanges.isEmpty());
+        TaskVO view = view(path, today);
         TaskExecutionFacts.HistoryPage recent = executionFacts.page(task, null, RECENT_EXECUTION_DAYS);
         List<RecentExecutionRow> history = recent.rows();
         return new TaskDetailVO(view, new TaskStartedVO(first != null, first), subtasks,
@@ -191,10 +186,9 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             scheduling.schedulability(), new TaskInvestmentVO(task.estimatedMinutes(), actualSeconds(own),
                 seconds(subtreeMillis)),
             new TaskReviewVO(task.needsReview(), task.status() == TaskStatus.COMPLETED,
-                repetition.sequences(taskId, today, !mcp)),
+                repetition.sequences(taskId, today, true)),
             recentExecutionDays(history), recent.total(),
-            historyCursor(taskId, recent.nextBefore()), pendingChanges,
-            changeHistory.recent(HistoryEntityType.TASK, taskId));
+            historyCursor(taskId, recent.nextBefore()));
     }
 
     @Override
@@ -382,19 +376,16 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             .apply("id IN (SELECT value FROM json_each({0}))", taskIds.toString()));
         AttributionFacts facts = attributionFacts(taskIds);
         Map<Long, List<PredecessorVO>> predecessors = directPredecessors(taskIds);
-        Map<Long, Long> changes = tasks.planStatusChanges(taskIds.toString()).stream()
-            .collect(Collectors.toMap(StatusChangeRow::taskId, StatusChangeRow::occurredAt));
         return records.stream().collect(Collectors.toMap(Task::id, task -> {
             if (task.deletedAt() != null) {
                 return new PlanTaskFacts(task.name(), List.of(),
                     new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING, List.of()),
-                    null, List.of(), false, true);
+                    List.of(), false, true);
             }
             HierarchyRow path = facts.hierarchy().get(task.id());
             List<TaskGoalLink> attributions = facts.links(path);
             return new PlanTaskFacts(task.name(), displayedPath(attributions, facts.references()),
                 schedulability(task, path, attributions, facts.references(), List.of()),
-                instant(task.completedAt() == null ? changes.get(task.id()) : task.completedAt()),
                 predecessors.getOrDefault(task.id(), List.of()), task.canComplete(), false);
         }));
     }
@@ -586,16 +577,10 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             isActivePath(link, refs));
     }
 
-    private List<TaskBlockedActionVO> blockedActions(long taskId, boolean mcp, boolean hasPendingChange) {
-        if (mcp) {
-            return List.of();
-        }
+    private List<TaskBlockedActionVO> blockedActions(long taskId) {
         List<TaskBlockedActionVO> blockers = new ArrayList<>();
         if (hasBusinessHistory(taskId)) {
             blockers.add(new TaskBlockedActionVO(TaskAction.DELETE, Reason.HAS_BUSINESS_HISTORY));
-        }
-        if (hasPendingChange) {
-            blockers.add(new TaskBlockedActionVO(TaskAction.DELETE, Reason.HAS_PENDING_CHANGE));
         }
         return blockers;
     }
@@ -634,7 +619,6 @@ public class TaskQueryServiceImpl implements TaskQueryService {
 
         Map<Long, ExecutionRow> actual = executionFacts.totals(executionScope(candidateIds, records));
         Set<Long> started = startedTasks(actual.keySet(), records);
-        Set<Long> pending = new HashSet<>(tasks.pendingTaskIds());
         List<MatchedTask> matched = new ArrayList<>();
         for (TaskCatalogRow task : candidates) {
             HierarchyRow path = facts.hierarchy().get(task.id());
@@ -672,7 +656,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                 task.activityTagId() == null ? null : tags.get(task.activityTagId()), task.priority(),
                 task.dueDate(), dueHint(task.status(), task.dueDate(), today), actualSeconds(fact),
                 task.estimatedMinutes(), row.reasons(),
-                pending.contains(task.id()), fact == null ? null : Instant.ofEpochMilli(fact.lastExecutedAt()),
+                fact == null ? null : Instant.ofEpochMilli(fact.lastExecutedAt()),
                 Instant.ofEpochMilli(task.updatedAt()), unmet, liveActualSeconds(fact, now),
                 paused.contains(task.id()) ? Boolean.TRUE : null, scope));
         }
@@ -879,18 +863,10 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         return millis == null ? null : Instant.ofEpochMilli(millis);
     }
 
-    private static List<TaskAction> actions(Task task, boolean mcp) {
+    private static List<TaskAction> actions(Task task) {
         TaskStatus status = task.status();
         if (task.archivedAt() != null) {
-            return mcp ? List.of() : List.of(TaskAction.UNARCHIVE);
-        }
-        if (mcp) {
-            return switch (status) {
-                case TODO -> List.of(TaskAction.PAUSE, TaskAction.CANCEL);
-                case PAUSED -> List.of(TaskAction.RESUME, TaskAction.CANCEL);
-                case CANCELLED -> List.of(TaskAction.RESTORE);
-                case COMPLETED -> List.of();
-            };
+            return List.of(TaskAction.UNARCHIVE);
         }
         return switch (status) {
             case TODO -> List.of(TaskAction.UPDATE_DETAILS, TaskAction.PAUSE, TaskAction.CANCEL, TaskAction.COMPLETE);

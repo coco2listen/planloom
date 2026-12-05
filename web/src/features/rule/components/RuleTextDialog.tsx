@@ -75,7 +75,7 @@ export function RuleTextDialog({ rule, open, disabled, onClose, onBack }: {
           {body !== original && <span className="muted">有未保存的修改</span>}
           <button type="button" className="quiet" disabled={busy} onClick={() => onBack(keepDraft)}>返回规则详情</button>
           <button type="submit" className="button-primary" disabled={invalidSave} aria-disabled={busy || undefined}>
-            {busy ? '正在保存…' : '保存新版本'}
+            {busy ? '正在保存…' : '保存修改'}
           </button>
         </footer>
       </form>

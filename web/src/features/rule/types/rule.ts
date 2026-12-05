@@ -14,26 +14,10 @@ export interface RuleScope {
   dateTo: string | null;
 }
 
-export interface RuleScopePreview {
-  previewBasis: string;
-  before: RuleScope;
-  after: RuleScope;
-  addedGoals: RuleReference[];
-  removedGoals: RuleReference[];
-}
-
-export interface RuleStatusPreview {
-  previewBasis: string;
-  fromStatus: 'ACTIVE' | 'DISABLED';
-  toStatus: 'ACTIVE' | 'DISABLED';
-  scopeAfter: RuleScope;
-}
-
 type RuleAction = 'UPDATE_TEXT' | 'CHANGE_SCOPE' | 'DISABLE' | 'ENABLE';
 
 export interface Rule {
   ruleId: string;
-  version: number;
   body: string;
   status: 'ACTIVE' | 'DISABLED';
   displayStatus: 'ACTIVE' | 'EXPIRED' | 'DISABLED';
@@ -49,5 +33,4 @@ export interface RuleList {
 }
 
 export type RuleMajorAction = 'scope' | 'enable' | 'disable';
-export type RuleMajorPreview = RuleScopePreview | RuleStatusPreview;
-export type RuleDraft = { baseVersion: number; goalIds?: string[]; dateFrom?: string | null; dateTo?: string | null };
+export type RuleDraft = { goalIds?: string[]; dateFrom?: string | null; dateTo?: string | null };
