@@ -213,7 +213,8 @@ class DecisionTransactionTest {
         assertThat(decision(id).path("links").size()).isZero();
 
         jdbc.update("DELETE FROM decision WHERE id = ?", parent);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM decision_dependency WHERE decision_id = ?", Long.class, id))
+        assertThat(
+            jdbc.queryForObject("SELECT count(*) FROM decision_dependency WHERE decision_id = ?", Long.class, id))
             .isZero();
         assertThat(decision(id).path("dependsOn").size()).isZero();
     }
@@ -246,8 +247,8 @@ class DecisionTransactionTest {
         String operation = sql.startsWith("select") ? "读取依赖图"
             : sql.startsWith("update decision set id = id") ? "取得写锁"
                 : sql.startsWith("update decision") ? "更新决策"
-                : sql.startsWith("delete") ? "删除旧依赖"
-                    : sql.startsWith("insert") ? "写入新依赖" : "重复 BEGIN";
+                    : sql.startsWith("delete") ? "删除旧依赖"
+                        : sql.startsWith("insert") ? "写入新依赖" : "重复 BEGIN";
         return operation + ":" + mode(statement);
     }
 

@@ -247,9 +247,9 @@ public class DecisionServiceImpl implements DecisionService {
         }
         Map<Long, List<DecisionDependencyVO>> dependencies = batches.stream()
             .flatMap(batch -> mapper.dependencies(batch).stream()).collect(
-            Collectors.groupingBy(DependencyRow::decisionId, Collectors.mapping(
-                row -> new DecisionDependencyVO(Long.toString(row.id()), row.question(), row.status()),
-                Collectors.toList())));
+                Collectors.groupingBy(DependencyRow::decisionId, Collectors.mapping(
+                    row -> new DecisionDependencyVO(Long.toString(row.id()), row.question(), row.status()),
+                    Collectors.toList())));
         return decisions.stream().map(decision -> new DecisionVO(Long.toString(decision.id()),
             decision.question(), decision.conclusion(), decision.status(),
             resolved.getOrDefault(decision.id(), List.of()),
