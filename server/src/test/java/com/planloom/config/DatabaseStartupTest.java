@@ -26,6 +26,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class DatabaseStartupTest {
+    private static final String LEGACY_PROPOSAL_LINK = "SELECT supersedes_id FROM pending_change WHERE id = 790002";
+
     @Test
     void backupCapturesCommittedWalAndSurvivesRestart(@TempDir Path temporary) throws Exception {
         Path database = temporary.resolve("planloom.db");
@@ -50,6 +52,7 @@ class DatabaseStartupTest {
                 INSERT INTO day_boundary_setting (id, effective_from_date, boundary_time, zone_id, operation_id,
                     created_at) VALUES (1, '2026-12-05', '00:00', 'UTC', 1, 1)
                 """);
+            seedSupersededProposal(sql);
             assertThat(Files.size(temporary.resolve("planloom.db-wal"))).isPositive();
             try (ConfigurableApplicationContext service = start(database)) {
                 assertThat(service.isActive()).isTrue();
@@ -58,6 +61,9 @@ class DatabaseStartupTest {
                     .isEqualTo(73);
                 assertThat(version(IsolatedWorkspace.sqlite(backup))).isEqualTo(29);
                 assertThat(version(source)).isEqualTo(30);
+                assertThat(number(IsolatedWorkspace.sqlite(backup), LEGACY_PROPOSAL_LINK)).isEqualTo(790001);
+                assertThat(number(source, "SELECT count(*) FROM sqlite_schema WHERE name = 'pending_change'"))
+                    .isZero();
             }
         }
 
@@ -66,6 +72,24 @@ class DatabaseStartupTest {
             assertThat(service.isActive()).isTrue();
             assertThat(Files.readAllBytes(backup)).isEqualTo(previousBackup);
         }
+    }
+
+    @Test
+    void laterV30FailureRollsBackLegacyProposalPreparation(@TempDir Path temporary) throws SQLException {
+        Path database = temporary.resolve("planloom.db");
+        SQLiteDataSource source = IsolatedWorkspace.sqlite(database);
+        Flyway.configure().dataSource(source).target("29").load().migrate();
+        try (Connection writer = source.getConnection(); Statement sql = writer.createStatement()) {
+            seedSupersededProposal(sql);
+            sql.execute("CREATE TABLE global_setting (guard INTEGER)");
+        }
+
+        assertThatThrownBy(() -> start(database)).hasStackTraceContaining("table global_setting already exists");
+        assertThat(version(source)).isEqualTo(29);
+        assertThat(number(source, LEGACY_PROPOSAL_LINK)).isEqualTo(790001);
+        SQLiteDataSource backup = IsolatedWorkspace.sqlite(temporary.resolve("planloom.db.pre-upgrade"));
+        assertThat(version(backup)).isEqualTo(29);
+        assertThat(number(backup, LEGACY_PROPOSAL_LINK)).isEqualTo(790001);
     }
 
     @Test
@@ -124,6 +148,20 @@ class DatabaseStartupTest {
         try (Stream<Path> files = Files.list(temporary)) {
             assertThat(files).containsExactly(alternate);
         }
+    }
+
+    private static void seedSupersededProposal(Statement sql) throws SQLException {
+        sql.execute("""
+            INSERT INTO operation_record (id, channel, operation_type, occurred_at)
+            VALUES (790001, 'MCP', 'PROPOSE_RULE_CHANGE', 1), (790002, 'MCP', 'PROPOSE_RULE_CHANGE', 1),
+                (790003, 'MCP', 'PROPOSE_RULE_CHANGE', 2)
+            """);
+        sql.execute("""
+            INSERT INTO pending_change (id, target_type, change_type, payload, preview, bound_versions,
+                status, proposed_operation_id, resolved_operation_id, resolved_at, supersedes_id, created_at)
+            VALUES (790001, 'RULE', 'RULE_CREATE', '{}', '{}', '{}', 'SUPERSEDED', 790001, 790002, 2, NULL, 1),
+                (790002, 'RULE', 'RULE_CREATE', '{}', '{}', '{}', 'PENDING', 790003, NULL, NULL, 790001, 2)
+            """);
     }
 
     private static ConfigurableApplicationContext start(Path database) {
