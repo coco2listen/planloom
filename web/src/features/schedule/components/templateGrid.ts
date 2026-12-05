@@ -11,11 +11,6 @@ export type GridCell = {
   activity: GridActivity | null;
 };
 
-export type TemplateGrid = {
-  base: GridCell[];
-  overrides: Partial<Record<number, GridCell[]>>;
-};
-
 export type GridSuggestion = { start: number; end: number; tag: ActivityTagVO };
 
 export const hour = 60;
@@ -70,7 +65,6 @@ function readCells(slots: ScheduleTemplateSlotVO[], boundary: number) {
     const start = offsetFromBoundary(startTime, boundary);
     const end = offsetFromBoundary(endTime, boundary) || day;
     const activity: GridActivity = { activityTagId: activityTag.activityTagId, fixedOccupied };
-    // 旧时段可能跨越今天的日界，拆到周矩阵的首尾。
     return end > start ? [{ start, end, activity }] : [
       { start, end: day, activity },
       { start: 0, end, activity },
@@ -79,25 +73,15 @@ function readCells(slots: ScheduleTemplateSlotVO[], boundary: number) {
   return buildCells(ranges);
 }
 
-export function readTemplateGrid(page: SchedulePageVO, boundary: number): TemplateGrid {
-  return {
-    base: readCells(page.template?.baseSlots ?? [], boundary),
-    overrides: Object.fromEntries((page.template?.weekdayOverrides ?? [])
-      .map(({ weekday, slots }) => [weekday, readCells(slots, boundary)])),
-  };
+export function readTemplateGrid(page: SchedulePageVO, boundary: number) {
+  return readCells(page.template?.baseSlots ?? [], boundary);
 }
 
-export function templatePayload(grid: TemplateGrid, boundary: number): SaveScheduleTemplateDTO {
-  function toSlots(cells: GridCell[]) {
-    return cells.flatMap(({ start, end, activity }) => activity ? [{
-      startTime: clockTime(start, boundary), endTime: clockTime(end, boundary), ...activity,
-    }] : []);
-  }
-
+export function templatePayload(cells: GridCell[], boundary: number): SaveScheduleTemplateDTO {
   return {
-    baseSlots: toSlots(grid.base),
-    weekdayOverrides: Object.entries(grid.overrides)
-      .flatMap(([weekday, cells]) => cells ? [{ weekday: Number(weekday), slots: toSlots(cells) }] : []),
+    baseSlots: cells.flatMap(({ start, end, activity }) => activity ? [{
+      startTime: clockTime(start, boundary), endTime: clockTime(end, boundary), ...activity,
+    }] : []),
   };
 }
 
@@ -106,56 +90,17 @@ export function activityEqual(left: GridActivity | null, right: GridActivity | n
     && left?.fixedOccupied === right?.fixedOccupied;
 }
 
-function sameCell(left: GridCell | undefined, right: GridCell) {
-  return left?.end === right.end && activityEqual(left.activity, right.activity);
-}
-
-export function changedCells(original: GridCell[], current: GridCell[]) {
-  const byStart = new Map(original.map(cell => [cell.start, cell]));
-  const currentStarts = new Set(current.map(cell => cell.start));
-  return current.filter(cell => {
-    const previous = byStart.get(cell.start);
-    return !sameCell(previous, cell);
-  }).length + original.filter(cell => !currentStarts.has(cell.start)).length;
-}
-
-export function templateChanges(original: TemplateGrid, draft: TemplateGrid) {
-  let count = changedCells(original.base, draft.base);
-  for (let weekday = 1; weekday <= 7; weekday += 1) {
-    const previous = original.overrides[weekday];
-    const current = draft.overrides[weekday];
-    if (previous && current) count += changedCells(previous, current);
-    else if (previous || current) count += 1;
-  }
-  return count;
-}
-
 function replaceCells(cells: GridCell[], start: number, end: number, replacement: GridCell[]) {
   const before = cells.filter(cell => cell.start < start).map(cell => ({ ...cell, end: Math.min(cell.end, start) }));
   const after = cells.filter(cell => cell.end > end).map(cell => ({ ...cell, start: Math.max(cell.start, end) }));
   return [...before, ...replacement, ...after];
 }
 
-export function setGridColumn(grid: TemplateGrid, column: number, cells?: GridCell[]): TemplateGrid {
-  if (column === 0) return { ...grid, base: cells ?? grid.base };
-  const overrides = { ...grid.overrides };
-  if (cells) overrides[column] = cells;
-  else delete overrides[column];
-  return { ...grid, overrides };
-}
-
-export function restoreHours(grid: TemplateGrid): TemplateGrid {
-  function restore(cells: GridCell[]) {
-    return Array.from({ length: 24 }, (_, index) => {
-      const start = index * hour;
-      return { start, end: start + hour, activity: cells.find(cell => cell.start <= start && start < cell.end)?.activity ?? null };
-    });
-  }
-  return {
-    base: restore(grid.base),
-    overrides: Object.fromEntries(Object.entries(grid.overrides).flatMap(([weekday, cells]) => cells
-      ? [[weekday, restore(cells)]] : [])),
-  };
+export function restoreHours(cells: GridCell[]): GridCell[] {
+  return Array.from({ length: 24 }, (_, index) => {
+    const start = index * hour;
+    return { start, end: start + hour, activity: cells.find(cell => cell.start <= start && start < cell.end)?.activity ?? null };
+  });
 }
 
 export function mergeAdjacentCell(cells: GridCell[], cell: GridCell, direction: 'up' | 'down') {

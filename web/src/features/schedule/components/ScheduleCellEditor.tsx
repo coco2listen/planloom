@@ -9,8 +9,7 @@ import { ScheduleTimeInput } from './ScheduleTimeInput';
 import { clockTime, day, mergeAdjacentCell, offsetFromBoundary, resizeCell, type GridActivity, type GridCell } from './templateGrid';
 import './ScheduleCellEditor.css';
 
-export function ScheduleCellEditor({ selectionLabel, selected, cells, boundary, tags, draft, change, close, apply, narrow }: {
-  selectionLabel?: string;
+export function ScheduleCellEditor({ selected, cells, boundary, tags, draft, change, close, apply, narrow }: {
   selected: GridCell[];
   cells: GridCell[];
   boundary: number;
@@ -32,7 +31,7 @@ export function ScheduleCellEditor({ selectionLabel, selected, cells, boundary, 
   const splitField = useRef<HTMLDivElement>(null);
   const timeLabelId = useId();
   const activityLabelId = useId();
-  const heading = multiple ? `已选 ${selected.length} 格` : selectionLabel;
+  const heading = multiple ? `已选 ${selected.length} 格` : undefined;
   const activityLabelInHeading = !heading;
   const tag = tags.find(item => item.activityTagId === tagId);
   const selectedStarts = new Set(selected.map(cell => cell.start));

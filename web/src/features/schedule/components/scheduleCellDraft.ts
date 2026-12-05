@@ -1,6 +1,6 @@
 import { clockTime, type GridCell } from './templateGrid';
 
-export type GridLocation = { column: number; start: number };
+export type GridLocation = { start: number };
 export type GridSelection = { anchor: GridLocation; end: number };
 export type CellFocus = { key: string; selection?: [number, number, 'forward' | 'backward' | 'none'] };
 

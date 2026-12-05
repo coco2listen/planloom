@@ -14,11 +14,6 @@
   align-items: end;
   gap: var(--spacing-ui-3);
 }
-.settings-business-scheduled {
-  flex-wrap: wrap;
-  color: var(--color-ui-secondary);
-  font-size: var(--text-ui-label);
-}
 .settings-business-fields [data-slot="field"] { gap: var(--spacing-ui-1); }
 .settings-business-fields [data-slot="field-label"] {
   color: var(--color-ui-secondary);
@@ -68,37 +63,10 @@
 .settings-time-zone-indicator { position: absolute; inset: 50% var(--spacing-ui-2) auto auto; translate: 0 -50%; }
 .settings-time-zone-indicator svg { width: 1rem; height: 1rem; }
 
-.settings-business-conflicts { display: grid; gap: var(--spacing-ui-3); }
-.settings-business-conflict { display: grid; gap: var(--spacing-ui-1); }
-.settings-business-conflict > span { font-weight: 500; }
-.settings-business-segments {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--spacing-ui-1);
-  padding: var(--spacing-ui-1);
-  border-radius: var(--radius-lg);
-  background: var(--color-muted);
+.settings-business-save-status {
+  color: var(--color-ui-secondary);
+  font-size: var(--text-ui-caption);
 }
-.settings-business-segments button {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: center;
-  align-items: baseline;
-  justify-content: center;
-  gap: var(--spacing-ui-1) var(--spacing-ui-2);
-  min-width: 0;
-  padding-inline: var(--spacing-ui-2);
-  border-radius: var(--radius-md);
-  overflow-wrap: anywhere;
-}
-@media (hover: hover) and (pointer: fine) {
-  .settings-business-segments button:hover:not(:disabled) { background: var(--color-secondary); }
-}
-.settings-business-segments button[aria-checked="true"] {
-  background: var(--settings-action-fill);
-  color: var(--settings-action-ink);
-}
-.settings-business-segments time { color: var(--color-ui-secondary); font-size: var(--text-ui-caption); }
 .settings-business-editor .settings-business-actions button { min-height: 36px; }
 
 @container (max-width: 28rem) {
