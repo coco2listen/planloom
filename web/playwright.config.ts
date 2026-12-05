@@ -2,8 +2,8 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: './tests',
-  snapshotPathTemplate: '{testDir}/expected/{arg}{ext}',
-  timeout: 120_000,
+  timeout: 45_000,
+  workers: 2,
   use: {
     ...devices['Desktop Chrome'],
     browserName: 'chromium',

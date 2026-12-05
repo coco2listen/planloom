@@ -7,12 +7,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
-/**
- * 作息、计划和执行记录所引用的活动标签。
- *
- * @author silas
- * @since 2026-11-20
- */
 @JsonPropertyOrder({"activityTagId", "builtinCode", "category", "colorKey", "name"})
 public record ActivityTagRefVO(
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String activityTagId,

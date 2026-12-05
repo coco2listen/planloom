@@ -1,234 +1,62 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.planloom.task.mapper.TaskMapper">
-  <sql id="attributionRoots">
-    SELECT task_id FROM task_goal_link WHERE goal_id = #{goalId}
-    <if test="milestoneId != null">AND milestone_id = #{milestoneId}</if>
+  <sql id="taskColumns">
+    task.id, task.parent_id, task.phase_id, task.name, task.description, task.activity_tag_id,
+      task.priority, task.due_date, task.estimated_minutes, task.completion_criteria, task.execution_scope,
+      task.materials, task.steps, task.needs_review, task.status, task.completed_business_date,
+      task.archived_at, task.created_at, task.updated_at, task.waiting_for
   </sql>
-  <!-- 单次遍历计算各任务及祖先状态，避免逐行查询父节点。 -->
   <sql id="hierarchyChildren">
     SELECT child.id, tree.root_id, child.status,
       tree.blocked_ancestor OR tree.status IN ('PAUSED', 'CANCELLED')
-    FROM tree JOIN task child ON child.parent_id = tree.task_id AND child.deleted_at IS NULL
+    FROM tree JOIN task child ON child.parent_id = tree.task_id
   </sql>
   <select id="hierarchy" resultType="com.planloom.task.mapper.TaskMapper$HierarchyRow">
     WITH RECURSIVE tree(task_id, root_id, status, blocked_ancestor) AS (
-      SELECT id, id, status, 0 FROM task WHERE parent_id IS NULL AND deleted_at IS NULL
+      SELECT id, id, status, 0 FROM task WHERE parent_id IS NULL
       UNION ALL <include refid="hierarchyChildren"/>
     )
     SELECT task_id, root_id, blocked_ancestor FROM tree
   </select>
-  <select id="lifecycleTasks" resultType="com.planloom.task.mapper.TaskMapper$LifecycleTaskRow">
-    WITH RECURSIVE roots(task_id) AS (<include refid="attributionRoots"/>),
-    tree(task_id, root_id, status, blocked_ancestor) AS (
-      SELECT t.id, t.id, t.status, 0 FROM roots JOIN task t ON t.id = roots.task_id AND t.deleted_at IS NULL
-      UNION ALL <include refid="hierarchyChildren"/>
-    )
-    SELECT tree.task_id, tree.root_id, tree.blocked_ancestor, task.name
-    FROM tree JOIN task ON task.id = tree.task_id WHERE tree.status = 'TODO' ORDER BY tree.task_id
-  </select>
-  <select id="pendingTaskIds" resultType="long">
-    SELECT target_id FROM pending_change WHERE target_type = 'TASK' AND status = 'PENDING'
-  </select>
   <select id="countReferences" resultType="long">
-    SELECT COUNT(*) FROM task WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(#{ids}))
-  </select>
-  <!-- 计划项标识在多个正式版本重复，先按该标识去重，再与执行记录关联。 -->
-  <sql id="taskItems">
-    SELECT DISTINCT plan_item_id, task_id, business_date FROM plan_version_item
-    WHERE task_id IN (SELECT value FROM json_each(#{taskIds}))
-  </sql>
-  <select id="plannedSegments" resultType="com.planloom.task.mapper.TaskMapper$ExecutionRow">
-    WITH items AS (<include refid="taskItems"/>)
-    SELECT items.task_id, SUM(segment.ended_at - segment.started_at) AS duration_millis,
-      MIN(segment.business_date) AS first_executed_date, MAX(segment.started_at) AS last_executed_at,
-      MAX(CASE WHEN segment.ended_at IS NULL THEN segment.started_at END) AS running_started_at
-    FROM items JOIN execution_segment segment ON segment.plan_item_id = items.plan_item_id
-    WHERE segment.voided_at IS NULL GROUP BY items.task_id
-  </select>
-  <select id="unplannedSegments" resultType="com.planloom.task.mapper.TaskMapper$ExecutionRow">
-    SELECT activity.task_id, SUM(segment.ended_at - segment.started_at) AS duration_millis,
-      MIN(segment.business_date) AS first_executed_date, MAX(segment.started_at) AS last_executed_at,
-      MAX(CASE WHEN segment.ended_at IS NULL THEN segment.started_at END) AS running_started_at
-    FROM unplanned_activity activity JOIN execution_segment segment ON segment.unplanned_activity_id = activity.id
-    WHERE activity.task_id IN (SELECT value FROM json_each(#{taskIds}))
-      AND activity.voided_at IS NULL AND segment.voided_at IS NULL
-    GROUP BY activity.task_id
-  </select>
-  <select id="pausedPlanItems" resultType="com.planloom.task.mapper.TaskMapper$PausedPlanItemRow">
-    WITH items AS (<include refid="taskItems"/>), last_timer AS (
-      SELECT items.plan_item_id, items.task_id, segment.timer_paused, segment.voided_at,
-        ROW_NUMBER() OVER (PARTITION BY items.plan_item_id ORDER BY segment.id DESC) AS rank
-      FROM items JOIN execution_segment segment ON segment.plan_item_id = items.plan_item_id
-      WHERE items.business_date = #{date} AND segment.timer_paused IS NOT NULL
-    )
-    SELECT plan_item_id, task_id FROM last_timer WHERE rank = 1 AND timer_paused = 1 AND voided_at IS NULL
-  </select>
-  <select id="pausedUnplannedTasks" resultType="java.lang.Long">
-    WITH last_timer AS (
-      SELECT activity.task_id, segment.timer_paused, segment.voided_at,
-        ROW_NUMBER() OVER (PARTITION BY activity.id ORDER BY segment.id DESC) AS rank
-      FROM unplanned_activity activity JOIN execution_segment segment ON segment.unplanned_activity_id = activity.id
-      WHERE activity.task_id IN (SELECT value FROM json_each(#{taskIds}))
-        AND activity.business_date = #{date} AND activity.voided_at IS NULL
-        AND activity.execution_result IS NULL AND segment.timer_paused IS NOT NULL
-    )
-    SELECT DISTINCT task_id FROM last_timer WHERE rank = 1 AND timer_paused = 1 AND voided_at IS NULL
-  </select>
-  <select id="plannedStates" resultType="com.planloom.task.mapper.TaskMapper$ExecutionRow">
-    WITH items AS (<include refid="taskItems"/>)
-    SELECT items.task_id, NULL AS duration_millis, MIN(items.business_date) AS first_executed_date,
-      MAX(execution.updated_at) AS last_executed_at, NULL AS running_started_at
-    FROM items JOIN plan_item_execution execution ON execution.plan_item_id = items.plan_item_id
-    WHERE execution.status IN ('IN_PROGRESS', 'COMPLETED') GROUP BY items.task_id
+    SELECT COUNT(*) FROM task WHERE id IN (SELECT value FROM json_each(#{ids}))
   </select>
   <select id="planPredecessors" resultType="com.planloom.task.mapper.TaskMapper$PlanPredecessorRow">
     SELECT dep.task_id, predecessor.id, predecessor.name, predecessor.status
     FROM task_dependency dep JOIN task predecessor ON predecessor.id = dep.depends_on_task_id
-    WHERE predecessor.deleted_at IS NULL AND dep.task_id IN (SELECT value FROM json_each(#{ids}))
+    WHERE dep.task_id IN (SELECT value FROM json_each(#{ids}))
     ORDER BY dep.task_id, predecessor.id
-  </select>
-  <select id="planStatusChanges" resultType="com.planloom.task.mapper.TaskMapper$StatusChangeRow">
-    WITH changes AS (
-      SELECT revision.entity_id AS task_id, operation.occurred_at,
-        row_number() OVER (PARTITION BY revision.entity_id ORDER BY revision.entity_version DESC, revision.id DESC) AS position
-      FROM field_revision revision JOIN operation_record operation ON operation.id = revision.operation_id
-      WHERE revision.entity_type = 'TASK' AND revision.field_name = 'status'
-        AND revision.entity_id IN (SELECT value FROM json_each(#{ids}))
-    )
-    SELECT task_id, occurred_at FROM changes WHERE position = 1
-  </select>
-  <select id="statusChangedAt" resultType="long">
-    SELECT operation.occurred_at FROM field_revision revision JOIN operation_record operation
-      ON operation.id = revision.operation_id
-    WHERE revision.entity_type = 'TASK' AND revision.entity_id = #{taskId} AND revision.field_name = 'status'
-    ORDER BY revision.entity_version DESC, revision.id DESC LIMIT 1
   </select>
   <select id="subtree" resultType="com.planloom.task.model.entity.Task">
     WITH RECURSIVE descendants(id) AS (
-      SELECT id FROM task WHERE id = #{taskId} AND deleted_at IS NULL
+      SELECT id FROM task WHERE id = #{taskId}
       UNION ALL
-      SELECT child.id FROM task child JOIN descendants ON child.parent_id = descendants.id AND child.deleted_at IS NULL
+      SELECT child.id FROM task child JOIN descendants ON child.parent_id = descendants.id
     )
-    SELECT task.* FROM task JOIN descendants ON task.id = descendants.id ORDER BY task.id
-  </select>
-  <select id="todoDescendantsWithoutBlockedBranch" resultType="com.planloom.task.mapper.TaskMapper$TaskReferenceRow">
-    WITH RECURSIVE descendants(id, name, status) AS (
-      SELECT id, name, status FROM task WHERE parent_id = #{taskId} AND deleted_at IS NULL
-      UNION ALL
-      SELECT child.id, child.name, child.status FROM task child
-      JOIN descendants parent ON child.parent_id = parent.id
-      WHERE child.deleted_at IS NULL AND parent.status NOT IN ('PAUSED', 'CANCELLED')
-    )
-    SELECT id, name FROM descendants WHERE status = 'TODO' ORDER BY id
-  </select>
-  <select id="rootedTasks" resultType="com.planloom.task.mapper.TaskMapper$RootedTask">
-    WITH RECURSIVE descendants(root_id, id, name, version) AS (
-      SELECT id, id, name, version FROM task
-      WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(#{rootIds}))
-      UNION ALL
-      SELECT descendants.root_id, child.id, child.name, child.version FROM task child
-      JOIN descendants ON child.parent_id = descendants.id AND child.deleted_at IS NULL
-    )
-    SELECT root_id, id, name, version FROM descendants ORDER BY root_id, id
+    SELECT <include refid="taskColumns"/> FROM task JOIN descendants ON task.id = descendants.id ORDER BY task.id
   </select>
   <select id="ancestors" resultType="com.planloom.task.model.entity.Task">
     WITH RECURSIVE ancestors(id, parent_id, depth) AS (
-      SELECT id, parent_id, 0 FROM task WHERE id = #{taskId} AND deleted_at IS NULL
+      SELECT id, parent_id, 0 FROM task WHERE id = #{taskId}
       UNION ALL
       SELECT parent.id, parent.parent_id, ancestors.depth + 1
-      FROM task parent JOIN ancestors ON parent.id = ancestors.parent_id AND parent.deleted_at IS NULL
+      FROM task parent JOIN ancestors ON parent.id = ancestors.parent_id
     )
-    SELECT task.* FROM ancestors JOIN task ON task.id = ancestors.id ORDER BY ancestors.depth
+    SELECT <include refid="taskColumns"/> FROM ancestors JOIN task ON task.id = ancestors.id ORDER BY ancestors.depth
   </select>
   <select id="related" resultType="com.planloom.task.mapper.TaskMapper$DependencyRow">
     SELECT predecessor.id, predecessor.name, predecessor.status, 1 AS predecessor, dep.unmet_reason, dep.unmet_reason_at
     FROM task_dependency dep JOIN task predecessor ON predecessor.id = dep.depends_on_task_id
     WHERE dep.task_id = #{taskId}
-    <if test="!includeDeleted">AND predecessor.deleted_at IS NULL</if>
     UNION ALL
     SELECT successor.id, successor.name, successor.status, 0, NULL, NULL
     FROM task_dependency dep JOIN task successor ON successor.id = dep.task_id
     WHERE dep.depends_on_task_id = #{taskId}
-    <if test="!includeDeleted">AND successor.deleted_at IS NULL</if>
     ORDER BY id
-  </select>
-  <select id="incomingDependencies" resultType="com.planloom.task.mapper.TaskMapper$IncomingDependency">
-    WITH scope AS (SELECT value AS id FROM json_each(#{taskIds}))
-    SELECT dep.depends_on_task_id AS task_id, dep.task_id AS dependent_id, source.name AS dependent_name
-    FROM task_dependency dep JOIN task source ON source.id = dep.task_id
-    WHERE dep.depends_on_task_id IN (SELECT id FROM scope)
-      AND dep.task_id NOT IN (SELECT id FROM scope) AND source.deleted_at IS NULL
-    ORDER BY dep.depends_on_task_id, dep.task_id
   </select>
   <select id="dependencies" resultType="com.planloom.task.model.entity.TaskDependency">
     SELECT task_id, depends_on_task_id, unmet_reason, unmet_reason_at, created_at
     FROM task_dependency WHERE task_id = #{taskId} ORDER BY depends_on_task_id
-  </select>
-  <select id="executionPlanSnapshots" resultType="com.planloom.task.mapper.TaskMapper$PlanSnapshotRow">
-    WITH snapshots AS (
-      SELECT i.plan_item_id, i.business_date, i.start_at, i.end_at, i.review_round,
-        row_number() OVER (PARTITION BY i.plan_item_id ORDER BY v.version_no DESC) AS position
-      FROM plan_version_item i JOIN plan_version v ON v.id = i.plan_version_id
-      WHERE i.task_id = #{taskId}
-    )
-    SELECT plan_item_id, business_date, start_at, end_at, review_round FROM snapshots WHERE position = 1
-  </select>
-  <select id="executionPlanStates" resultType="com.planloom.execution.model.entity.PlanItemExecution">
-    SELECT * FROM plan_item_execution WHERE plan_item_id IN (SELECT value FROM json_each(#{planIds}))
-  </select>
-  <select id="executionActivityRows" resultType="com.planloom.task.mapper.TaskMapper$ActivityHistoryRow">
-    SELECT id, business_date, name, estimated_progress, execution_position, issue,
-      CASE WHEN note_voided_at IS NULL THEN note END, note_voided_at, review_round, updated_at
-    FROM unplanned_activity WHERE task_id = #{taskId} AND voided_at IS NULL
-  </select>
-  <sql id="executionOwner">
-    (plan_item_id IN (SELECT value FROM json_each(#{planIds}))
-      OR unplanned_activity_id IN (SELECT value FROM json_each(#{activityIds})))
-  </sql>
-  <select id="executionSegmentOwners" resultType="long">
-    SELECT selected.value FROM json_each(#{planIds}) selected
-    WHERE EXISTS (
-      SELECT 1 FROM execution_segment segment WHERE segment.plan_item_id = selected.value AND segment.voided_at IS NULL
-    )
-  </select>
-  <select id="executionDispositions" resultType="com.planloom.task.mapper.TaskMapper$ExecutionDispositionRow">
-    SELECT plan_item_id, unplanned_activity_id, kind, not_before_date
-    FROM disposition WHERE cleared_at IS NULL AND <include refid="executionOwner"/>
-  </select>
-  <select id="executionFeedbackOwners" resultType="long">
-    SELECT DISTINCT plan_item_id FROM quick_feedback
-    WHERE voided_at IS NULL AND plan_item_id IN (SELECT value FROM json_each(#{planIds}))
-  </select>
-  <select id="recentSegments" resultType="com.planloom.execution.model.entity.ExecutionSegment">
-    SELECT * FROM execution_segment WHERE voided_at IS NULL AND plan_item_id IN (SELECT value FROM json_each(#{planIds}))
-    UNION ALL
-    SELECT * FROM execution_segment WHERE voided_at IS NULL AND unplanned_activity_id IN (SELECT value FROM json_each(#{activityIds}))
-    ORDER BY started_at, id
-  </select>
-  <select id="recentQuickFeedback" resultType="com.planloom.execution.model.entity.QuickFeedback">
-    SELECT * FROM quick_feedback WHERE voided_at IS NULL AND plan_item_id IN (SELECT value FROM json_each(#{planIds}))
-    ORDER BY id
-  </select>
-  <select id="hasTaskRelations" resultType="boolean">
-    SELECT EXISTS(SELECT 1 FROM task WHERE parent_id = #{taskId})
-      OR EXISTS(SELECT 1 FROM task_dependency WHERE task_id = #{taskId} OR depends_on_task_id = #{taskId})
-  </select>
-  <select id="hasEvidenceOrReview" resultType="boolean">
-    SELECT EXISTS(SELECT 1 FROM outcome_evidence WHERE task_id = #{taskId})
-      OR EXISTS(SELECT 1 FROM review_sequence WHERE task_id = #{taskId})
-  </select>
-  <select id="hasUnplannedActivityOrItemProcessing" resultType="boolean">
-    SELECT EXISTS(SELECT 1 FROM unplanned_activity WHERE task_id = #{taskId})
-      OR EXISTS(SELECT 1 FROM item_processing_record WHERE task_id = #{taskId})
-  </select>
-  <select id="hasPendingChange" resultType="boolean">
-    SELECT EXISTS(SELECT 1 FROM pending_change p WHERE p.status = 'PENDING'
-      AND ((p.target_type = 'TASK' AND p.target_id = #{taskId})
-        OR EXISTS (SELECT 1 FROM json_each(p.bound_versions) b WHERE b.key = 'TASK:' || #{taskId})))
-  </select>
-  <select id="wasDeleted" resultType="boolean">
-    SELECT EXISTS(SELECT 1 FROM deletion_record
-      WHERE entity_type = 'TASK' AND entity_id = #{taskId} AND field_name IS NULL)
   </select>
 </mapper>

@@ -1,8 +1,6 @@
 import type { TaskBase, TaskDetailBase, TaskListBase, TaskPlanningScope, TaskStatus as SharedTaskStatus } from '../../../../../local/src/protocol/task.js';
-import type { HistoryEntry } from '../../audit/types/history';
 import type { ReviewSequence } from '../../repetition/types/repetition';
-import type { TaskAttributionProposal } from './attribution-correction';
-import type { DueHint, Priority, GoalStatus, phaseStatuses, milestoneStatuses } from '../../goal/types/goal';
+import type { DueHint, Priority, GoalStatus, phaseStatuses } from '../../goal/types/goal';
 import type { TimeRange } from '../../../types/business-time';
 import type { ExecutionSegmentVO, ExecutionStatus, QuickFeedbackVO, UnplannedActivityVO } from '../../execution/types/execution';
 import type { ActivityTagRefVO } from '../../schedule/types/schedule';
@@ -42,7 +40,7 @@ export interface TaskListSearch extends TaskSearch {
 }
 
 type Ref = { id: string; name: string };
-type Attribution = { goal: Ref; phase: Ref | null; milestone: Ref | null };
+type Attribution = { goal: Ref; phase: Ref };
 
 export const notSchedulableReasons = {
   TASK_PAUSED: '任务已暂停',
@@ -77,7 +75,6 @@ export interface TaskListItem extends TaskSummary {
   estimatedMinutes: number | null;
   notSchedulableReasons: (keyof typeof notSchedulableReasons)[];
   unmetPredecessors?: TaskUnmetPredecessor[];
-  hasPendingChange: boolean;
   lastExecutedAt: string | null;
   updatedAt: string;
 }
@@ -88,7 +85,7 @@ export interface TaskList extends Omit<TaskListBase, 'items'> {
 
 export interface RootTaskInput {
   name: string;
-  attributions: { goalId: string }[];
+  phaseId?: string;
   activityTagId?: string;
   priority: Priority;
   dueDate?: string;
@@ -101,11 +98,11 @@ export const taskTransitionLabels = {
   PAUSE: '暂停任务', RESUME: '恢复任务', CANCEL: '取消任务', RESTORE: '恢复任务',
 } as const;
 export type TaskTransition = keyof typeof taskTransitionLabels;
-type TaskAction = TaskTransition | 'UPDATE_DETAILS' | 'COMPLETE' | 'UNDO_COMPLETION' | 'ARCHIVE' | 'UNARCHIVE' | 'DELETE' | 'CORRECT_ATTRIBUTION';
+type TaskAction = TaskTransition | 'UPDATE_DETAILS' | 'COMPLETE' | 'UNDO_COMPLETION' | 'ARCHIVE' | 'UNARCHIVE' | 'DELETE';
 export type TaskField = 'NAME' | 'ACTIVITY_TAG' | 'DESCRIPTION' | 'PRIORITY' | 'DUE_DATE' | 'ESTIMATED_MINUTES'
   | 'COMPLETION_CRITERIA' | 'EXECUTION_SCOPE' | 'WAITING_FOR' | 'MATERIALS' | 'STEPS' | 'NEEDS_REVIEW';
 
-export interface TaskView extends TaskBase {
+export interface TaskView extends Omit<TaskBase, 'version' | 'deletedAt' | 'completedAt' | 'attributions'> {
   activityTag: ActivityTagRefVO | null;
   completionCriteria: string | null;
   executionScope: string | null;
@@ -113,14 +110,14 @@ export interface TaskView extends TaskBase {
   materials: string | null;
   steps: string | null;
   archivedAt: string | null;
-  completedAt: string | null;
+  phaseId: string | null;
   completedBusinessDate: string | null;
   parent: Ref | null;
   root: Ref | null;
   dueHint?: DueHint;
   lockedFields: TaskField[];
   allowedActions: TaskAction[];
-  blockedActions: { action: TaskAction; reason: 'HAS_BUSINESS_HISTORY' | 'HAS_PENDING_CHANGE' }[];
+  blockedActions: { action: TaskAction; reason: string }[];
 }
 
 type RecentExecutionDay = TaskDetailBase['recentExecutionDays'][number];
@@ -155,14 +152,13 @@ export interface TaskExecutionHistoryPage {
   nextCursor: string | null;
 }
 
-export interface TaskDetail extends Omit<TaskDetailBase, 'task' | 'attributions' | 'investment' | 'recentExecutionDays'> {
+export interface TaskDetail extends Omit<TaskDetailBase, 'task' | 'attributions' | 'investment' | 'recentExecutionDays' | 'review'> {
   task: TaskView;
   subtasks: (Relation & { ownActualSeconds: number | null })[];
   subtaskCounts: { done: number; total: number };
   predecessors: TaskPredecessor[];
   successors: Relation[];
-  attributions: (Attribution & { goalStatus: GoalStatus; phaseStatus: keyof typeof phaseStatuses | null; milestoneStatus: keyof typeof milestoneStatuses | null; pathValid: boolean })[];
-  inheritedFromRoot: boolean;
+  attributions: (Attribution & { goalStatus: GoalStatus; phaseStatus: keyof typeof phaseStatuses | null; pathValid: boolean })[];
   schedulability: {
     result: 'SCHEDULABLE' | 'REVIEW_SCHEDULABLE' | 'NOT_PARTICIPATING' | 'NOT_SCHEDULABLE';
     reasons: (keyof typeof notSchedulableReasons)[];
@@ -172,12 +168,9 @@ export interface TaskDetail extends Omit<TaskDetailBase, 'task' | 'attributions'
   };
   review: { needsReview: boolean; locked: boolean; sequences: ReviewSequence[] };
   recentExecutionDays: TaskExecutionDay[];
-  pendingChanges: TaskAttributionProposal[];
-  recentHistory: HistoryEntry[];
 }
 
 export interface TaskCompletionPreview {
-  previewBasis: string;
   task: Ref;
   completionCriteria: string | null;
   incompleteDescendants: Ref[];
@@ -188,18 +181,14 @@ export interface TaskCompletionPreview {
 }
 
 export interface TaskCompletionUndoPreview {
-  previewBasis: string;
   reviewSequenceToVoid: Ref | null;
   passedRoundCount: number;
   successorsBecomingUnmet: Ref[];
-  evidenceBecomingInvalid: Ref[];
 }
 
 export interface TaskCompletionResult {
   task: TaskView;
   taskId: string;
-  taskVersion: number;
-  completedAt: string;
   completedBusinessDate: string;
   reviewSequenceStarted: boolean;
   reviewSequenceId: string | null;

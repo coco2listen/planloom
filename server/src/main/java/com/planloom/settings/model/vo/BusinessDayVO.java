@@ -8,12 +8,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-/**
- * 业务日期区间、状态及可用操作。
- *
- * @author silas
- * @since 2026-11-20
- */
 public record BusinessDayVO(
     @NotNull List<DayAction> allowedActions,
     @NotNull List<@Valid DayBlockedActionVO> blockedActions,

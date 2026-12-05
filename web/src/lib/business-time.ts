@@ -15,7 +15,6 @@ export function possibleOffsets(local: string, zone: string): number[] {
   if (!Number.isFinite(wallTime)) return [];
   const at = (instant: number) => tzOffset(zone, new Date(instant));
 
-  // 在重复时刻两侧取偏移，再用推算出的实际时刻复核每个候选。
   const day = 24 * 60 * minute;
   const candidates = new Set([at(wallTime - day), at(wallTime), at(wallTime + day)]);
   return [...candidates]

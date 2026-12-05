@@ -1,28 +1,17 @@
 package com.planloom.execution.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
-import com.planloom.common.exception.RefTargetType;
-import com.planloom.common.exception.VersionConflict;
-import com.planloom.execution.mapper.DispositionMapper;
 import com.planloom.execution.mapper.ExecutionSegmentMapper;
 import com.planloom.execution.mapper.UnplannedActivityMapper;
-import com.planloom.execution.model.entity.Disposition;
 import com.planloom.execution.model.entity.ExecutionSegment;
 import com.planloom.execution.model.entity.UnplannedActivity;
 import com.planloom.execution.model.enums.UnplannedActivityBlockReason;
 import com.planloom.execution.model.vo.UnplannedActivityDeletionPreviewVO;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.execution.service.UnplannedActivityDeletionService;
-import com.planloom.goal.model.vo.ResidualNoticeVO.ResidualTextMatchVO;
-import com.planloom.goal.service.RouteDeletionResidue;
-import com.planloom.repetition.service.ReviewPassDeletionService;
-import com.planloom.repetition.service.ReviewPassDeletionService.Pass;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.LocalDate;
+import com.planloom.repetition.service.ReviewPassLookupService;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -30,28 +19,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 对计划外活动永久删除进行纯读预览与事务内复核。
- *
- * @author silas
- * @since 2026-11-21
- */
 @Service
 @RequiredArgsConstructor
 public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDeletionService {
-    /** 永久删除活动的契约操作标识。 */
-    private static final String OPERATION = "deleteUnplannedActivity";
-    /** 审计中计划外活动的实体类型。 */
-    private static final String RESOURCE = "UNPLANNED_ACTIVITY";
 
     private final UnplannedActivityMapper activities;
     private final ExecutionSegmentMapper segments;
-    private final DispositionMapper dispositions;
-    private final ReviewPassDeletionService passes;
-    private final RouteDeletionResidue residue;
-    private final AuditService audit;
+    private final ReviewPassLookupService passes;
     private final ExecutionService execution;
-    private final Clock clock;
 
     @Override
     @Transactional(readOnly = true)
@@ -61,50 +36,25 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public void delete(long id, long baseVersion, String previewBasis) {
-        List<Object> request = List.of(baseVersion, previewBasis);
+    public void delete(long id) {
         UnplannedActivity activity = load(id);
-        if (activity.getVersion() != baseVersion) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "活动版本已变化",
-                problem -> problem.setVersionConflict(
-                    new VersionConflict(activity.getVersion(), VersionConflict.OperationEnum.DELETE, List.of())));
-        }
         Impact impact = inspect(activity);
-        if (!impact.preview().previewBasis().equals(previewBasis)) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.PREVIEW_OUTDATED, "删除范围已变化，请重新预览");
-        }
         if (impact.preview().blockedReasons().contains(UnplannedActivityBlockReason.CARRIES_REVIEW_PASS)) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.ACTIVITY_HAS_REVIEW_PASS, "活动仍承载有效的复习达标");
         }
         if (!impact.preview().deletable()) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.RECORD_NOT_VOIDED, "请先作废计划外活动");
         }
-        Instant now = clock.instant();
-        long operation = audit.operation(OPERATION, false, now);
-        LocalDate ownerDate = LocalDate.parse(activity.getBusinessDate());
-        passes.removeRevokedForActivity(id);
         for (ExecutionSegment segment : impact.segments()) {
-            execution.deleteSegmentFacts(segment, ownerDate, operation, now);
-        }
-        dispositions.delete(Wrappers.<Disposition>query().eq("unplanned_activity_id", id));
-        for (long disposition : impact.dispositionIds()) {
-            audit.recordDeletion(operation, "DISPOSITION", disposition, null, now);
-        }
-        for (long pass : impact.revokedPassIds()) {
-            audit.recordDeletion(operation, "REVIEW_PASS", pass, null, now);
+            execution.deleteSegmentFacts(segment);
         }
         activities.deleteById(id);
-        audit.recordDeletion(operation, RESOURCE, id, null, now);
-        audit.recordExecutionDeletionDay(operation, ownerDate);
     }
 
     private Impact inspect(UnplannedActivity activity) {
         long id = activity.getId();
         List<ExecutionSegment> rows = segments.selectList(Wrappers.<ExecutionSegment>query()
             .eq("unplanned_activity_id", id).orderByAsc("id"));
-        List<Disposition> dispositionsForActivity = dispositions.selectList(Wrappers.<Disposition>query()
-            .eq("unplanned_activity_id", id).orderByAsc("id"));
-        List<Pass> reviewPasses = passes.forActivity(id);
         List<UnplannedActivityBlockReason> blockers = new ArrayList<>(3);
         if (activity.getVoidedAt() == null) {
             blockers.add(UnplannedActivityBlockReason.NOT_VOIDED);
@@ -112,25 +62,12 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
         if (rows.stream().anyMatch(segment -> segment.getEndedAt() == null && segment.getVoidedAt() == null)) {
             blockers.add(UnplannedActivityBlockReason.TIMER_RUNNING);
         }
-        if (reviewPasses.stream().anyMatch(pass -> pass.revokedAt() == null)) {
+        if (passes.hasActivityPass(id)) {
             blockers.add(UnplannedActivityBlockReason.CARRIES_REVIEW_PASS);
         }
-        RouteDeletionResidue.Matches matches = residue.find(RefTargetType.UNPLANNED_ACTIVITY, id,
-            activity.getName(), List.of(), List.of());
-        List<?> allText = matches.facts().stream()
-            .filter(text -> !(RESOURCE.equals(text.entityType()) && id == text.entityId())).toList();
-        List<ResidualTextMatchVO> visible = matches.notice().matches().stream()
-            .filter(text -> !(RESOURCE.equals(text.entityType()) && Long.toString(id).equals(text.entityId())))
-            .toList();
-        String basis = audit.previewBasis(OPERATION, List.of(id, activity.getVersion(), blockers,
-            rows.stream().map(row -> List.of(row.getId(), row.getVersion())).toList(),
-            dispositionsForActivity.stream().map(row -> List.of(row.getId(), row.getVersion())).toList(),
-            reviewPasses, allText));
-        List<Long> revoked = reviewPasses.stream().filter(pass -> pass.revokedAt() != null).map(Pass::id).toList();
-        return new Impact(new UnplannedActivityDeletionPreviewVO(Long.toString(id), basis, blockers.isEmpty(), blockers,
-            rows.size(), dispositionsForActivity.size(), revoked.size(), visible),
-            rows,
-            dispositionsForActivity.stream().map(Disposition::getId).toList(), revoked);
+        return new Impact(new UnplannedActivityDeletionPreviewVO(Long.toString(id), blockers.isEmpty(), blockers,
+            rows.size(), (activity.getDispositionKind() == null ? 0 : 1), 0),
+            rows);
     }
 
     private UnplannedActivity load(long id) {
@@ -141,7 +78,6 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
         return activity;
     }
 
-    private record Impact(UnplannedActivityDeletionPreviewVO preview, List<ExecutionSegment> segments,
-        List<Long> dispositionIds, List<Long> revokedPassIds) {
+    private record Impact(UnplannedActivityDeletionPreviewVO preview, List<ExecutionSegment> segments) {
     }
 }

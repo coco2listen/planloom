@@ -1,8 +1,6 @@
 package com.planloom.task.service.impl;
 
-import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
-import com.planloom.common.exception.FieldValue.TaskNoteValue;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.task.mapper.TaskMapper;
 import com.planloom.task.mapper.TaskNoteMapper;
@@ -22,18 +20,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 事务内维护任务和内部阶段的备注正文。
- *
- * @author silas
- * @since 2026-12-03
- */
 @Service
 @RequiredArgsConstructor
 public class TaskNoteServiceImpl implements TaskNoteService {
     private final TaskMapper tasks;
     private final TaskNoteMapper notes;
-    private final AuditService audit;
     private final Clock clock;
 
     @Override
@@ -47,7 +38,7 @@ public class TaskNoteServiceImpl implements TaskNoteService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskNoteVO update(long taskId, UpdateTaskNoteDTO change, boolean mcp) {
+    public TaskNoteVO update(long taskId, UpdateTaskNoteDTO change) {
         Task owner = requireTask(taskId, true);
         String stage = normalizedStage(change.stageName());
         String stageKey = stage == null ? "" : stage;
@@ -61,10 +52,6 @@ public class TaskNoteServiceImpl implements TaskNoteService {
         }
 
         Instant now = clock.instant();
-        long operation = audit.operation("updateTaskNote", mcp, now);
-        audit.revision(operation, "TASK", taskId, owner.version(), "taskNote",
-            before == null ? null : new TaskNoteValue(stage, change.kind(), before),
-            after == null ? null : new TaskNoteValue(stage, change.kind(), after));
 
         if (after == null) {
             notes.clear(taskId, stageKey, change.kind());
@@ -95,9 +82,6 @@ public class TaskNoteServiceImpl implements TaskNoteService {
         Task task = tasks.selectActiveById(taskId);
         if (task != null) {
             return task;
-        }
-        if (write && tasks.wasDeleted(taskId)) {
-            throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "任务已永久删除");
         }
         throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "任务不存在");
     }

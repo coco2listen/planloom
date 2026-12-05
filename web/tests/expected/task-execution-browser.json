@@ -1,9 +1,0 @@
-{
-  "confirmation": "「时间太长」与「时间不够」不能同时有效。是否作废原反馈并记录「时间不够」？",
-  "feedback": [
-    false,
-    true
-  ],
-  "activityLink": "可记录执行的任务",
-  "activityPath": true
-}

@@ -1,5 +1,4 @@
-.rules-header, .rules-header-title, .rule-card-meta, .rule-card-footer, .rule-card-actions,
-.rule-scope, .rule-scope-dimension, .rule-new-proposals > header {
+.rule-scope, .rule-scope-dimension {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0;
 }
 .rule-entry { display: grid; gap: 8px; min-width: 0; }
@@ -19,26 +18,14 @@
 }
 .rule-scope-value { border: 1px solid var(--color-rules-line); color: var(--color-foreground-soft); }
 .rule-scope-cleared { width: fit-content; }
-.rule-scope-comparison { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: center; }
-.rule-scope-comparison > div { padding: 6px 16px; border-radius: var(--radius-md); background: var(--color-muted); overflow-wrap: anywhere; }
-.rule-scope-comparison > div:last-child { background: var(--color-after); }
-.rule-scope-comparison small { display: block; font-size: var(--text-xs); line-height: 18px; color: var(--color-muted-foreground); }
-.rule-scope-comparison p { font-size: 20px; line-height: 28px; font-weight: 500; }
-.rule-scope-comparison > svg { color: var(--color-muted-foreground); }
-.rule-proposal-impact { color: var(--color-foreground-soft); }
 .rule-form-value { border: 1px solid var(--color-rules-line); border-radius: var(--radius-sm); padding: 8px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rule-form textarea { width: 100%; resize: vertical; }
 .rule-dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: center; }
 .rule-dialog-footer > span { margin-inline-end: auto; }
-.rule-form-impact { display: grid; gap: 8px; }
 .rule-goal-picker { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 6px 10px 10px; max-height: 180px; overflow: auto; }
 .rule-goal-option { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 3px 0; }
 .rule-goal-option small { margin-inline-start: auto; }
 .rule-form button[aria-disabled=true] { opacity: .6; cursor: default; }
-@media (max-width: 550px) {
-  .rule-scope-comparison { grid-template-columns: 1fr; gap: 4px; }
-  .rule-scope-comparison > svg { transform: rotate(90deg); }
-}
 .rule-loading { display: grid; gap: 12px; }
 .rule-loading > span { background: var(--color-muted); border-radius: var(--radius-md); height: 120px; }
 .rule-input-error { color: var(--color-destructive); font-size: var(--text-sm); }

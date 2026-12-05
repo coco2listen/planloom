@@ -1,114 +1,61 @@
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { once } from "node:events";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { isDeepStrictEqual } from "node:util";
+import { fileURLToPath } from "node:url";
 import { expect, test, vi } from "vitest";
 import { z } from "zod/v4";
 import { requestPlanloom } from "./http.js";
-import { writePlanloom } from "./write.js";
 
-test("规则写入和待确认变化提供统一字段并保留原始字段", async () => {
-  const home = await mkdtemp(join(tmpdir(), "planloom-write-outcome-"));
-  const applied = { outcome: "APPLIED", rule: { ruleId: "12" } };
-  const proposal = { outcome: "PENDING_CHANGE", pendingChange: { pendingChangeId: "13", webPath: "/goals/10" } };
-  const fixtures = new Map<string, { status: number; data: object }>([
-    ["/api/rules", { status: 201, data: applied }],
-    ["/api/goals/10/pause", { status: 202, data: proposal }],
-  ]);
+test("MCP 规则写入返回 API 提供的业务数据", async () => {
+  const rule = {
+    ruleId: "12", body: "留出休息时间", status: "ACTIVE", displayStatus: "ACTIVE",
+    disabledReason: null, disabledAt: null, allowedActions: [], blockedActions: [],
+    scope: { goals: [], dateFrom: null, dateTo: null, kind: "GLOBAL" },
+  };
+  const created = { outcome: "APPLIED", rule };
+  const updated = { ...rule, body: "午后留出休息时间" };
   const server = createServer((request, response) => {
-    const fixture = fixtures.get(request.url!);
-    if (!fixture) {
-      response.writeHead(404).end();
+    if (request.method === "POST" && request.url === "/api/rules") {
+      response.writeHead(201, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({ code: "SUCCESS", message: "", data: created }));
       return;
     }
-    response.writeHead(fixture.status, { "Content-Type": "application/json" });
-    response.end(JSON.stringify({
-      code: fixture.status === 202 ? "PENDING_CHANGE_CREATED" : "SUCCESS", message: "", data: fixture.data,
-    }));
+    if (request.method === "PATCH" && request.url === "/api/rules/12") {
+      response.writeHead(200, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({ code: "SUCCESS", message: "", data: updated }));
+      return;
+    }
+    response.writeHead(404).end();
   });
+  const client = new Client({ name: "planloom-expect-test", version: "1.0.0" });
   try {
     const listening = once(server, "listening");
     server.listen(0, "127.0.0.1");
     await listening;
     const { port } = server.address() as AddressInfo;
-    await writeFile(join(home, "config.json"), JSON.stringify({ port }));
-    await writeFile(join(home, "mcp-token"), "fixture-token", { mode: 0o600 });
-    vi.stubEnv("PLANLOOM_HOME", home);
+    await client.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: [fileURLToPath(new URL("../../dist/planloom-mcp.js", import.meta.url))],
+      env: { SERVER_PORT: String(port) },
+    }));
 
-    const created = await writePlanloom({
-      path: "/api/rules", method: "POST", responses: { 201: z.looseObject({}) },
-    }, { outcome: "wrapped", appliedField: "rule" });
-    const pending = await writePlanloom({
-      path: "/api/goals/10/pause", method: "POST", responses: { 202: z.looseObject({}) },
-    }, { outcome: "wrapped" });
-    const counterexamples = [];
-    let cases = 0;
-    for (const id of ["1", "42", "800000000000001"]) {
-      const record = { id, name: "规划项 " + id };
-      const approval = { pendingChangeId: id, webPath: "/goals/" + id };
-      const paths = [
-        { name: "rule", url: "/api/rules", method: "POST", status: 201, payload: { outcome: "APPLIED", rule: record },
-          options: { outcome: "wrapped", appliedField: "rule" }, expected: { outcome: "APPLIED", rule: record, data: record } },
-        { name: "milestone", url: "/api/milestones/" + id, method: "PATCH", status: 200,
-          payload: { outcome: "APPLIED", milestone: record }, options: { outcome: "wrapped", appliedField: "milestone" },
-          expected: { outcome: "APPLIED", milestone: record, data: record } },
-        { name: "direct", url: "/api/tasks/" + id + "/pause", method: "POST", status: 200, payload: record,
-          options: {}, expected: { outcome: "APPLIED", data: record } },
-        { name: "wrapped proposal", url: "/api/goals/" + id + "/pause", method: "POST", status: 202,
-          payload: { outcome: "PENDING_CHANGE", pendingChange: approval }, options: { outcome: "wrapped" },
-          expected: { outcome: "PENDING_CHANGE", pendingChange: approval, webPath: approval.webPath } },
-        { name: "direct proposal", url: "/api/goals/" + id + "/route-changes", method: "POST", status: 202, payload: approval,
-          options: {}, expected: { outcome: "PENDING_CHANGE", pendingChange: approval, webPath: approval.webPath } },
-      ] as const;
-      for (const variant of paths) {
-        fixtures.set(variant.url, { status: variant.status, data: variant.payload });
-        const actual = await writePlanloom({ path: variant.url, method: variant.method,
-          responses: { [variant.status]: z.looseObject({}) } }, variant.options);
-        cases++;
-        if (!isDeepStrictEqual(actual, variant.expected)) {
-          counterexamples.push({ name: variant.name, id, expected: variant.expected, actual });
-        }
-      }
-    }
-    expect({ cases, counterexamples }).toMatchInlineSnapshot(`
-      {
-        "cases": 15,
-        "counterexamples": [],
-      }
-    `);
-    expect({ created, pending }).toMatchInlineSnapshot(`
-      {
-        "created": {
-          "data": {
-            "ruleId": "12",
-          },
-          "outcome": "APPLIED",
-          "rule": {
-            "ruleId": "12",
-          },
-        },
-        "pending": {
-          "outcome": "PENDING_CHANGE",
-          "pendingChange": {
-            "pendingChangeId": "13",
-            "webPath": "/goals/10",
-          },
-          "webPath": "/goals/10",
-        },
-      }
-    `);
+    const create = await client.callTool({ name: "create_rule",
+      arguments: { body: rule.body, goalIds: [], dateFrom: null, dateTo: null },
+    });
+    const update = await client.callTool({ name: "update_rule_text",
+      arguments: { ruleId: rule.ruleId, body: updated.body },
+    });
+    expect(create.structuredContent).toEqual(created);
+    expect(update.structuredContent).toEqual(updated);
   } finally {
-    vi.unstubAllEnvs();
+    await client.close();
     server.close();
-    await rm(home, { recursive: true, force: true });
   }
 });
 
 test("MCP 读取在发送前与等待响应期间都传播调用方取消原因", async () => {
-  const home = await mkdtemp(join(tmpdir(), "planloom-read-cancel-"));
   const controllers = [new AbortController(), new AbortController(), new AbortController()];
   const reason = new Error("调用方已经取消读取");
   const generated = new Map<string, { phase: string; controller: AbortController; reason: unknown }>();
@@ -138,9 +85,7 @@ test("MCP 读取在发送前与等待响应期间都传播调用方取消原因"
     server.listen(0, "127.0.0.1");
     await listening;
     const { port } = server.address() as AddressInfo;
-    await writeFile(join(home, "config.json"), JSON.stringify({ port }));
-    await writeFile(join(home, "mcp-token"), "fixture-token", { mode: 0o600 });
-    vi.stubEnv("PLANLOOM_HOME", home);
+    vi.stubEnv("SERVER_PORT", String(port));
 
     controllers[0]!.abort(reason);
     const read = (path: string, controller: AbortController) => requestPlanloom({
@@ -202,6 +147,19 @@ test("MCP 读取在发送前与等待响应期间都传播调用方取消原因"
     vi.unstubAllEnvs();
     server.closeAllConnections();
     server.close();
-    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("默认 MCP 后端使用回环地址的 18080 端口", async () => {
+  vi.stubEnv("SERVER_PORT", undefined);
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({ code: "SUCCESS", message: "", data: { status: "UP" } }),
+  );
+  try {
+    await requestPlanloom({ path: "/api/health", responses: { 200: z.object({ status: z.literal("UP") }) } });
+    expect(String(fetch.mock.calls[0]?.[0])).toBe("http://127.0.0.1:18080/api/health");
+  } finally {
+    fetch.mockRestore();
+    vi.unstubAllEnvs();
   }
 });

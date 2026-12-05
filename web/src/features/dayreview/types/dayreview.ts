@@ -7,7 +7,6 @@ export interface DayReviewItemVO {
 }
 
 export interface DayReviewVO {
-  historicalConfirmedAt?: string;
   day: BusinessDayVO;
   formalPlan?: FormalPlanSummaryVO;
   actualSegments: ExecutionSegmentVO[];
@@ -16,6 +15,7 @@ export interface DayReviewVO {
     plannedActualSeconds: number;
     unplannedActualSeconds: number;
     totalActualSeconds: number;
+    reviewActualSeconds: number | null;
     itemsWithRecords: number;
     unplannedActivityCount: number;
     unfinishedSegmentCount: number;

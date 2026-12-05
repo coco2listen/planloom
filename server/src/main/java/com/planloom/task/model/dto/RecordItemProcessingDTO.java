@@ -8,12 +8,6 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
-/**
- * 一次实际处理的来源任务、业务日期及可选结果。
- *
- * @author silas
- * @since 2026-12-03
- */
 public record RecordItemProcessingDTO(
     @NotBlank @Pattern(regexp = "^[0-9]{1,19}$") String taskId,
     @NotNull LocalDate businessDate,

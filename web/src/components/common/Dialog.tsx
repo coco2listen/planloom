@@ -28,7 +28,6 @@ export function Dialog({ title, close, children, open = true, onClosed, reading 
   useLayoutEffect(() => {
     const node = surface.current;
     if (open && node && node === exiting.current && !node.contains(document.activeElement)) {
-      // 退出反向时 FocusScope 继续挂载，需要主动恢复对话框内的焦点。
       const target = initialFocus?.() ?? node;
       target.focus({ preventScroll: true });
     }

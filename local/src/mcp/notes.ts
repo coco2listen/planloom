@@ -55,16 +55,6 @@ export function registerNoteTools(server: McpServer) {
           && note.kind === body.kind && note.content === expectedContent(body.content)),
       },
     }),
-    readBack: async ({ taskId, stageName, kind, content }, read) => {
-      const { data } = await read({ path: queryPath(notesForTask(taskId), { stageName }), responses: { 200: taskNotesFor(taskId, stageName) } });
-      const current = data.items.find(note => note.kind === kind && note.stageName === expectedStage(stageName));
-      const observed = current?.content ?? null;
-      return {
-        goalReached: observed === expectedContent(content),
-        fields: { taskId, stageName: expectedStage(stageName), kind, content: observed,
-          updatedAt: current?.updatedAt ?? null },
-      };
-    },
   });
 
   registerReadTool(server, "get_day_notes", {
@@ -84,7 +74,7 @@ export function registerNoteTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_day_note", {
-    description: "Save the user's authorized one-time FACT, date-specific DATE_REQUIREMENT, or relevant EXPERIENCE. Use only DATE_REQUIREMENT for a future business date. Confirm inferred ongoing preferences with the user and use existing rule, decision or schedule operations and approvals.",
+    description: "Save the user's authorized one-time FACT, date-specific DATE_REQUIREMENT, or relevant EXPERIENCE. Use only DATE_REQUIREMENT for a future business date. Confirm inferred ongoing preferences with the user and use existing rule, decision or schedule operations after the user confirms.",
     inputSchema: z.strictObject({ businessDate: date, kind: dayKind, content }),
     request: ({ businessDate, ...body }) => ({
       path: notesForDay(businessDate), method: "PUT", body, responses: {
@@ -92,14 +82,5 @@ export function registerNoteTools(server: McpServer) {
           && note.content === expectedContent(body.content)),
       },
     }),
-    readBack: async ({ businessDate, kind, content }, read) => {
-      const { data } = await read({ path: notesForDay(businessDate), responses: { 200: dayNotesFor(businessDate) } });
-      const current = data.items.find(note => note.businessDate === businessDate && note.kind === kind);
-      const observed = current?.content ?? null;
-      return {
-        goalReached: observed === expectedContent(content),
-        fields: { businessDate, kind, content: observed, updatedAt: current?.updatedAt ?? null },
-      };
-    },
   });
 }

@@ -1,7 +1,0 @@
-{
-  "impact": "任务依赖\n\n前置任务的状态会保留：「复核原始资料」（待办）。你可以手动确认本任务完成。\n\n1 项后续任务对本任务的依赖将满足，排程和执行仍按各自条件判断。",
-  "predecessorStatus": "TODO",
-  "completedStatus": "COMPLETED",
-  "successorStatus": "TODO",
-  "successorDependencySatisfied": true
-}

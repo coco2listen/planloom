@@ -1,6 +1,0 @@
-{
-  "running": "计时中",
-  "paused": "计时已暂停",
-  "endedTimerBadges": 0,
-  "endedDuration": "已用 4 分钟"
-}

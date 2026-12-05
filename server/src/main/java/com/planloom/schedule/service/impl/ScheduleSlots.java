@@ -29,40 +29,18 @@ import java.util.function.LongFunction;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/**
- * 按业务日起止解析作息时段，并检查作息模板和作息例外的覆盖范围。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Component
 @RequiredArgsConstructor
 class ScheduleSlots {
-    /**
-     * 作息时段本地端点的分钟精度格式。
-     */
+
     private static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm");
-    /**
-     * 作息模板钟面的一天分钟数，供循环切分使用。
-     */
+
     private static final int DAY = 1440;
     private final BusinessDayService businessDays;
 
-    /**
-     * 解析后的作息例外时段和覆盖诊断，供有效作息与日界变更校验使用。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     record Resolution(List<EffectiveSlotVO> slots, List<BusinessDayExceptionIssueVO> issues) {
     }
 
-    /**
-     * 已解析实际起止时刻、仍保留原始活动属性的作息例外时段。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     record ResolvedSlot(Instant start, Instant end, ScheduleExceptionSlot slot) {
     }
 
@@ -160,14 +138,14 @@ class ScheduleSlots {
         return resolved.stream().sorted(Comparator.comparing(slot -> slot.timeRange().startAt().toInstant())).toList();
     }
 
-    List<EffectiveSlotVO> segment(List<EffectiveSlotVO> resolved, Instant start, Instant end, Day day) {
+    List<EffectiveSlotVO> fillGaps(List<EffectiveSlotVO> resolved, Day day) {
         ArrayList<EffectiveSlotVO> output = new ArrayList<>();
-        Instant cursor = start;
+        Instant cursor = day.start();
         for (EffectiveSlotVO source : resolved) {
             Instant originalStart = source.timeRange().startAt().toInstant();
             Instant originalEnd = source.timeRange().endAt().toInstant();
-            Instant clippedStart = originalStart.isBefore(start) ? start : originalStart;
-            Instant clippedEnd = originalEnd.isAfter(end) ? end : originalEnd;
+            Instant clippedStart = originalStart.isBefore(cursor) ? cursor : originalStart;
+            Instant clippedEnd = originalEnd.isAfter(day.end()) ? day.end() : originalEnd;
             if (!clippedEnd.isAfter(clippedStart)) {
                 continue;
             }
@@ -181,8 +159,8 @@ class ScheduleSlots {
                 source.source(), left ? source.continuedFrom() : null, right ? source.continuesUntil() : null));
             cursor = clippedEnd;
         }
-        if (end.isAfter(cursor)) {
-            output.add(gap(cursor, end, day.zone()));
+        if (day.end().isAfter(cursor)) {
+            output.add(gap(cursor, day.end(), day.zone()));
         }
         return output;
     }
@@ -191,7 +169,7 @@ class ScheduleSlots {
         return slot(start, end, zone, false, false, null, false, EffectiveScheduleSource.UNSCHEDULED, null, null);
     }
 
-    List<CoverageIssueVO> overlaps(List<ScheduleTemplateSlot> slots, Integer weekday) {
+    List<CoverageIssueVO> overlaps(List<ScheduleTemplateSlot> slots) {
         int[] occupancy = new int[DAY];
         for (ScheduleTemplateSlot slot : slots) {
             int start = minute(slot.getStartTime());
@@ -210,7 +188,7 @@ class ScheduleSlots {
                 minute++;
             }
             issues.add(new CoverageIssueVO(CoverageIssueKind.OVERLAP,
-                clockTime(start), clockTime(minute), weekday, null));
+                clockTime(start), clockTime(minute), null));
         }
         return issues;
     }
@@ -221,7 +199,7 @@ class ScheduleSlots {
     }
 
     static ScheduleTemplateSlotVO templateSlot(ScheduleTemplateSlot slot, ActivityTagRefVO tag) {
-        // 相同起止时间覆盖完整一天，结束点落在次日。
+
         boolean crossesMidnight = slot.getEndTime().compareTo(slot.getStartTime()) <= 0;
         return new ScheduleTemplateSlotVO(
             slot.getStartTime(),
@@ -238,7 +216,7 @@ class ScheduleSlots {
 
     private static Instant templateEndpoint(LocalDateTime time, ZoneId zone) {
         ZoneOffsetTransition transition = zone.getRules().getTransition(time);
-        // 作息模板中的缺失本地分钟没有实际长度，整段缺口共享同一实际时刻。
+
         return transition != null && transition.isGap() ? transition.getInstant() : time.atZone(zone).toInstant();
     }
 

@@ -18,7 +18,7 @@ export async function readNotes<T>(path: string, response: z.ZodType<{ items: T[
   const { data, status } = await request<unknown>(path, { signal });
   const parsed = response.safeParse(data.data);
   if (status !== 200 || data.code !== 'SUCCESS' || !parsed.success) {
-    throw new TransportError(false, undefined, true, status);
+    throw new TransportError(true);
   }
   return parsed.data.items;
 }
@@ -29,6 +29,6 @@ export async function writeNote<T extends { content: string | null }>(path: stri
   const parsed = response.safeParse(data.data);
   if (status !== 200 || data.code !== 'SUCCESS' || !parsed.success || !matches(parsed.data)
     || parsed.data.content !== (body.content || null)) {
-    throw new TransportError(true, undefined, true, status);
+    throw new TransportError(true);
   }
 }

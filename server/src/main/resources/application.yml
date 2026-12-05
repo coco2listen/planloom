@@ -1,8 +1,19 @@
 server:
   address: 127.0.0.1
+  port: 18080
   error:
     include-message: never
     include-stacktrace: never
 spring:
+  datasource:
+    url: jdbc:sqlite:${user.home}/Planloom/planloom.db
+    hikari:
+      maximum-pool-size: 1
+      connection-timeout: 2500
+      exception-override-class-name: com.planloom.config.SqliteConnectionEviction
+      data-source-properties:
+        foreign_keys: true
+        journal_mode: WAL
+        busy_timeout: 1500
   jackson:
     default-property-inclusion: non_null

@@ -41,7 +41,6 @@ export type ReviewSequenceAction = 'PAUSE' | 'RESUME' | 'ADJUST_INTERVALS' | 'AP
 
 export interface ReviewSequence {
   reviewSequenceId: string;
-  version: number;
   status: 'ACTIVE' | 'PAUSED' | 'ENDED' | 'VOIDED';
   baseBusinessDate: string;
   learningCompletion?: { topic?: string; content: string };

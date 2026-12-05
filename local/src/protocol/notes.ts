@@ -1,7 +1,6 @@
 import { z } from "zod/v4";
 import { date, id, text, timestamp, version } from "./primitives.js";
 
-// 与 Java String.strip() / isBlank() 相同，保留不换行空格。
 const blank = "[\\t-\\r\\u001c-\\u0020\\u1680\\u2000-\\u2006\\u2008-\\u200a\\u2028\\u2029\\u205f\\u3000]";
 const leadingBlank = new RegExp("^" + blank + "+");
 const trailingBlank = new RegExp(blank + "+(?![\\s\\S])");

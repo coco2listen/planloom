@@ -8,12 +8,6 @@ import jakarta.validation.constraints.Size;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/**
- * 创建任务时指定的强制前置。原因由任务服务在业务写入时校验。
- *
- * @author silas
- * @since 2026-12-03
- */
 @Builder
 @Jacksonized
 public record CreateTaskDependencyDTO(

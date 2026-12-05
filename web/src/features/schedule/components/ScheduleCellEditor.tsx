@@ -9,8 +9,7 @@ import { ScheduleTimeInput } from './ScheduleTimeInput';
 import { clockTime, day, mergeAdjacentCell, offsetFromBoundary, resizeCell, type GridActivity, type GridCell } from './templateGrid';
 import './ScheduleCellEditor.css';
 
-export function ScheduleCellEditor({ selectionLabel, selected, cells, boundary, tags, draft, change, close, apply, narrow }: {
-  selectionLabel?: string;
+export function ScheduleCellEditor({ selected, cells, boundary, tags, draft, change, close, apply, narrow }: {
   selected: GridCell[];
   cells: GridCell[];
   boundary: number;
@@ -24,8 +23,6 @@ export function ScheduleCellEditor({ selectionLabel, selected, cells, boundary, 
   const first = selected[0];
   const multiple = selected.length > 1;
   const { tagId, fixed, start: startInput, end: endInput, split: splitTime } = draft.values;
-  const conflicts = draft.conflicts ?? [];
-  const unresolved = conflicts.length > 0;
   const update = (values: Partial<CellValues>) => change({ ...draft, validationError: undefined, values: { ...draft.values, ...values } });
   const [overlayContainer, setOverlayContainer] = useState<HTMLDivElement | null>(null);
   const editorRef = useRef<HTMLDivElement>(null);
@@ -34,8 +31,8 @@ export function ScheduleCellEditor({ selectionLabel, selected, cells, boundary, 
   const splitField = useRef<HTMLDivElement>(null);
   const timeLabelId = useId();
   const activityLabelId = useId();
-  const heading = multiple ? `已选 ${selected.length} 格` : selectionLabel;
-  const activityLabelInHeading = !heading && !unresolved;
+  const heading = multiple ? `已选 ${selected.length} 格` : undefined;
+  const activityLabelInHeading = !heading;
   const tag = tags.find(item => item.activityTagId === tagId);
   const selectedStarts = new Set(selected.map(cell => cell.start));
 
@@ -49,11 +46,9 @@ export function ScheduleCellEditor({ selectionLabel, selected, cells, boundary, 
     if (!buttons.length) return;
 
     const alignToChips = () => {
-      // 先按原始宽度换行，再将面板收紧到最宽的标签行。
       surface.style.removeProperty('--schedule-editor-chip-width');
       const left = chips.getBoundingClientRect().left;
       const right = Math.max(...buttons.map(button => button.getBoundingClientRect().right));
-      // 浮层开合时的缩放只影响呈现，按实际布局宽度对齐。
       const scale = Number.parseFloat(getComputedStyle(surface).scale) || 1;
       surface.style.setProperty('--schedule-editor-chip-width', `${Math.ceil((right - left) / scale)}px`);
     };
@@ -69,11 +64,6 @@ export function ScheduleCellEditor({ selectionLabel, selected, cells, boundary, 
     };
   }, [tags, tagId]);
 
-  function fieldValue(field: keyof CellValues, value: string | boolean | undefined) {
-    if (field === 'tagId') return value ? tags.find(tag => tag.activityTagId === value)?.name ?? '已停用的活动标签' : '未安排';
-    if (field === 'fixed') return value ? '固定占用' : '可分配';
-    return value;
-  }
 
   function toOffset(value: string, end = false) {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return NaN;
@@ -135,24 +125,6 @@ export function ScheduleCellEditor({ selectionLabel, selected, cells, boundary, 
       </Button>
     </div>
     <div className="schedule-editor-body">
-      {unresolved && <section className="schedule-cell-conflicts" aria-label="当前格子的改动">
-        {conflicts.map(({ field, current }) => {
-          const label = { start: '开始时间', end: '结束时间', tagId: '活动标签', fixed: '固定占用', split: '拆分时间' }[field];
-          const resolve = (useCurrent: boolean) => change({ ...draft,
-            values: useCurrent ? { ...draft.values, [field]: current } : draft.values,
-            conflicts: conflicts.filter(item => item.field !== field),
-          });
-          return <div key={field}>
-            <strong>{label}已在其他位置更新</strong>
-            <p>我的修改 {fieldValue(field, draft.values[field])}</p>
-            <p>当前值 {fieldValue(field, current)}</p>
-            <div className="schedule-conflict-actions">
-              <Button type="button" variant="outline" size="sm" data-editor-focus={`current-${field}`} onClick={() => resolve(true)}>使用当前值</Button>
-              <Button type="button" variant="outline" size="sm" data-editor-focus={`mine-${field}`} onClick={() => resolve(false)}>保留我的修改</Button>
-            </div>
-          </div>;
-        })}
-      </section>}
       <fieldset className="schedule-field" aria-labelledby={activityLabelId}>
         {!activityLabelInHeading && <legend id={activityLabelId}>活动标签</legend>}
         <div ref={chipsRef} className="schedule-chips">
@@ -182,10 +154,10 @@ export function ScheduleCellEditor({ selectionLabel, selected, cells, boundary, 
               requestAnimationFrame(() => splitField.current?.querySelector('input')?.focus());
             }}>拆分</Button>
           <Button type="button" variant="outline" size="sm" data-editor-focus="merge-up"
-            disabled={unresolved || !first.activity || first.start === 0}
+            disabled={!first.activity || first.start === 0}
             onClick={() => apply(mergeAdjacentCell(cells, first, 'up'))}>向上合并</Button>
           <Button type="button" variant="outline" size="sm" data-editor-focus="merge-down"
-            disabled={unresolved || !first.activity || first.end === day}
+            disabled={!first.activity || first.end === day}
             onClick={() => apply(mergeAdjacentCell(cells, first, 'down'))}>向下合并</Button>
         </div>
         : <div className="schedule-split" ref={splitField}>
@@ -206,9 +178,9 @@ export function ScheduleCellEditor({ selectionLabel, selected, cells, boundary, 
         </Switch.Root>}
         {splitTime === undefined ? <>
           <Button type="button" variant="pill-neutral" className="schedule-editor-clear" data-editor-focus="clear"
-            disabled={unresolved}
+
             onClick={() => finish(true)}>清空未安排</Button>
-          <Button type="button" variant="pill-primary" className="schedule-editor-apply" data-editor-focus="apply" disabled={unresolved} onClick={() => finish()}>
+          <Button type="button" variant="pill-primary" className="schedule-editor-apply" data-editor-focus="apply" onClick={() => finish()}>
             {multiple ? `完成 ${selected.length} 格编辑` : '完成编辑'}
           </Button>
         </> : <>
@@ -216,7 +188,7 @@ export function ScheduleCellEditor({ selectionLabel, selected, cells, boundary, 
             update({ split: undefined });
             requestAnimationFrame(() => splitButton.current?.focus());
           }}>取消</Button>
-          <Button type="button" variant="pill-primary" className="schedule-editor-apply" data-editor-focus="confirm-split" disabled={unresolved} onClick={split}>确认拆分</Button>
+          <Button type="button" variant="pill-primary" className="schedule-editor-apply" data-editor-focus="confirm-split" onClick={split}>确认拆分</Button>
         </>}
       </div>
     </div>

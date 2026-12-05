@@ -4,7 +4,6 @@ import type { z } from "zod/v4";
 import { registerGoalTools } from "./goal-tools.js";
 import { registerTaskTools } from "./task.js";
 
-// 改动共用校验器的一个规则后，两个正式注册入口都应采用它。
 vi.mock(import("./schemas.js"), async load => {
   const original = await load();
   return {

@@ -4,7 +4,6 @@ import com.planloom.dayplan.model.vo.SchedulingConflictVO;
 import com.planloom.execution.model.enums.ExecutionFact;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.schedule.model.vo.CoverageIssueVO;
-import com.planloom.settings.model.enums.LaunchMode;
 import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
 import java.net.URI;
 import java.time.LocalDate;
@@ -13,12 +12,6 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 
-/**
- * RFC 9457 错误响应及当前业务使用的类型化细节。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Getter
 @Setter
 @RequiredArgsConstructor
@@ -30,7 +23,6 @@ public final class Problem {
     private final ProblemCode code;
     private List<FieldError> fieldErrors;
     private GraphViolation graphViolation;
-    private VersionConflict versionConflict;
     private List<SegmentConflict> segmentConflicts;
     private List<SchedulingConflictVO> schedulingConflicts;
     private List<ExecutionFact> executionFacts;
@@ -42,12 +34,9 @@ public final class Problem {
     private List<DeletionBlockerVO> deletionBlockers;
     private String goalStatus;
     private String currentStatus;
-    private String existingPendingChangeId;
     private List<CoverageIssueVO> coverageIssues;
     private String existingScheduleExceptionId;
     private ProblemActivityTagReferences activityTagReferences;
     private Long currentVersion;
     private List<LocalDate> affectedDates;
-    private LaunchMode actualLaunchMode;
-    private LaunchModeFailure launchModeFailure;
 }

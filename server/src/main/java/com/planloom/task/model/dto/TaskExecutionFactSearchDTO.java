@@ -7,12 +7,6 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
 
-/**
- * 按载体业务日期或字面文本查找候选任务的执行事实。
- *
- * @author silas
- * @since 2026-12-03
- */
 public record TaskExecutionFactSearchDTO(
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,

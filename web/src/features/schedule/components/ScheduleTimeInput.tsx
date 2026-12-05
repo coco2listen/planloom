@@ -61,7 +61,6 @@ function TimeWheel({ segment, selected, onSelect, gesture }: {
       return;
     }
     const duration = 0.22;
-    // 让吸附接续释放速度，并限制曲线始终向整档靠近。
     const firstControlY = clamp(velocity * duration / distance / 3, 1);
     animate(position, value, { type: 'tween', duration, ease: cubicBezier(1 / 3, firstControlY, 2 / 3, 1) });
   }
@@ -186,7 +185,6 @@ function TimeWheel({ segment, selected, onSelect, gesture }: {
       }}
       onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag}
       onLostPointerCapture={event => {
-        // 触摸从选项的隐式捕获转交给列表时，选项会先派发丢失捕获事件。
         if (event.target === event.currentTarget) endDrag(event);
       }}
       onPointerCancel={endDrag} onPointerLeave={() => { if (!drag.current?.active) cancelDrag(); }}>

@@ -8,12 +8,6 @@ import java.time.LocalDate;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/**
- * 用户明确给出的完整主题或整项学习完成事实。
- *
- * @author silas
- * @since 2026-12-03
- */
 @Builder
 @Jacksonized
 public record RecordTaskLearningCompletionDTO(@NotNull LocalDate businessDate,

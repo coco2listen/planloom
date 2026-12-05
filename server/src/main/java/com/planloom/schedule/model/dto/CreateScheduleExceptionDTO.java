@@ -8,12 +8,6 @@ import java.util.List;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/**
- * 指定业务日期的作息例外及其时段。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Builder
 @Jacksonized
 public record CreateScheduleExceptionDTO(

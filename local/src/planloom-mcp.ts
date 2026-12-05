@@ -7,7 +7,6 @@ import { registerGoalTools } from "./mcp/goal-tools.js";
 import { registerHealthTools } from "./mcp/health.js";
 import { registerRuleTools } from "./mcp/rule.js";
 import { registerDecisionTools } from "./mcp/decision.js";
-import { registerPendingChangeTools } from "./mcp/pending-change.js";
 import { registerItemCollectionTools } from "./mcp/item-collections.js";
 import { registerTaskTools } from "./mcp/task.js";
 import { registerNoteTools } from "./mcp/notes.js";
@@ -28,7 +27,6 @@ serveStdio(() => {
   registerPlanTools(server);
   registerRuleTools(server);
   registerDecisionTools(server);
-  registerPendingChangeTools(server);
   registerTaskTools(server);
   registerItemCollectionTools(server);
   registerGoalTools(server);

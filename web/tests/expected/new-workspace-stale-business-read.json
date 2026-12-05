@@ -1,9 +1,0 @@
-{
-  "staleView": {
-    "status": 409,
-    "code": "SERVICE_PROCESS_CHANGED",
-    "matchedOriginalPid": true,
-    "disclosed": false
-  },
-  "newSpaceAdmitted": true
-}

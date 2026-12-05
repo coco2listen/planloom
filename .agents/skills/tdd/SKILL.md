@@ -1,11 +1,17 @@
 ---
 name: tdd
-description: Test-driven development. Use when the user wants to build features or fix bugs test-first, mentions "red-green-refactor", or wants integration tests.
+description: Optional test-driven development reference. Use when the user explicitly wants test-first red-green-refactor or when a complex behavior benefits from test-first design. TDD is not mandatory by default.
 ---
 
-# Test-Driven Development
+# Test-Driven Development (Optional)
 
-TDD is the red → green loop. This skill is the reference that makes that loop produce tests worth keeping: what a good test is, where tests go, the anti-patterns, and the rules of the loop. Every section applies on every cycle: consult them before and during the loop, not after.
+TDD (red → green loop) is **optional**, not a mandatory default workflow. You may implement production code first and add targeted tests afterward based on complexity, change scope, and risk. Reach for this skill when test-first development genuinely helps design or verify a complex behavior.
+
+When writing tests (whether test-first or after implementation), follow these baseline principles:
+- Verify real business behavior and externally observable outcomes, not internal implementation details.
+- Do not write per-method tests for routine CRUD, simple components, or framework-native behavior. There is no mandatory coverage target; never write low-value tests to pad coverage.
+- Do not introduce unnecessary interfaces, abstraction layers, dependency injection points, or test-only production code solely to make testing easier.
+- Derive expectations from confirmed business requirements, not by reverse-engineering assertions from existing code. Never edit expected outputs, weaken assertions, or delete valid tests to hide business defects.
 
 When exploring the codebase, read `GLOSSARY.md` (if it exists) so test names and interface vocabulary match the project's domain language, and respect ADRs in the area you're touching.
 

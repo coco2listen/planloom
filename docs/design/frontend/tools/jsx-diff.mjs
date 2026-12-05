@@ -1,8 +1,3 @@
-// 比较两份生成 JSX 快照（goal-detail-build/build.mjs --snapshot），找出需要重新检查的画板。
-// 用法：node docs/design/frontend/tools/jsx-diff.mjs <基线.json> <新.json>
-//   输出变化、新增与删除的画板及 Components 分区；inputs、sections 与 boards 的比较结果一致时以 0 退出，否则以 1 退出。
-// 画板的 JSX 只按名称引用组件（如 Instance of="Button"），所以 Components 分区、令牌或图标输入有任何变化时，全部画板（含 Components 画板）都需要检查。
-// 快照只覆盖生成的 JSX；改动 build.mjs 中渲染之后的处理步骤（插槽、固定尺寸、lint_fix 等）时，同样需要检查全部画板。
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -18,7 +13,6 @@ export function jsxDiff(base, next) {
     inputs,
     sections,
     boards,
-    // 需要检查的画板（新快照中的名称）；null 表示全部画板
     check: all ? null : boards.filter((n) => Object.hasOwn(next.boards, n)),
   }
 }

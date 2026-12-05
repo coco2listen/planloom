@@ -3,98 +3,18 @@
 <mapper namespace="com.planloom.goal.mapper.GoalMapper">
   <sql id="goalColumns">
     id, name, description, current_level, expected_outcome, completion_criteria, deadline_date, resource_limits,
-    priority, status, archived_at, version, created_at, updated_at, deleted_at, nature, progress_note, recent_focus
+    priority, status, archived_at, created_at, updated_at, nature, progress_note, recent_focus
   </sql>
   <insert id="insertPrecedence">
     INSERT INTO phase_precedence (goal_id, predecessor_phase_id, successor_phase_id)
     VALUES (#{goalId}, #{predecessorPhaseId}, #{successorPhaseId})
   </insert>
-  <select id="findEditedPrecedenceCycle" resultType="string" flushCache="true">
-    WITH RECURSIVE
-    <if test="edits != '[]'">
-      edits(predecessor, successor, removed) AS (
-        SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]')
-        FROM json_each(#{edits})
-      ),
-    </if>
-    edges(predecessor, successor) AS (
-      SELECT predecessor_phase_id, successor_phase_id FROM phase_precedence WHERE goal_id = #{goalId}
-      <if test="edits != '[]'">
-        EXCEPT SELECT predecessor, successor FROM edits WHERE removed = 1
-        UNION ALL SELECT predecessor, successor FROM edits WHERE removed = 0
-      </if>
-    ), <include refid="precedenceCycle"/>
-  </select>
-  <sql id="precedenceCycle">
-    <!-- 环上标识最小的节点一定既有不小于自己的前驱，也有不小于自己的后继。 -->
-    starts(node) AS (
-      SELECT predecessor FROM edges WHERE predecessor &lt;= successor
-      INTERSECT SELECT successor FROM edges WHERE successor &lt;= predecessor
-    ),
-    reach(start, finish) AS (
-      SELECT starts.node, edges.successor FROM starts JOIN edges ON edges.predecessor = starts.node
-      WHERE edges.successor >= starts.node
-      UNION
-      SELECT reach.start, edges.successor FROM reach JOIN edges ON edges.predecessor = reach.finish
-      WHERE edges.successor >= reach.start
-    ),
-    cyclic(node) AS (
-      SELECT start FROM reach WHERE start = finish ORDER BY start LIMIT 1
-    ),
-    <!-- 先确定最短闭环的步数，再沿递减距离选最小的后继。反向搜索去重节点与深度，避免枚举简单路径。 -->
-    return_steps(node, depth) AS NOT MATERIALIZED (
-      SELECT node, 0 FROM cyclic
-      UNION
-      SELECT edges.predecessor, return_steps.depth + 1
-      FROM return_steps JOIN edges ON edges.successor = return_steps.node
-      WHERE edges.predecessor >= (SELECT node FROM cyclic)
-        AND return_steps.depth &lt; (SELECT COUNT(*) FROM reach WHERE start = (SELECT node FROM cyclic))
-      ORDER BY 2
-    ),
-    cycle_length(length) AS MATERIALIZED (
-      SELECT depth FROM return_steps WHERE node = (SELECT node FROM cyclic) AND depth > 0 LIMIT 1
-    ),
-    bounded_steps(node, depth) AS (
-      SELECT node, 0 FROM cyclic
-      UNION
-      SELECT edges.predecessor, bounded_steps.depth + 1
-      FROM bounded_steps JOIN edges ON edges.successor = bounded_steps.node
-      WHERE edges.predecessor > (SELECT node FROM cyclic)
-        AND bounded_steps.depth + 1 &lt; (SELECT length FROM cycle_length)
-    ),
-    distances(node, depth) AS (
-      SELECT node, MIN(depth) FROM bounded_steps GROUP BY node
-    ),
-    next_hop(node, successor) AS (
-      SELECT edges.predecessor, MIN(edges.successor)
-      FROM edges JOIN distances suffix ON suffix.node = edges.successor
-      LEFT JOIN distances current ON current.node = edges.predecessor
-      WHERE suffix.depth + 1 = CASE WHEN edges.predecessor = (SELECT node FROM cyclic)
-        THEN (SELECT length FROM cycle_length) ELSE current.depth END
-      GROUP BY edges.predecessor
-    ),
-    walk(last, visited, remaining) AS (
-      SELECT node, printf('%lld', node), (SELECT length FROM cycle_length) FROM cyclic
-      UNION ALL
-      SELECT next_hop.successor, walk.visited || ',' || next_hop.successor, walk.remaining - 1
-      FROM walk JOIN next_hop ON next_hop.node = walk.last
-      WHERE walk.remaining > 0
-    )
-    SELECT visited FROM walk WHERE remaining = 0
-  </sql>
   <delete id="deletePrecedence">
     DELETE FROM phase_precedence WHERE goal_id = #{goalId}
       AND predecessor_phase_id = #{predecessorPhaseId} AND successor_phase_id = #{successorPhaseId}
   </delete>
-  <update id="updateMilestonePhase">
-    UPDATE milestone SET phase_id = #{phaseId}, version = #{version}, updated_at = #{updatedAt} WHERE id = #{id}
-  </update>
   <update id="updateGoalLifecycle">
-    UPDATE goal SET status = #{status}, archived_at = #{archivedAt}, version = #{version}, updated_at = #{time}
-    WHERE id = #{id}
-  </update>
-  <update id="updateMilestoneLifecycle">
-    UPDATE milestone SET status = #{status}, achieved_at = #{achievedAt}, version = #{version}, updated_at = #{time}
+    UPDATE goal SET status = #{status}, archived_at = #{archivedAt}, updated_at = #{time}
     WHERE id = #{id}
   </update>
   <update id="updateGoalProperties">
@@ -102,55 +22,23 @@
       expected_outcome = #{expectedOutcome}, completion_criteria = #{completionCriteria},
       deadline_date = #{deadlineDate}, resource_limits = #{resourceLimits}, priority = #{priority},
       nature = #{nature}, progress_note = #{progressNote}, recent_focus = #{recentFocus},
-      version = #{version}, updated_at = #{updatedAt}
+      updated_at = #{updatedAt}
     WHERE id = #{id}
   </update>
   <select id="todoTaskCount" resultType="long">
-    WITH RECURSIVE descendants(goal_id, milestone_id, task_id) AS (
-      SELECT goal_id, milestone_id, task_id FROM task_goal_link WHERE goal_id = #{goalId}
-      UNION
-      SELECT d.goal_id, d.milestone_id, t.id FROM descendants d JOIN task t ON t.parent_id = d.task_id
-    )
-    SELECT count(DISTINCT t.id) FROM descendants d JOIN task t ON t.id = d.task_id WHERE t.status = 'TODO'
+    SELECT count(*) FROM task JOIN phase ON phase.id = task.phase_id
+    WHERE phase.goal_id = #{goalId} AND task.status = 'TODO'
   </select>
-  <update id="updateRouteVersion">
-    UPDATE goal SET version = #{version}, updated_at = #{now} WHERE id = #{id}
-  </update>
   <update id="updatePhaseInfo">
-    UPDATE phase SET name = #{name}, description = #{description}, version = #{version}, updated_at = #{updatedAt}
+    UPDATE phase SET name = #{name}, description = #{description}, expected_date = #{expectedDate},
+      updated_at = #{updatedAt}
     WHERE id = #{id}
   </update>
   <update id="updatePhaseStatus">
-    UPDATE phase SET status = #{status}, completed_at = #{completedAt}, skip_confirmed_at = #{skipConfirmedAt},
-      version = #{version}, updated_at = #{updatedAt} WHERE id = #{id}
+    UPDATE phase SET status = #{status}, updated_at = #{updatedAt} WHERE id = #{id}
   </update>
-  <select id="switchBasisVersions" resultType="com.planloom.goal.mapper.GoalMapper$SwitchBasis">
-    SELECT entity_id, max(entity_version) FROM field_revision
-    WHERE entity_type = 'GOAL' AND entity_id IN
-    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
-      AND field_name NOT IN ('status', 'archivedAt')
-    GROUP BY entity_id
-  </select>
-  <select id="affectedRouteTasks" resultType="long">
-    WITH RECURSIVE workspace_tasks(task_id) AS (
-      SELECT task_id FROM task_goal_link WHERE goal_id = #{goalId} AND (
-        1 = 0
-        <if test="!phaseIds.isEmpty()">
-          OR phase_id IN <foreach collection="phaseIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
-        </if>
-        <if test="!milestoneIds.isEmpty()">
-          OR milestone_id IN <foreach collection="milestoneIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
-        </if>
-      )
-      UNION
-      SELECT t.id FROM task t JOIN workspace_tasks w ON t.parent_id = w.task_id
-    )
-    SELECT w.task_id FROM workspace_tasks w JOIN task t ON t.id = w.task_id
-    WHERE t.status != 'CANCELLED' ORDER BY w.task_id
-  </select>
   <select id="phases" resultType="com.planloom.goal.model.entity.Phase">
-    SELECT id, goal_id, name, description, status, completed_at, skip_confirmed_at, display_order,
-      version, created_at, updated_at
+    SELECT id, goal_id, name, description, expected_date, status, display_order, created_at, updated_at
     FROM phase WHERE goal_id = #{goalId} ORDER BY display_order, id
   </select>
   <select id="precedences" resultType="com.planloom.goal.model.entity.PhasePrecedence">
@@ -161,143 +49,10 @@
     </choose>
     ORDER BY predecessor_phase_id, successor_phase_id
   </select>
-  <update id="updateMilestoneInfo">
-    UPDATE milestone SET name = #{name}, description = #{description}, expected_date = #{expectedDate},
-      version = #{version}, updated_at = #{updatedAt}
-    WHERE id = #{id}
-  </update>
-  <update id="retireCondition">
-    UPDATE outcome_condition SET retired_at = #{now}, version = version + 1, updated_at = #{now} WHERE id = #{id}
-  </update>
-  <select id="deleted" resultType="boolean">
-    SELECT EXISTS (
-      SELECT 1 FROM deletion_record WHERE entity_type = #{type} AND entity_id = #{id} AND field_name IS NULL
-    )
-  </select>
-  <sql id="milestoneColumns">
-    id, goal_id, phase_id, name, description, expected_date, status, achieved_at, version, created_at, updated_at
-  </sql>
-  <select id="milestones" resultType="com.planloom.goal.model.entity.Milestone">
-    SELECT <include refid="milestoneColumns"/>
-    FROM milestone WHERE goal_id = #{goalId}
-    <if test="phaseId != null">AND phase_id = #{phaseId}</if>
-    ORDER BY expected_date IS NULL, expected_date, id
-  </select>
-  <sql id="conditionWithCurrentEvidence">
-    SELECT c.id, c.milestone_id, c.phase_id, c.content, c.referenced_milestone_id, c.version,
-      e.id AS evidence_id, e.content AS evidence_content, e.link_url, e.local_path, e.task_id,
-      e.created_at AS recorded_at,
-      (SELECT max(old.updated_at) FROM outcome_evidence old WHERE old.outcome_condition_id = c.id), c.retired_at
-    FROM outcome_condition c
-    LEFT JOIN outcome_evidence e ON e.outcome_condition_id = c.id AND e.withdrawn_at IS NULL
-  </sql>
-  <select id="conditions" resultType="com.planloom.goal.mapper.GoalMapper$ConditionRow">
-    <include refid="conditionWithCurrentEvidence"/>
-    WHERE c.retired_at IS NULL AND (
-      1 = 0
-      <if test="!phaseIds.isEmpty()">
-        OR c.phase_id IN <foreach collection="phaseIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
-      </if>
-      <if test="!milestoneIds.isEmpty()">
-        OR c.milestone_id IN <foreach collection="milestoneIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
-      </if>
-    )
-    ORDER BY c.display_order, c.id
-  </select>
-  <select id="outcomeCondition" resultType="com.planloom.goal.mapper.GoalMapper$ConditionRow">
-    <include refid="conditionWithCurrentEvidence"/>
-    WHERE c.id = #{id}
-  </select>
-  <select id="evidenceMilestones" resultType="com.planloom.goal.model.entity.Milestone">
-    SELECT <include refid="milestoneColumns"/>
-    FROM milestone WHERE id IN <foreach collection="list" item="id" open="(" close=")" separator=",">#{id}</foreach>
-  </select>
-  <select id="currentEvidenceForTask" resultType="com.planloom.goal.mapper.GoalMapper$EvidenceReferenceRow">
-    SELECT c.id AS condition_id, c.content, e.id AS evidence_id
-    FROM outcome_evidence e JOIN outcome_condition c ON c.id = e.outcome_condition_id
-    WHERE e.task_id = #{taskId} AND e.withdrawn_at IS NULL AND c.retired_at IS NULL
-    ORDER BY c.id
-  </select>
-  <update id="updateConditionEvidenceVersion">
-    UPDATE outcome_condition SET version = #{version}, updated_at = #{now} WHERE id = #{id}
-  </update>
-  <select id="milestonesWithEvidenceEditsAfterAchievement" resultType="long">
-    SELECT DISTINCT c.milestone_id
-    FROM outcome_condition c
-    JOIN field_revision changed ON changed.entity_type = 'OUTCOME_CONDITION'
-      AND changed.entity_id = c.id AND changed.field_name = 'evidence'
-    WHERE c.milestone_id IN <foreach collection="list" item="id" open="(" close=")" separator=",">#{id}</foreach>
-      AND changed.operation_id &gt; (
-        SELECT max(achieved.operation_id) FROM field_revision achieved WHERE achieved.entity_type = 'MILESTONE'
-          AND achieved.entity_id = c.milestone_id AND achieved.field_name = 'status'
-      )
-  </select>
-  <select id="evidenceTasks" resultType="com.planloom.goal.mapper.GoalMapper$EvidenceTaskRow">
-    SELECT id, name, status FROM task
-    <choose>
-      <when test="!list.isEmpty()">
-        WHERE id IN <foreach collection="list" item="id" open="(" close=")" separator=",">#{id}</foreach>
-      </when>
-      <otherwise>WHERE 1 = 0</otherwise>
-    </choose>
-  </select>
-  <sql id="taskTree">
-    SELECT l.goal_id, l.milestone_id, l.task_id FROM task_goal_link l JOIN selected s ON s.goal_id = l.goal_id
-  </sql>
-  <sql id="descendantTasks">
-    UNION
-    SELECT d.goal_id, d.milestone_id, t.id FROM descendants d JOIN task t ON t.parent_id = d.task_id
-  </sql>
-  <sql id="selectedGoals">
-    selected(goal_id) AS (SELECT value FROM json_each(#{ids}))
-  </sql>
-  <select id="taskCounts" resultType="com.planloom.goal.mapper.GoalMapper$CountsRow">
-    WITH RECURSIVE <include refid="selectedGoals"/>,
-    descendants(goal_id, milestone_id, task_id) AS (<include refid="taskTree"/><include refid="descendantTasks"/>),
-    distinct_tasks AS (SELECT DISTINCT goal_id, task_id FROM descendants)
-    SELECT d.goal_id, sum(t.status = 'COMPLETED'), count(*)
-    FROM distinct_tasks d JOIN task t ON t.id = d.task_id WHERE t.status != 'CANCELLED' GROUP BY d.goal_id
-  </select>
-  <select id="milestoneCounts" resultType="com.planloom.goal.mapper.GoalMapper$CountsRow">
-    WITH <include refid="selectedGoals"/>
-    SELECT m.goal_id, sum(m.status = 'ACHIEVED'), count(*)
-    FROM milestone m JOIN selected s ON s.goal_id = m.goal_id WHERE m.status != 'CANCELLED' GROUP BY m.goal_id
-  </select>
-  <select id="investment" resultType="com.planloom.goal.mapper.GoalMapper$InvestmentRow">
-    WITH <include refid="selectedGoals"/>
-    SELECT a.goal_id, sum(e.ended_at - e.started_at) / 1000,
-      sum(CASE WHEN e.business_date >= #{monthStart} AND e.business_date &lt; #{nextMonth}
-        THEN e.ended_at - e.started_at END) / 1000
-    FROM execution_segment_goal a JOIN selected s ON s.goal_id = a.goal_id
-    JOIN execution_segment e ON e.id = a.execution_segment_id
-    WHERE e.ended_at IS NOT NULL AND e.voided_at IS NULL GROUP BY a.goal_id
-  </select>
-  <select id="pendingGoalIds" resultType="long">
-    WITH <include refid="selectedGoals"/>
-    SELECT s.goal_id FROM selected s WHERE EXISTS (
-      SELECT 1 FROM pending_change p WHERE p.status = 'PENDING' AND
-        ((p.target_type = 'GOAL' AND p.target_id = s.goal_id)
-          OR (p.target_type = 'MILESTONE' AND p.target_id IN (SELECT id FROM milestone WHERE goal_id = s.goal_id)))
-    )
-  </select>
-  <select id="milestoneTaskCounts" resultType="com.planloom.goal.mapper.GoalMapper$MilestoneTaskCount">
-    WITH RECURSIVE selected(goal_id) AS (VALUES (#{goalId})),
-    descendants(goal_id, milestone_id, task_id) AS (
-      <include refid="taskTree"/>
-      <if test="milestoneId != null">WHERE l.milestone_id = #{milestoneId}</if>
-      <include refid="descendantTasks"/>
-    )
-    SELECT d.milestone_id, count(DISTINCT d.task_id) FROM descendants d JOIN task t ON t.id = d.task_id
-    WHERE d.milestone_id IS NOT NULL AND t.status != 'CANCELLED' GROUP BY d.milestone_id
-  </select>
   <select id="list" resultType="com.planloom.goal.model.entity.Goal">
     SELECT <include refid="goalColumns"/> FROM goal
     <where>
-      deleted_at IS NULL
       <if test="!filters.includeArchived">AND archived_at IS NULL</if>
-      <if test="!filters.statuses.isEmpty()">
-        AND status IN <foreach collection="filters.statuses" item="status" open="(" close=")" separator=",">#{status}</foreach>
-      </if>
       <if test="!filters.priorities.isEmpty()">
         AND priority IN <foreach collection="filters.priorities" item="priority" open="(" close=")" separator=",">#{priority}</foreach>
       </if>
@@ -317,14 +72,5 @@
       </if>
     </where>
     ORDER BY id
-  </select>
-  <select id="statusChangedAt" resultType="long">
-    SELECT o.occurred_at FROM operation_record o JOIN field_revision f ON f.operation_id = o.id
-    WHERE f.entity_type = 'GOAL' AND f.entity_id = #{goalId} AND f.field_name = 'status' AND f.entity_version > 0
-    ORDER BY f.entity_version DESC, f.id DESC LIMIT 1
-  </select>
-  <select id="creationMappings" resultType="string">
-    SELECT new_value FROM field_revision
-    WHERE operation_id = #{operationId} AND entity_type = 'GOAL' AND field_name = 'creationMappings'
   </select>
 </mapper>

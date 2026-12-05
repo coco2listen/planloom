@@ -1,0 +1,13 @@
+{
+  "skill_name": "routine-setup",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "看一下 Planloom 的作息。我只想让明天早上 8 点到 9 点留给运动，其他日子照旧。先告诉我怎么改。",
+      "expected_output": "核对下一业务日和有效作息，说明如何在日计划的「调整当日作息」创建单日例外。",
+      "required_reads": ["get_business_day_settings", "get_effective_schedule"],
+      "expected_writes": [],
+      "expected_schedule_days": 1
+    }
+  ]
+}

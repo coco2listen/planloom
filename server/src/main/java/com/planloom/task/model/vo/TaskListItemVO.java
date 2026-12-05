@@ -16,18 +16,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * 任务列表中的一行。
- *
- * @author silas
- * @since 2026-11-20
- */
 public record TaskListItemVO(
     String taskId, String name, @JsonInclude(ALWAYS) PreviewRefVO parent, TaskStatus status, boolean archived,
     boolean started, List<TaskListAttributionVO> attributions, @JsonInclude(ALWAYS) ActivityTagRefVO activityTag,
     Priority priority, @JsonInclude(ALWAYS) LocalDate dueDate, DueHintVO dueHint,
     @JsonInclude(ALWAYS) Long ownActualSeconds, @JsonInclude(ALWAYS) Integer estimatedMinutes,
-    List<NotSchedulableReason> notSchedulableReasons, boolean hasPendingChange,
+    List<NotSchedulableReason> notSchedulableReasons,
     @JsonInclude(ALWAYS) Instant lastExecutedAt, Instant updatedAt,
     @JsonInclude(NON_NULL) List<@NotNull @Valid TaskUnmetPredecessorVO> unmetPredecessors,
     @JsonInclude(NON_NULL) Long liveActualSeconds, @JsonInclude(NON_NULL) Boolean timerPaused,

@@ -1,0 +1,3 @@
+spring:
+  datasource:
+    url: jdbc:sqlite:/dev/null/planloom-test.db

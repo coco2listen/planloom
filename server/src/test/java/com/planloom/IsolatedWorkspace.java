@@ -10,21 +10,26 @@ import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import com.zaxxer.hikari.HikariDataSource;
 import com.zaxxer.hikari.HikariPoolMXBean;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteDataSource;
 
-/**
- * 为依赖历史时间窗口的测试配置隔离数据库的初始日界。
- *
- * @author silas
- * @since 2026-11-21
- */
 public final class IsolatedWorkspace {
     private IsolatedWorkspace() {}
 
-    /**
-     * 持有业务连接时等待后续并发请求进入同一连接池。
-     *
-     * @param source 业务数据源
-     */
+    public static void configure(DynamicPropertyRegistry properties, Path home) {
+        properties.add("PLANLOOM_HOME", home::toString);
+        properties.add("spring.datasource.url", () -> "jdbc:sqlite:" + home.resolve("Planloom/planloom.db"));
+    }
+
+    public static SQLiteDataSource sqlite(Path file) {
+        SQLiteConfig config = new SQLiteConfig();
+        config.enforceForeignKeys(true);
+        SQLiteDataSource source = new SQLiteDataSource(config);
+        source.setUrl("jdbc:sqlite:" + file);
+        return source;
+    }
+
     public static void awaitWaitingConnection(DataSource source) {
         try {
             HikariPoolMXBean pool = source.unwrap(HikariDataSource.class).getHikariPoolMXBean();
@@ -43,14 +48,6 @@ public final class IsolatedWorkspace {
         }
     }
 
-    /**
-     * 在支持历史活动的测试规划空间中换用指定时区和日界。
-     *
-     * @param workspace 自动建库后的测试目录
-     * @param zone 时区
-     * @param boundary 日界
-     * @throws SQLException SQLite 写入失败
-     */
     public static void setInitialBoundary(Path workspace, String zone, String boundary) throws SQLException {
         Path database = workspace.resolve("planloom.db");
         if (!Files.isRegularFile(database)) {

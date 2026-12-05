@@ -24,33 +24,30 @@ export function GoalTasks({ goalId }: { goalId: string }) {
     void query.invalidateQueries({ queryKey: goalDetailKey(goalId) });
   };
   const items = tasks.data?.items ?? [];
-  const distinctTasks = new Map(items.map(item => [item.taskId, item]));
 
   return <section className="goal-task-section ui-theme min-w-0" aria-labelledby="goal-tasks-heading">
     <h2 id="goal-tasks-heading">关联任务</h2>
     {tasks.isPending ? <GoalTasksLoading />
       : tasks.isError ? <div className="goal-task-message grid justify-items-start gap-2 text-sm" role="alert">
         <div className="grid gap-1">
-          <p className="font-medium">尚未核实关联任务</p>
+          <p className="font-medium">无法读取关联任务</p>
           <p className="text-muted-foreground">{tasks.error.message}</p>
         </div>
         <Button variant="outline" size="sm" type="button" disabled={tasks.isFetching}
           onClick={retry}>重新读取</Button>
-      </div> : distinctTasks.size === 0 ? <div className="goal-task-message grid justify-items-start gap-2 text-sm">
+      </div> : items.length === 0 ? <div className="goal-task-message grid justify-items-start gap-2 text-sm">
         <p className="text-muted-foreground" role="status">暂无关联任务</p>
         <Button variant="outline" size="sm" asChild>
           <Link to="/tasks" search={search}>查看任务页</Link>
         </Button>
       </div> : <ul className="goal-task-cards" role="list">
-        {Array.from(distinctTasks.values(), task => <GoalTaskRow key={task.taskId} task={task} goalId={goalId} />)}
+        {items.map(task => <GoalTaskRow key={task.taskId} task={task} />)}
       </ul>}
   </section>;
 }
 
-function GoalTaskRow({ task, goalId }: { task: TaskListItem; goalId: string }) {
-  const attribution = task.attributions.find(item => item.goal.id === goalId);
-  const phase = attribution?.phase;
-  const milestone = attribution?.milestone;
+function GoalTaskRow({ task }: { task: TaskListItem }) {
+  const phase = task.attributions[0]?.phase;
   const blockers = task.unmetPredecessors ?? [];
   const StatusIcon = statusIcons[task.status];
 
@@ -62,10 +59,7 @@ function GoalTaskRow({ task, goalId }: { task: TaskListItem; goalId: string }) {
       <Link className="goal-task-link" to="/tasks/$taskId" params={{ taskId: task.taskId }}>{task.name}</Link>
       {task.archived && <span className="goal-task-archived">已归档</span>}
     </div>
-    {(phase || milestone) && <p className="goal-task-attribution">
-      {phase && <span>阶段：{phase.name}</span>}
-      {milestone && <span>里程碑：{milestone.name}</span>}
-    </p>}
+    {phase && <p className="goal-task-attribution">阶段：{phase.name}</p>}
     {blockers.length > 0 && <details className="goal-task-blockers">
       <summary>
         <TaskDependencyLockIcon />

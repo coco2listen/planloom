@@ -3,13 +3,16 @@ package com.planloom.goal.service.impl;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalAttributionMapper;
-import com.planloom.goal.service.GoalAttributionService.GoalRow;
-import com.planloom.goal.service.GoalAttributionService.MilestoneRow;
-import com.planloom.goal.service.GoalAttributionService.PhaseRow;
+import com.planloom.goal.mapper.GoalAttributionMapper.GoalRecord;
+import com.planloom.goal.mapper.GoalAttributionMapper.PhaseRecord;
+import com.planloom.goal.mapper.GoalMapper.PhaseTaskCount;
+import com.planloom.goal.model.entity.Goal.Status;
+import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.service.GoalAttributionService;
+import com.planloom.goal.service.GoalChangeSupport;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -17,47 +20,63 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 读取任务归属需要的路线情况。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class GoalAttributionServiceImpl implements GoalAttributionService {
     private final GoalAttributionMapper mapper;
+    private final GoalChangeSupport support;
 
     @Override
-    public References references(Set<Long> goals, Set<Long> phases, Set<Long> milestones) {
-        Map<Long, MilestoneRow> foundMilestones = milestones.isEmpty() ? Map.of()
-            : mapper.milestones(milestones.toString()).stream()
-                .collect(Collectors.toMap(MilestoneRow::id, Function.identity()));
-        Set<Long> phaseIds = new HashSet<>(phases);
-        foundMilestones.values().stream().map(MilestoneRow::phaseId).filter(Objects::nonNull).forEach(phaseIds::add);
-        Map<Long, PhaseRow> foundPhases = phaseIds.isEmpty() ? Map.of() : mapper.phases(phaseIds.toString()).stream()
+    public References references(Set<Long> goals, Set<Long> phases) {
+        List<PhaseRecord> requestedPhases = phases.isEmpty() ? List.of() : mapper.phases(phases.toString());
+        List<GoalRecord> requestedGoals = goals.isEmpty() ? List.of() : mapper.goals(goals.toString());
+        List<PhaseRecord> goalPhases = requestedGoals.isEmpty()
+            ? List.of() : mapper.phasesByGoalIds(goals.toString());
+        Set<Long> countIds = new HashSet<>();
+        requestedPhases.forEach(row -> countIds.add(row.id()));
+        goalPhases.forEach(row -> countIds.add(row.id()));
+        Map<Long, PhaseTaskCount> counts = support.phaseTaskCounts(countIds);
+
+        Map<Long, PhaseRow> foundPhases = requestedPhases.stream()
+            .map(row -> new PhaseRow(row.id(), row.goalId(), row.name(), phaseStatus(row, counts.get(row.id()))))
             .collect(Collectors.toMap(PhaseRow::id, Function.identity()));
-        Map<Long, GoalRow> foundGoals = goals.isEmpty() ? Map.of() : mapper.goals(goals.toString()).stream()
+        Map<Long, List<PhaseRecord>> phasesByGoal = goalPhases.stream()
+            .collect(Collectors.groupingBy(PhaseRecord::goalId));
+        Map<Long, GoalRow> foundGoals = requestedGoals.stream()
+            .map(row -> new GoalRow(row.id(), row.name(),
+                goalStatus(row, phasesByGoal.getOrDefault(row.id(), List.of()), counts), row.archivedAt()))
             .collect(Collectors.toMap(GoalRow::id, Function.identity()));
-        return new References(foundGoals, foundPhases, foundMilestones);
+        return new References(foundGoals, foundPhases);
     }
 
     @Override
     public Map<Long, PreviewRefVO> previewReferences(Set<Long> ids) {
-        Map<Long, PreviewRefVO> refs = references(ids, Set.of(), Set.of()).goals().values().stream()
-            .collect(Collectors.toMap(GoalRow::id,
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return mapper.goals(ids.toString()).stream()
+            .collect(Collectors.toMap(GoalRecord::id,
                 row -> new PreviewRefVO(RefTargetType.GOAL, Long.toString(row.id()), row.name(), false)));
-        Set<Long> missing = new HashSet<>(ids);
-        missing.removeAll(refs.keySet());
-        if (!missing.isEmpty()) {
-            for (Long id : mapper.deletedGoals(missing.toString())) {
-                refs.put(id, new PreviewRefVO(RefTargetType.GOAL, id.toString(), null, true));
-            }
+    }
+
+    private static Phase.Status phaseStatus(PhaseRecord row, PhaseTaskCount count) {
+        return row.status() != Phase.Status.CANCELLED && count != null && count.total() > 0
+            && count.done() == count.total() ? Phase.Status.COMPLETED : row.status();
+    }
+
+    private static Status goalStatus(GoalRecord row, List<PhaseRecord> phases, Map<Long, PhaseTaskCount> counts) {
+        if (row.status() != Status.ACTIVE) {
+            return row.status();
         }
-        if (refs.size() != ids.size()) {
-            throw new IllegalStateException("未找到提议引用的目标或删除记录");
+        List<PhaseRecord> activePhases = phases.stream()
+            .filter(phase -> phase.status() != Phase.Status.CANCELLED)
+            .toList();
+        if (activePhases.isEmpty()) {
+            return row.status();
         }
-        return refs;
+        boolean completed = activePhases.stream()
+            .allMatch(phase -> phaseStatus(phase, counts.get(phase.id())) == Phase.Status.COMPLETED);
+        return completed ? Status.COMPLETED : row.status();
     }
 }

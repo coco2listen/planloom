@@ -6,7 +6,7 @@ import type { DayFields } from '../../dayplan/components/DayDialog';
 import type { ReviewPassCarrier } from '../../repetition/api/review-sequences';
 import type { ReviewRoundVO, TaskRefVO } from '../../dayplan/types/dayplan';
 import type { TaskCompletionPreview } from '../../task/types/task';
-import { previewTaskCompletion, readTaskDetail } from '../../task/api/tasks';
+import { previewTaskCompletion } from '../../task/api/tasks';
 
 export type CompletionBasis = { baseVersion: number; impact: TaskCompletionPreview };
 
@@ -30,8 +30,7 @@ export function TimelineResultFields({ task, review, reviewTaskId, reviewCarrier
     refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
       const taskId = task!.taskId;
-      const { version } = (await readTaskDetail(taskId, signal)).task;
-      return { version, impact: await previewTaskCompletion(taskId, version, signal) };
+      return { version: 0, impact: await previewTaskCompletion(taskId, signal) };
     },
   });
   return <div className="day-result-fields">
@@ -42,7 +41,7 @@ export function TimelineResultFields({ task, review, reviewTaskId, reviewCarrier
       <label><input type="radio" value="INCOMPLETE" {...register('executionResult', { onChange: () => setCompletion(undefined) })} />本次未完成</label>
     </fieldset>
     {requiresReview && !confirmReview && <p className="muted">本轮复习当前无法确认达标。</p>}
-    {completed && confirmReview && review && reviewTaskId && reviewCarrier &&
+    {completed && confirmReview && review && reviewCarrier &&
       <ReviewPassFields review={review} taskId={reviewTaskId} carrier={reviewCarrier} stopRunningSegmentId={stopRunningSegmentId} />}
     {completed && task && <fieldset>
       <label><input type="checkbox" disabled={!preview.data}

@@ -32,63 +32,30 @@ import tools.jackson.databind.DatabindException;
 import tools.jackson.databind.exc.InvalidNullException;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
-/**
- * 将业务、请求绑定和持久化异常转换为统一的 RFC 9457 错误响应。
- *
- * @author silas
- * @since 2026-11-20
- */
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
-    /** SQLite 主结果码占扩展结果码的低八位。 */
     private static final int SQLITE_PRIMARY_CODE_MASK = 0xff;
-    /** 数据库按业务日期检查执行段起始时的触发器错误。 */
     private static final String SEGMENT_OUTSIDE_BUSINESS_DAY = "(SEGMENT_OUTSIDE_BUSINESS_DAY)";
-    /** 数据库拒绝写入已作废活动的执行段时的触发器错误。 */
     private static final String ACTIVITY_VOIDED = "(ACTIVITY_VOIDED)";
-    /** 数据库拒绝重叠执行段时的触发器错误。 */
     private static final String SEGMENT_OVERLAP = "(SEGMENT_OVERLAP)";
-    /** 数据库拒绝重复发布正式计划时的触发器错误。 */
     private static final String PLAN_ALREADY_PUBLISHED = "(PLAN_ALREADY_PUBLISHED)";
-    /** 数据库拒绝同名启用活动标签时的唯一约束错误。 */
     private static final String ACTIVITY_TAG_NAME_CONSTRAINT = "(UNIQUE constraint failed: activity_tag.name)";
 
-    /** 待确认变更的主目标唯一约束。 */
-    private static final String PENDING_CHANGE_UNIQUE =
-        "(UNIQUE constraint failed: pending_change.target_type, pending_change.target_id)";
-    /** 任务归属区间在同一目标下不可重叠。 */
     private static final String ATTRIBUTION_PERIOD_OVERLAP = "(ATTRIBUTION_PERIOD_OVERLAP)";
-    /** 历史归属更正的首尾日期有序约束。 */
     private static final String ATTRIBUTION_CORRECTION_DATE_RANGE = "(CHECK constraint failed: date_to >= date_from)";
-    /** 阶段先后关系不可自指。 */
     private static final String PHASE_SELF_EDGE =
         "(CHECK constraint failed: predecessor_phase_id <> successor_phase_id)";
-    /** 任务依赖不可自指。 */
     private static final String TASK_DEPENDENCY_SELF_EDGE = "(CHECK constraint failed: task_id <> depends_on_task_id)";
-    /** 任务父子关系不可自指。 */
     private static final String TASK_PARENT_SELF_EDGE =
         "(CHECK constraint failed: parent_id IS NULL OR parent_id <> id)";
-    /** 决策依赖不可自指。 */
     private static final String DECISION_SELF_EDGE = "(CHECK constraint failed: decision_id <> depends_on_decision_id)";
 
-    /**
-     * 直接返回业务异常携带的状态与错误详情。
-     *
-     * @param e 业务操作抛出的异常
-     * @return 带真实 HTTP 状态的错误响应
-     */
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<Problem> business(BusinessException e) {
         return Problems.response(e.problem());
     }
 
-    /**
-     * 将请求体的字段校验失败转换为字段错误列表。
-     *
-     * @param e 请求体参数的校验异常
-     * @return 带字段错误详情的校验失败响应
-     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<Problem> invalid(MethodArgumentNotValidException e) {
         List<FieldError> errors = e.getBindingResult().getFieldErrors().stream()
@@ -96,15 +63,8 @@ public class GlobalExceptionHandler {
         return Problems.response(Problems.validation(errors));
     }
 
-    /**
-     * 区分未知字段、禁止的 null 和其他 JSON 解析失败。
-     *
-     * @param e 无法读取 HTTP 请求体的异常
-     * @return 字段校验失败或请求体格式错误的响应
-     */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<Problem> unreadable(HttpMessageNotReadableException e) {
-        // 未知字段与不可清除字段收到 null 属于校验失败，其余 JSON 问题属于格式错误
         if (e.getCause() instanceof UnrecognizedPropertyException u) {
             return Problems.response(Problems.validation(List.of(new FieldError(u.getPropertyName(), "不允许的字段"))));
         }
@@ -114,12 +74,6 @@ public class GlobalExceptionHandler {
         return Problems.response(Problems.of(HttpStatus.BAD_REQUEST, ProblemCode.MALFORMED_REQUEST, "请求体不是合法的 JSON"));
     }
 
-    /**
-     * 处理请求头缺失、参数类型不符或方法参数校验失败。
-     *
-     * @param e 参数绑定或校验异常
-     * @return 带可定位字段名的校验失败响应
-     */
     @ExceptionHandler({ServletRequestBindingException.class, HandlerMethodValidationException.class,
         MethodArgumentTypeMismatchException.class, ConstraintViolationException.class})
     ResponseEntity<Problem> invalidRequest(Exception e) {
@@ -156,11 +110,6 @@ public class GlobalExceptionHandler {
         return Objects.requireNonNullElse(parameter.getParameterName(), "request");
     }
 
-    /**
-     * 将不存在的控制器路由或资源映射为统一的 404 错误。
-     *
-     * @return 未找到操作的错误响应
-     */
     @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
     ResponseEntity<Problem> missingRoute() {
         return Problems.response(Problems.of(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到该操作"));
@@ -180,13 +129,6 @@ public class GlobalExceptionHandler {
                 "该操作不支持此请求体的媒体类型", "媒体类型不受支持"));
     }
 
-    /**
-     * 沿异常链查找业务异常及可识别的 SQLite 错误，其余错误返回通用详情。
-     *
-     * @param e 未由专门处理器接管的异常
-     * @param request 当前 HTTP 请求，用于记录匹配的路由模板
-     * @return 与识别到的原因匹配的错误响应
-     */
     @ExceptionHandler(Exception.class)
     ResponseEntity<Problem> unexpected(Exception e, HttpServletRequest request) {
         Throwable root = e;
@@ -202,7 +144,6 @@ public class GlobalExceptionHandler {
                 }
             }
         }
-        // 只记录路由模板和代码位置，排除异常消息、请求值和数据库内容。
         StackTraceElement[] stack = root.getStackTrace();
         log.error("业务请求失败，方法={}，路由={}，异常={}，根原因={}，位置={}",
             request.getMethod(), request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE),
@@ -235,9 +176,6 @@ public class GlobalExceptionHandler {
         }
         if (message.endsWith(ACTIVITY_TAG_NAME_CONSTRAINT)) {
             return conflict(ProblemCode.ACTIVITY_TAG_NAME_TAKEN);
-        }
-        if (message.endsWith(PENDING_CHANGE_UNIQUE)) {
-            return conflict(ProblemCode.PENDING_CHANGE_EXISTS);
         }
         if (message.endsWith(ATTRIBUTION_PERIOD_OVERLAP)
             || message.endsWith("(UNIQUE constraint failed: task_goal_period.task_id, task_goal_period.goal_id)")

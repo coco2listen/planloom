@@ -10,7 +10,6 @@ const sessionKey = 'planloom.break-timer';
 const duration = 10 * 60_000;
 
 function previousRound(): BreakRound | null {
-  // 重新载入或同一标签页直接导航时接续；Chromium 恢复退出前的会话属于历史遍历。
   const navigation = window.navigation.activation?.navigationType;
   if (navigation === 'traverse') return null;
   const [end, key] = (sessionStorage.getItem(sessionKey) ?? '').split('.');
@@ -106,7 +105,6 @@ export function BreakTimer({ date, disabled, openForm }: {
     setChecking(true);
     setReadError('');
     try {
-      // 其他日期或标签页也能开始任务计时，点击时读回全局正在计时的时段。
       const { runningTimer } = (await getDayPlan(date, controller.signal)).data.data;
       if (controller.signal.aborted) return;
       if (runningTimer) {

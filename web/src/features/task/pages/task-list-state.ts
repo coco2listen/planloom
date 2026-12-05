@@ -22,7 +22,6 @@ export function rememberTaskListView(view: TaskListView) {
   try {
     sessionStorage.setItem(key, JSON.stringify(view));
   } catch {
-    // 禁止会话存储时，详情仍可通过路由来源返回筛选后的列表。
   }
 }
 

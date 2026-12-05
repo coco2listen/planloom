@@ -1,416 +1,81 @@
 package com.planloom.task.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.planloom.execution.model.entity.ExecutionSegment;
-import com.planloom.execution.model.entity.PlanItemExecution;
-import com.planloom.execution.model.entity.QuickFeedback;
-import com.planloom.execution.model.enums.DispositionKind;
-import com.planloom.execution.model.enums.ExecutionStatus;
-import com.planloom.execution.model.enums.SegmentOwnerType;
 import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.entity.TaskDependency;
 import com.planloom.task.model.enums.TaskStatus;
-import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
-/**
- * 任务的持久化读写。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Mapper
 public interface TaskMapper extends BaseMapper<Task> {
-    /**
-     * 读取当前对象，软删除后仍可用原始读取解析历史。
-     *
-     * @param id 对象标识
-     * @return 未删除的对象，缺失或已删除时为空
-     */
-    default Task selectActiveById(long id) {
-        Task row = selectById(id);
-        return row == null || row.deletedAt() != null ? null : row;
+    @Select("""
+        SELECT task.id AS task_id, phase.goal_id, phase.id AS phase_id
+        FROM task JOIN phase ON phase.id = task.phase_id
+        WHERE task.id IN (SELECT value FROM json_each(#{ids}))
+        """)
+    List<Assignment> assignments(String ids);
+
+    @Select("""
+        SELECT task.id AS task_id, phase.goal_id, phase.id AS phase_id
+        FROM task JOIN phase ON phase.id = task.phase_id
+        WHERE phase.goal_id IN (SELECT value FROM json_each(#{ids})) AND task.status = 'TODO'
+        ORDER BY task.id
+        """)
+    List<Assignment> todoAssignments(String ids);
+
+    record Assignment(long taskId, long goalId, long phaseId) {
     }
 
-    /**
-     * 从根任务沿父子关系读取各任务的根标识和祖先阻断状态。
-     *
-     * @return 一条任务对应一条层级记录
-     */
+    @Select("SELECT id, name FROM task WHERE id = #{id}")
+    TaskReferenceRow reference(long id);
+
+    @Select("SELECT id, name FROM task WHERE parent_id = #{id} ORDER BY id")
+    List<TaskReferenceRow> children(long id);
+
+    @Select("""
+        <script>
+        SELECT id, name FROM task WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </script>
+        """)
+    List<TaskReferenceRow> names(@Param("ids") Set<Long> ids);
+
+    default Task selectActiveById(long id) {
+        return selectById(id);
+    }
+
     List<HierarchyRow> hierarchy();
 
-    /**
-     * 从指定归属的根任务向下读取生命周期预览所需的待办任务。
-     *
-     * @param goalId 归属目标
-     * @param milestoneId 若有值则限定里程碑
-     * @return 具有指定归属范围的待办任务和祖先状态
-     */
-    List<LifecycleTaskRow> lifecycleTasks(@Param("goalId") long goalId, @Param("milestoneId") Long milestoneId);
-
-    /**
-     * 批量读取所选任务的直接前置。
-     *
-     * @param ids 任务标识 JSON 列表
-     * @return 当前前置关系与实际状态
-     */
     List<PlanPredecessorRow> planPredecessors(String ids);
 
-    /**
-     * 批量读取所选任务的最近一次状态修订。
-     *
-     * @param ids 任务标识 JSON 列表
-     * @return 有状态修订的任务及修订时刻
-     */
-    List<StatusChangeRow> planStatusChanges(String ids);
-
-    /**
-     * 输入任务及其直接前置的读取行。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     record PlanPredecessorRow(long taskId, long id, String name, TaskStatus status) {
     }
 
-    /**
-     * 任务的最近一次状态修订时刻。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     record StatusChangeRow(long taskId, long occurredAt) {
     }
 
-    /**
-     * 统计带引用的任务是否都已存在。
-     *
-     * @param ids 任务标识 JSON 列表
-     * @return 已存在的任务数
-     */
     long countReferences(String ids);
 
-    /**
-     * 批量读取计划内的有效执行时段。
-     *
-     * @param taskIds 任务标识 JSON 数组
-     * @return 按任务汇总的本身投入与开始事实
-     */
-    List<ExecutionRow> plannedSegments(String taskIds);
-
-    /**
-     * 批量读取计划外的有效执行时段。
-     *
-     * @param taskIds 任务标识 JSON 数组
-     * @return 按任务汇总的本身投入与开始事实
-     */
-    List<ExecutionRow> unplannedSegments(String taskIds);
-
-    /**
-     * 批量读取当天最后一个计时操作为暂停的计划项。
-     *
-     * @param taskIds 任务标识 JSON 数组
-     * @param date 业务日期
-     * @return 计划项与任务的对应关系
-     */
-    List<PausedPlanItemRow> pausedPlanItems(String taskIds, String date);
-
-    /**
-     * 批量读取当天最后一个计时操作为暂停的有效计划外活动的任务。
-     *
-     * @param taskIds 任务标识 JSON 数组
-     * @param date 业务日期
-     * @return 任务标识
-     */
-    List<Long> pausedUnplannedTasks(String taskIds, String date);
-
-    /**
-     * 批量读取正式计划项产生的开始事实。
-     *
-     * @param taskIds 任务标识 JSON 数组
-     * @return 按任务汇总的开始事实
-     */
-    List<ExecutionRow> plannedStates(String taskIds);
-
-    /**
-     * 读取任务最近一次状态修订的时刻。
-     *
-     * @param taskId 任务标识
-     * @return 修改时刻，无修订时为空
-     */
-    Long statusChangedAt(long taskId);
-
-    /**
-     * 读取标记为待确认变更主目标的任务。
-     *
-     * @return 任务标识列表
-     */
-    List<Long> pendingTaskIds();
-
-    /**
-     * 批量读取指定任务的后代，含本身。
-     *
-     * @param taskId 子树根标识
-     * @return 子树中的任务
-     */
     List<Task> subtree(long taskId);
 
-    /**
-     * 从指定任务的子任务向下读取尚未受中间祖先阻断的待办后代。
-     *
-     * @param taskId 任务标识
-     * @return 按标识排序的待办后代
-     */
-    List<TaskReferenceRow> todoDescendantsWithoutBlockedBranch(long taskId);
-
-    /**
-     * 任务标识及当前名称。
-     *
-     * @author silas
-     * @since 2026-12-03
-     */
     record TaskReferenceRow(long id, String name) {
     }
 
-    /**
-     * 批量读取多个根任务及其现存后代。
-     *
-     * @param rootIds JSON 数组形式的根任务标识
-     * @return 按根任务及后代标识排序的任务
-     */
-    List<RootedTask> rootedTasks(String rootIds);
+    List<DependencyRow> related(long taskId);
 
-    /**
-     * 删除影响中的根任务及后代。
-     *
-     * @author silas
-     * @since 2026-11-25
-     */
-    record RootedTask(long rootId, long id, String name, long version) {
-    }
-
-    /**
-     * 批量读取一项任务的全部直接前置与后续。
-     *
-     * @param taskId 任务标识
-     * @param includeDeleted 是否包含受永久删除外键约束保护的软删除关系
-     * @return 关系与当前目标状态
-     */
-    List<DependencyRow> related(@Param("taskId") long taskId, @Param("includeDeleted") boolean includeDeleted);
-
-    /**
-     * 批量读取由范围以外的任务指向范围内任务的强制依赖，以同时定位前置任务和后续任务。
-     *
-     * @param taskIds JSON 数组形式的范围内任务标识
-     * @return 按前置任务、后续任务标识排序的依赖
-     */
-    List<IncomingDependency> incomingDependencies(String taskIds);
-
-    /**
-     * 读取指定任务当前持有的直接依赖边。
-     *
-     * @param taskId 任务标识
-     * @return 按前置任务标识排序的依赖
-     */
     List<TaskDependency> dependencies(long taskId);
 
-    /**
-     * 读取自身、父任务及所有祖先，由近及远。
-     *
-     * @param taskId 任务标识
-     * @return 自身与全部祖先
-     */
     List<Task> ancestors(long taskId);
 
-    /**
-     * 查询删除任务前需保留的父子和依赖关系。
-     *
-     * @param taskId 任务标识
-     * @return 是否存在对应的保留事实
-     */
-    boolean hasTaskRelations(long taskId);
-
-    /**
-     * 查询删除任务前需保留的成果证明和复习序列。
-     *
-     * @param taskId 任务标识
-     * @return 是否存在对应的保留事实
-     */
-    boolean hasEvidenceOrReview(long taskId);
-
-    /**
-     * 查询删除任务前需保留的计划外活动或条目处理事实。
-     *
-     * @param taskId 任务标识
-     * @return 是否存在对应的保留事实
-     */
-    boolean hasUnplannedActivityOrItemProcessing(long taskId);
-
-    /**
-     * 判断任务有无待确认变更。
-     *
-     * @param taskId 任务标识
-     * @return 是否存在至少一条待确认变更
-     */
-    boolean hasPendingChange(long taskId);
-
-    /**
-     * 判断指定任务是否已经永久删除。
-     *
-     * @param taskId 任务标识
-     * @return 是否存在整行删除记录
-     */
-    boolean wasDeleted(long taskId);
-
-    /**
-     * 任务树之外的强制依赖关系与来源任务名称。
-     *
-     * @author silas
-     * @since 2026-11-25
-     */
-    record IncomingDependency(long taskId, long dependentId, String dependentName) {
-    }
-
-    /**
-     * 任务直接依赖关系的读取行。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     record DependencyRow(long id, String name, TaskStatus status, boolean predecessor, String unmetReason,
         Long unmetReasonAt) {
     }
 
-    /**
-     * 按最近七个有执行记录的日期批量读取任务本身的条目及全量日期计数。
-     *
-     * @param taskId 任务标识
-     * @return 最近的执行条目，日期倒序
-     */
-    List<PlanSnapshotRow> executionPlanSnapshots(long taskId);
-
-    /**
-     * 按执行计划项批读当前状态。
-     *
-     * @param planIds 计划项标识 JSON 数组
-     * @return 有效计划项的当前执行状态
-     */
-    List<PlanItemExecution> executionPlanStates(String planIds);
-
-    /**
-     * 读取选中任务执行历史的计划外来源。
-     *
-     * @param taskId 任务标识
-     * @return 任务本身未作废的计划外活动
-     */
-    List<ActivityHistoryRow> executionActivityRows(long taskId);
-
-    /**
-     * 读取至少有一段有效时段的计划项。
-     *
-     * @param planIds 计划项标识 JSON 数组
-     * @return 出现在任务执行历史中的计划项标识
-     */
-    List<Long> executionSegmentOwners(String planIds);
-
-    /**
-     * 读取执行条目的当前处置。
-     *
-     * @param planIds 计划项标识 JSON 数组
-     * @param activityIds 计划外活动标识 JSON 数组
-     * @return 各条目的有效处置
-     */
-    List<ExecutionDispositionRow> executionDispositions(@Param("planIds") String planIds,
-        @Param("activityIds") String activityIds);
-
-    /**
-     * 检查哪些计划项具有有效快捷反馈。
-     *
-     * @param planIds 计划项标识 JSON 数组
-     * @return 有有效快捷反馈的计划项标识
-     */
-    List<Long> executionFeedbackOwners(String planIds);
-
-    /** 最近一次正式版本中的任务时间段。 */
-    record PlanSnapshotRow(long id, LocalDate date, long startAt, long endAt, Integer reviewRound) {
-    }
-
-    /** 任务关联的有效计划外活动及记录内容。 */
-    record ActivityHistoryRow(long id, LocalDate date, String name, Integer progress, String position, String issue,
-        String note, Long noteVoidedAt, Integer reviewRound, long updatedAt) {
-    }
-
-    /** 执行条目的有效处置。 */
-    record ExecutionDispositionRow(Long planId, Long activityId, DispositionKind kind, LocalDate notBeforeDate) {
-    }
-
-    /**
-     * 批量读取近期条目的有效执行时段。
-     *
-     * @param planIds 计划项标识的 JSON 数组
-     * @param activityIds 计划外活动标识的 JSON 数组
-     * @return 有效时段，按开始时刻排序
-     */
-    List<ExecutionSegment> recentSegments(@Param("planIds") String planIds, @Param("activityIds") String activityIds);
-
-    /**
-     * 批量读取近期计划项的有效快捷反馈。
-     *
-     * @param planIds 计划项标识的 JSON 数组
-     * @return 各计划项的有效快捷反馈
-     */
-    List<QuickFeedback> recentQuickFeedback(String planIds);
-
-    /**
-     * 执行历史条目、有效时段及当天耗时。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    record RecentExecutionRow(SegmentOwnerType kind, long id, LocalDate businessDate, String title, String zoneId,
-        Long plannedStartAt, Long plannedEndAt, ExecutionStatus executionStatus, Long durationMillis,
-        Integer estimatedProgress, String executionPosition, String issue, String note, boolean noteVoided,
-        Integer reviewRound,
-        Long reviewPassConfirmedAt, DispositionKind disposition, LocalDate notBeforeDate,
-        Long dayMillis, List<ExecutionSegment> segments) {
-    }
-
-    /**
-     * 任务所属根节点和祖先阻断状态。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
     record HierarchyRow(long taskId, long rootId, boolean blockedAncestor) {
     }
 
-    /**
-     * 目标生命周期预览只读取当前待办任务与祖先状态。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    record LifecycleTaskRow(long taskId, long rootId, boolean blockedAncestor, String name) {
-    }
-
-    /**
-     * 同一执行事实来源的任务投入、开始日期和最近执行时刻。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    record ExecutionRow(long taskId, Long durationMillis, LocalDate firstExecutedDate, long lastExecutedAt,
-        Long runningStartedAt) {
-    }
-
-    /**
-     * 暂停计时的计划项与其所属任务。
-     *
-     * @author silas
-     * @since 2026-12-02
-     */
-    record PausedPlanItemRow(long planItemId, long taskId) {
-    }
 }

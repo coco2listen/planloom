@@ -1,8 +1,6 @@
 package com.planloom.setup;
 
-import com.planloom.config.SqliteDataSources;
-import com.planloom.execution.mapper.ExecutionSegmentMapper;
-import com.planloom.execution.model.entity.ExecutionSegment;
+import com.planloom.IsolatedWorkspace;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -13,12 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.apache.ibatis.mapping.Environment;
-import org.apache.ibatis.session.Configuration;
-import org.apache.ibatis.session.SqlSession;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.apache.ibatis.session.SqlSessionFactoryBuilder;
-import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,46 +19,27 @@ import org.sqlite.SQLiteErrorCode;
 import org.sqlite.SQLiteException;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 验证含执行记录的规划空间升级后仍保留计时约束与物化归属。
- *
- * @author silas
- * @since 2026-11-27
- */
 class ExecutionMigrationTest {
-    /** 首个作息例外的夹具标识。 */
     private static final int FIRST_EXCEPTION = 1;
-    /** 第二个作息例外的夹具标识。 */
     private static final int SECOND_EXCEPTION = 2;
-    /** 两个例外共有的初始修订。 */
     private static final int INITIAL_REVISION = 0;
-    /** 首个例外独有的修订。 */
     private static final int FIRST_EXCEPTION_REVISION = 1;
-    /** 第二个例外独有的修订。 */
     private static final int SECOND_EXCEPTION_REVISION = 2;
-    /** 两个例外均未拥有的修订。 */
     private static final int ABSENT_REVISION = 3;
-    /** 时段夹具所在业务日的起点。 */
     private static final int DAY_START = 100;
-    /** 时段夹具所在业务日的终点。 */
     private static final int DAY_END = 200;
-    /** 已结束时段的起点。 */
     private static final int ENDED_START = 110;
-    /** 已结束时段的终点。 */
     private static final int ENDED_END = 120;
-    /** 运行中时段的起点。 */
     private static final int RUNNING_START = 155;
-    /** 从最短时段、邻接、越过运行起点到跨业务日和仍在运行。 */
     private static final List<Integer> SEGMENT_LENGTHS = List.of(1, 2, ENDED_END - ENDED_START,
         RUNNING_START - ENDED_END, RUNNING_START - ENDED_END + 1, DAY_END - DAY_START, DAY_END, 0);
-    /** 覆盖业务日边界及两个有效时段两侧的起点。 */
     private static final List<Integer> SEGMENT_STARTS = List.of(DAY_START, ENDED_START - 1, ENDED_START,
         (ENDED_START + ENDED_END) / 2, ENDED_END - 1, ENDED_END, RUNNING_START - 1, RUNNING_START, RUNNING_START + 1,
         DAY_END - 1);
 
     @Test
     void preservesExistingExceptionSlotsAndEnforcesTheirRevision(@TempDir Path temporary) throws SQLException {
-        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"));
+        SQLiteDataSource source = IsolatedWorkspace.sqlite(temporary.resolve("workspace.db"));
         Flyway.configure().dataSource(source).target("11").load().migrate();
         try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
             sql.executeUpdate("""
@@ -86,7 +59,7 @@ class ExecutionMigrationTest {
                 VALUES (1, 1, 0, 1)
                 """);
         }
-        Flyway.configure().dataSource(source).load().migrate();
+        Flyway.configure().dataSource(source).target("29").load().migrate();
         try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
             List<String> observed = new ArrayList<>();
             observed.add("已有时段: " + rows(sql, """
@@ -117,7 +90,7 @@ class ExecutionMigrationTest {
 
     @Test
     void bindsSlotsToTheOwningExceptionRevisionAcrossMigration(@TempDir Path temporary) throws SQLException {
-        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"));
+        SQLiteDataSource source = IsolatedWorkspace.sqlite(temporary.resolve("workspace.db"));
         Flyway.configure().dataSource(source).target("11").load().migrate();
         try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
             sql.executeUpdate("""
@@ -141,7 +114,7 @@ class ExecutionMigrationTest {
         }
 
         String before = exceptionRevisionObservations(source);
-        Flyway.configure().dataSource(source).load().migrate();
+        Flyway.configure().dataSource(source).target("29").load().migrate();
         String after = exceptionRevisionObservations(source);
         assertThat(before + "\n" + after).isEqualTo("""
             决策数: 32, 差异: [1/0 删除, 1/0 改号, 1/2 新增, 1/2 改归属, 1/3 新增, 1/3 改归属, \
@@ -204,7 +177,7 @@ class ExecutionMigrationTest {
 
     @Test
     void preservesExecutionAndAllowsActualDateToDifferFromPlanDate(@TempDir Path temporary) throws SQLException {
-        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"));
+        SQLiteDataSource source = IsolatedWorkspace.sqlite(temporary.resolve("workspace.db"));
         Flyway.configure().dataSource(source).target("10").load().migrate();
         seed(source);
         Flyway.configure().dataSource(source).target("11").load().migrate();
@@ -272,11 +245,11 @@ class ExecutionMigrationTest {
 
     @Test
     void preservesOverlapDecisionsAcrossExecutionIndexUpgrade(@TempDir Path temporary) throws SQLException {
-        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"));
+        SQLiteDataSource source = IsolatedWorkspace.sqlite(temporary.resolve("workspace.db"));
         Flyway.configure().dataSource(source).target("13").load().migrate();
         seed(source);
         List<String> before = overlapObservations(source);
-        Flyway.configure().dataSource(source).load().migrate();
+        Flyway.configure().dataSource(source).target("29").load().migrate();
         List<String> after = overlapObservations(source);
         List<String> differences = new ArrayList<>();
         for (int i = 0; i < before.size(); i++) {
@@ -342,7 +315,7 @@ class ExecutionMigrationTest {
 
     @Test
     void backfillsRunningDeadlineAndIgnoresEditsToActualRange(@TempDir Path temporary) throws SQLException {
-        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"));
+        SQLiteDataSource source = IsolatedWorkspace.sqlite(temporary.resolve("workspace.db"));
         Flyway.configure().dataSource(source).target("18").load().migrate();
         seed(source);
         try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
@@ -350,37 +323,28 @@ class ExecutionMigrationTest {
                 "UPDATE unplanned_activity SET schedule_start_at = 150, schedule_end_at = 180 WHERE id = 4");
             sql.executeUpdate("INSERT INTO execution_deadline_notice (carrier_key) VALUES ('schedule-4')");
         }
-        Flyway.configure().dataSource(source).load().migrate();
-        Configuration configuration =
-            new Configuration(new Environment("deadline", new JdbcTransactionFactory(), source));
-        configuration.setMapUnderscoreToCamelCase(true);
-        configuration.addMapper(ExecutionSegmentMapper.class);
-        SqlSessionFactory factory = new SqlSessionFactoryBuilder().build(configuration);
-        try (SqlSession session = factory.openSession(true);
-            Statement sql = session.getConnection().createStatement()) {
-            ExecutionSegmentMapper mapper = session.getMapper(ExecutionSegmentMapper.class);
+        Flyway.configure().dataSource(source).target("29").load().migrate();
+        try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
             long deadline = 180;
             List<String> observed = new ArrayList<>();
-            observed.add("提前查询：" + deadlineIds(mapper, deadline - 2, deadline - 1));
-            observed.add("升级时仍运行：" + deadlineIds(mapper, deadline - 1, deadline));
-            observed.add("旧发送去重：" + mapper.claimDeadlineNotice("schedule-4"));
+            observed.add("提前查询：" + deadlineIds(sql, deadline - 2, deadline - 1));
+            observed.add("升级时仍运行：" + deadlineIds(sql, deadline - 1, deadline));
+            observed.add("旧发送去重：" + sql.executeUpdate(
+                "INSERT INTO execution_deadline_notice (carrier_key) VALUES ('schedule-4') ON CONFLICT DO NOTHING"));
             sql.executeUpdate(
                 """
                     UPDATE execution_segment SET ended_at = 170, timer_stopped_at = 181, voided_at = 182, void_source = 'SELF'
                     WHERE id = 7
                     """);
-            session.clearCache();
-            observed.add("到点后停止，实际时间回填并作废：" + deadlineIds(mapper, deadline - 1, deadline));
+            observed.add("到点后停止，实际时间回填并作废：" + deadlineIds(sql, deadline - 1, deadline));
             sql.executeUpdate(
                 """
                     UPDATE execution_segment SET ended_at = 185, timer_stopped_at = 179, voided_at = NULL, void_source = NULL
                     WHERE id = 7
                     """);
-            session.clearCache();
-            observed.add("到点前停止，实际时间补至截止之后：" + deadlineIds(mapper, deadline - 1, deadline));
+            observed.add("到点前停止，实际时间补至截止之后：" + deadlineIds(sql, deadline - 1, deadline));
             sql.executeUpdate("UPDATE execution_segment SET timer_stopped_at = 180 WHERE id = 7");
-            session.clearCache();
-            observed.add("到点时停止：" + deadlineIds(mapper, deadline - 1, deadline));
+            observed.add("到点时停止：" + deadlineIds(sql, deadline - 1, deadline));
             assertThat(String.join("\n", observed)).isEqualTo("""
                 提前查询：[]
                 升级时仍运行：[7]
@@ -391,8 +355,18 @@ class ExecutionMigrationTest {
         }
     }
 
-    private static List<Long> deadlineIds(ExecutionSegmentMapper mapper, long after, long now) {
-        return mapper.dueTimerDeadlines(after, now).stream().map(ExecutionSegment::getId).toList();
+    private static List<Long> deadlineIds(Statement sql, long after, long now) throws SQLException {
+        List<Long> ids = new ArrayList<>();
+        try (ResultSet rows = sql.executeQuery("""
+            SELECT id FROM execution_segment WHERE timer_deadline_at > %s AND timer_deadline_at <= %s
+              AND (timer_stopped_at IS NULL OR timer_stopped_at > timer_deadline_at)
+            ORDER BY id
+            """.formatted(after, now))) {
+            while (rows.next()) {
+                ids.add(rows.getLong(1));
+            }
+        }
+        return ids;
     }
 
     private static void seed(SQLiteDataSource source) throws SQLException {

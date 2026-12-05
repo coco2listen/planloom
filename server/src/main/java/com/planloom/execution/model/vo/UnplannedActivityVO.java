@@ -2,7 +2,6 @@ package com.planloom.execution.model.vo;
 
 import com.planloom.execution.model.enums.ActivityExecutionResult;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.planloom.audit.model.enums.LastChange;
 import com.planloom.common.model.enums.TimeRange;
 import com.planloom.dayplan.model.vo.TaskRefVO;
 import com.planloom.execution.model.enums.UnplannedActivityAction;
@@ -17,12 +16,6 @@ import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * 计划外活动的名称、活动标签、执行记录和操作提示。
- *
- * @author silas
- * @since 2026-11-20
- */
 public record UnplannedActivityVO(
     @NotNull @Valid ActivityTagRefVO activityTag,
     @JsonInclude(JsonInclude.Include.ALWAYS) @Min(0) Integer actualSeconds,
@@ -30,7 +23,6 @@ public record UnplannedActivityVO(
     @NotNull List<@Valid UnplannedActivityBlockedActionVO> blockedActions,
     @NotNull @Valid LocalDate businessDate,
     @Valid DispositionVO disposition,
-    @Valid LastChange dispositionChange,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) List<@Valid PredecessorVO> executionDependencies,
     @JsonInclude(JsonInclude.Include.ALWAYS) @Min(0) @Max(100) Integer estimatedProgress,
     @JsonInclude(JsonInclude.Include.ALWAYS) String executionPosition,
@@ -38,6 +30,7 @@ public record UnplannedActivityVO(
     @NotNull String name,
     @JsonInclude(JsonInclude.Include.NON_NULL) ActivityExecutionResult executionResult,
     @Valid ExecutionNoteVO note,
+    @NotNull List<@Valid QuickFeedbackVO> quickFeedback,
     @Valid ReviewRoundVO review,
     @JsonInclude(JsonInclude.Include.NON_NULL) @Valid TimeRange scheduleTimeRange,
     @NotNull List<@Valid ExecutionSegmentVO> segments,

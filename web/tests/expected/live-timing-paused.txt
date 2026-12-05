@@ -1,5 +1,0 @@
-{
-  "plan": "已用 5 分钟\n已暂停\n计划时段已过",
-  "taskDuration": "已用 5 分钟",
-  "taskBadges": "计时已暂停"
-}

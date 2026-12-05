@@ -72,7 +72,7 @@ async function write<S extends z.ZodType>(url: string, method: 'POST' | 'PATCH' 
   const response = await request<unknown>(url, { method, json });
   const parsed = schema.safeParse(response.data.data);
   if (response.status !== status || response.data.code !== 'SUCCESS' || !parsed.success) {
-    throw new TransportError(true, undefined, true, response.status);
+    throw new TransportError(true);
   }
   return parsed.data;
 }

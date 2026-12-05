@@ -21,6 +21,11 @@
 .stats-scope > svg { flex: none; }
 .stats-scope-options { padding: 6px; width: min(260px, 90vw); max-height: min(60vh, 440px); overflow: auto; }
 .stats-scope-options button { display: block; width: 100%; text-align: start; padding: 6px 8px; border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.stats-scope-options .stats-phase-goal { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stats-phase-goal > svg { flex: none; }
+.stats-phase-goal[data-state=open] > svg { rotate: 180deg; }
+.stats-phase-options { padding-inline-start: 12px; }
+.stats-scope-status { padding: 6px 8px; color: var(--color-muted-foreground); }
 @media (hover: hover) and (pointer: fine) {
   .stats-scope-options button:hover { background: var(--color-accent); color: var(--color-accent-foreground); }
 }
@@ -56,7 +61,7 @@
 .stats-chart .stats-tooltip { display: grid; gap: 3px; min-width: 140px; font-size: var(--text-sm); }
 .stats-loading { min-height: 120px; color: var(--color-muted-foreground); }
 @media (max-width: 800px) {
-  .stats-filter-end { margin-inline-start: 0; flex-wrap: nowrap; }
+  .stats-filter-end { margin-inline-start: 0; }
   .stats-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 0; }
   .stats-kpis > div:nth-child(odd)::before { display: none; }
 }
@@ -73,10 +78,7 @@
 .stats-composition-track span + span { flex: 1; background: var(--stats-outside); }
 .stats-composition .stats-legend { margin: 0; }
 .stats-composition small { margin-inline-start: auto; }
-.stats-overlap { display: flex; align-items: start; gap: 8px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-info-soft); color: var(--color-info-foreground); font-size: var(--text-sm); }
-.stats-overlap svg { flex: none; margin-top: 2px; }
 .stats-trend-plot { position: relative; min-width: 0; height: 204px; }
-/* 缩窄容器后，绘图区约束暂留的旧尺寸，并留出键盘焦点环。 */
 .stats-main-plot, .stats-trend-plot { overflow-x: clip; overflow-clip-margin: 5px; }
 .stats-trend-plot .recharts-wrapper { translate: 0 -1px; }
 .stats-trend-plot .recharts-yAxis .recharts-cartesian-axis-tick-value { translate: -2px; }
@@ -104,7 +106,7 @@
 .stats-page > .stats-kpis { min-height: 92px; }
 .stats-page > .stats-kpis:has(> div:only-child) { min-height: 0; }
 .stats-page .stats-filters { padding-block: 8px; }
-.stats-segmented button[aria-pressed=true] {
+.stats-segmented button:is([aria-pressed=true], [aria-checked=true]) {
   background: var(--color-brand);
   color: var(--color-accent-foreground);
   box-shadow: inset 0 0 0 1px #78618f;
@@ -151,6 +153,7 @@
 @media (max-width: 480px) {
   .stats-page .stats-filters { padding-inline: 12px; gap: 10px; }
   .stats-filter-end { flex-wrap: wrap; gap: 8px; translate: none; }
+  .stats-dimension button { min-width: 0; padding-inline: 8px; }
   .stats-date-controls { gap: 4px; }
   .stats-date-controls:has(.stats-period-state:not(:empty)) { row-gap: 3px; }
   .stats-legend { margin-inline-start: 0; translate: none; gap: 8px; }

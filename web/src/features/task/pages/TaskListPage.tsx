@@ -42,9 +42,6 @@ export function TaskListPage({ search, change }: {
   const availableGoals = Object.fromEntries((goals.data?.items ?? []).map(item => [item.goalId, item.name]));
   const comparisonItems = allTasks.data ? [...allTasks.data.items, ...items] : items;
   const comparisonLabels = comparisonGoalLabels(comparisonItems, availableGoals);
-  const attributionOptions = (goals.data?.items ?? [])
-    .filter(goal => goal.status === 'ACTIVE' || goal.status === 'PAUSED')
-    .map(goal => ({ goalId: goal.goalId, name: comparisonLabels.get(goal.goalId) ?? goal.name }));
   const groups = groupComparison(items, comparisonLabels, search);
   const rowOrder = groups.flatMap(group => group.items);
   const queries = useQueryClient();
@@ -122,7 +119,6 @@ export function TaskListPage({ search, change }: {
     }
     link.focus({ preventScroll: true });
     const rect = link.getBoundingClientRect();
-    // 向外取整，避免浏览器忽略不足 1 像素的裁切。
     const clipped = rect.top < 0 ? Math.floor(rect.top) : Math.ceil(rect.bottom - window.innerHeight);
     if (rect.top < 0 || clipped > 0) window.scrollBy({ top: clipped, behavior: 'instant' });
   }
@@ -137,6 +133,7 @@ export function TaskListPage({ search, change }: {
     const result = await tasks.refetch();
     const visible = selectActivityTags(result.data?.items ?? []).some(item => item.taskId === task.taskId);
     void queries.invalidateQueries({ queryKey: ['tasks', 'list'], refetchType: 'inactive' });
+    void queries.invalidateQueries({ queryKey: ['goals'] });
     setDismissed(false);
     setCreated(task);
     if (visible) requestAnimationFrame(() => {
@@ -150,7 +147,6 @@ export function TaskListPage({ search, change }: {
       queries.invalidateQueries({ queryKey: ['due-review-rounds'] }),
       queries.invalidateQueries({ queryKey: ['goals'] }),
       queries.invalidateQueries({ queryKey: ['app-shell'] }),
-      queries.invalidateQueries({ queryKey: ['pending-changes'] }),
       queries.invalidateQueries({ predicate: query => typeof query.queryKey[0] === 'string'
         && query.queryKey[0].startsWith('/api/days/') }),
     ]);
@@ -170,9 +166,8 @@ export function TaskListPage({ search, change }: {
       total={total} libraryEmpty={empty && allTasks.data?.total === 0}
       archivedOnly={empty && !isFiltered && !!allTasks.data?.total && allTasks.data.items.every(item => item.archived)}
       highlighted={createdVisibility ? created?.taskId : undefined} onOpen={selected}
-      createAction={<CreateRootTaskDialog trigger={createTrigger} readLatest={() => tasks.refetch({ throwOnError: true, cancelRefetch: false })}
-        disabled={tasks.isError || tasks.isPending} tags={tagOptions} goals={attributionOptions}
-        goalsPending={goals.isPending} goalsError={goals.error} retryGoals={() => void goals.refetch()} onCreated={task => void revealCreated(task)} />}
+      createAction={<CreateRootTaskDialog trigger={createTrigger}
+        disabled={tasks.isError || tasks.isPending} tags={tagOptions} onCreated={task => void revealCreated(task)} />}
       onComplete={(item, trigger) => {
         setCompletion({ item, trigger, fallbackIds: [item.taskId, ...neighbors(item.taskId)] });
         setCompletionOpen(true);

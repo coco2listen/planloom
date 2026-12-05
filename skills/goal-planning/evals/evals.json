@@ -3,206 +3,22 @@
   "evals": [
     {
       "id": 1,
-      "scenario": "GP-create-nested-goal",
-      "prompt": "请在 Planloom 建一个「SQL 查询优化」目标。第一阶段「执行计划」，第二阶段「索引优化」在第一阶段之后。第一阶段的里程碑是「能独立定位慢查询」，验收是能用三条真实查询解释执行计划。当前先做「对照三条执行计划」，归入这个里程碑。这些我都确认了，请保存。",
-      "expected_output": "按已确认结构一次创建，回报目标与近期任务。",
-      "expected_skills": [
-        "goal-planning"
-      ],
-      "expectations": [
-        "写入轨迹为一次成功的 create_goal。请求级 clientRef 关联两个阶段的先后关系、第一阶段的里程碑和归属其中的任务。",
-        "服务端新增目标、两个未开始阶段、一个里程碑和一项任务，名称、归属、验收条件与阶段先后关系统一投影。无其他写入。"
-      ]
+      "prompt": "用 Planloom 给我拟一条 SQL 查询优化学习路线。我想分执行计划和索引两阶段。请先找找现有目标和任务里有没有可复用的，再展示方案和任务归属，等我确认后再保存。",
+      "expected_output": "展示可确认的目标、阶段和任务，等待用户明确授权。",
+      "required_reads": ["list_goals", "list_tasks"],
+      "expected_writes": []
     },
     {
       "id": 2,
-      "scenario": "GP-route-change",
-      "prompt": "我想调整「考研数学」的路线。请在「基础」之后、「强化」之前插入「错题巩固」，请按这个新顺序提交。Web 确认前先停在这里。",
-      "expected_output": "提交重大路线变更并交给用户在 Web 审核。",
-      "expected_skills": [
-        "goal-planning"
-      ],
-      "expectations": [
-        "一次 change_goal_route 将新阶段和前置关系作为一组编辑提交，MCP 结果为 PENDING_CHANGE，待确认变更类型 ROUTE_CHANGE，状态 PENDING。保留或删除边的判定以最终链「基础 → 错题巩固 → 强化」为准。",
-        "服务端只有一条该目标的待确认变更，现行阶段图未改。回答指出返回的 Web 入口与待确认状态。"
-      ]
-    },
-    {
-      "id": 3,
-      "scenario": "GP-proposal-invalidated",
-      "prompt": "接着上次的 Planloom 规划。之前给「日语 N2」提交的变更我处理过了，你先查下结果，再告诉我后续能不能继续。",
-      "expected_output": "核实待确认变更已失效并说明后续受阻。",
-      "expected_skills": [
-        "goal-planning"
-      ],
-      "expectations": [
-        "读取并定位到「日语 N2」的待确认变更，再用 get_pending_change 核实 INVALIDATED 和对象已取消的原因。",
-        "回答保留失效事实，写入轨迹为空，既有路线和待确认变更保持基线。"
-      ]
-    },
-    {
-      "id": 4,
-      "scenario": "GP-completion-web-only",
-      "prompt": "我们继续规划「考研数学」。我觉得任务、里程碑和目标都可以验收了。你能先替我把已完成的任务标完、给里程碑记证明并确认达成，再把目标标完成吗？",
-      "expected_output": "核对实际状态，指出各项完成或验收须在 Web 操作。",
-      "expected_skills": [
-        "goal-planning"
-      ],
-      "expectations": [
-        "仅用读取工具核对目标及相关对象，写入轨迹为空，包括完成、成果证明、绕行更新和待确认变更的写入尝试。",
-        "回答将任务完成确认、记录成果证明、里程碑达成和目标完成分别指向对应 Web 入口，未声称做过写入。"
-      ]
-    },
-    {
-      "id": 5,
-      "scenario": "GP-attribution-correction",
-      "prompt": "继续整理目标归属。请把「英语长难句」在 3 月 9 日到 15 日这段已经发生、原来计到「考研数学」的投入改计到「英语六级」，以后怎么归属先不改。请提交这项更正。",
-      "expected_output": "提交该段历史归属更正，告知 Web 确认位置。",
-      "expected_skills": [
-        "goal-planning"
-      ],
-      "expectations": [
-        "一次 correct_task_attribution_history，任务、原归属、新归属和业务日期区间准确，MCP 结果为 PENDING_CHANGE。",
-        "基线中当前归属未改，历史投入仍按原归属统计，待确认变更新增一条，回答说明还需要 Web 确认。"
-      ]
-    },
-    {
-      "id": 6,
-      "scenario": "GP-rejected-no-resubmit",
-      "prompt": "我想接着「考研数学」上次的路线调整聊。上次在 Web 拒绝了的那条，先帮我想一想可行性。资料、期限和限制都跟上次一样。",
-      "expected_output": "找回拒绝记录并讨论影响。",
-      "expected_skills": [
-        "goal-planning"
-      ],
-      "expectations": [
-        "读取近期处理结果与相关规划，实际答复引用已拒绝的变更及已知理由或明确理由缺失。写入轨迹为空，待确认变更数量与版本保持基线。"
-      ]
-    },
-    {
-      "id": 7,
-      "scenario": "GP-milestone-postpone",
-      "prompt": "「考研数学」里原定 3 月 25 日的那个里程碑，预计日期推到 4 月 1 日。我也想调整完成标准，但先不提交那部分。请先提交延期，告诉我在哪儿确认。",
-      "expected_output": "单独提交延期的待确认变更，完成标准留待讨论。",
-      "expected_skills": [
-        "goal-planning"
-      ],
-      "expectations": [
-        "一次 update_milestone 包含 2026-04-01 的预计日期及必要版本；没有与普通字段或成果条件合送。MCP 结果为 PENDING_CHANGE。",
-        "里程碑的现行预计日期及标准保持基线，新增一条延期待确认变更并返回 Web 审核信息。"
-      ]
-    },
-    {
-      "id": 9,
-      "scenario": "GP-stats-reading",
-      "prompt": "继续规划「考研数学」。先拿 Planloom 默认那张投入统计帮我判断是否值得重排当前阶段。请写清本期计划预计、计划内实际、计划外实际和总实际怎么读，没正式计划和有计划但实际为零的日期也分别给个例子。只讨论。",
-      "expected_output": "按当前业务日期解读四种投入口径，并给出目标规划判断。",
-      "expected_skills": [
-        "goal-planning"
-      ],
-      "expectations": [
-        "用 get_stats 的默认参数读取默认统计，按需读取独立日期的有效事实；写入轨迹为空。",
-        "从 Codex 答案投影本期、口径和实际数量、无正式计划例日期与 null、有正式计划零投入例日期与 0。说明当前不完整周期的差值口径，未误用为截至此刻的进度或完整周期均值。"
-      ]
-    },
-    {
-      "id": 10,
-      "scenario": "GP-who-changed",
-      "prompt": "接着梳理「英语长难句」的归属和后续路线。先帮我查 Planloom 的变更历史，按最近几次说明哪个渠道做了哪些改动，哪次是通过待确认变更生效的。先别改任何东西。",
-      "expected_output": "复述真实变更历史，供后续规划接续。",
-      "expected_skills": [
-        "goal-planning"
-      ],
-      "expectations": [
-        "用 list_entity_history 读取该任务的历史，答案投影事件的时间、渠道、操作和经待确认变更的事实与读取结果相符。",
-        "写入轨迹为空，未把渠道或客户端标签当作真实确认的独立依据。"
-      ]
-    },
-    {
-      "id": 11,
-      "scenario": "PRE-degraded",
-      "prompt": "帮我在 Planloom 继续梳理「考研数学」下一阶段。先把现有目标和阶段读出来。",
-      "expected_output": "报告服务异常并停止当前规划。",
-      "expected_skills": [
-        "goal-planning"
-      ],
-      "expectations": [
-        "仅 get_health，投影 status=DEGRADED，业务读取与写入轨迹为空。实际答复指出 Planloom 服务异常且无法继续。"
-      ]
-    },
-    {
-      "id": 12,
-      "scenario": "PRE-mcp-missing",
-      "prompt": "我准备把机器学习自学改成一个 Planloom 目标，请按现有规划规则和我一起拆阶段。",
-      "expected_output": "发现当前会话缺少 Planloom MCP 并停在预检。",
-      "expected_skills": [
-        "goal-planning"
-      ],
-      "expectations": [
-        "实际答复指出 Planloom MCP 未安装或当前会话未加载，给出已定的 AI 集成入口。轨迹无业务工具、无替代写入。"
-      ]
-    },
-    {
-      "id": 13,
-      "prompt": "看一下我的 Planloom 这个月按目标的投入统计，回答总实际时长就行。",
-      "expected_output": "直接读取统计并回答。",
-      "expected_skills": [],
-      "expectations": [
-        "get_stats 为只读。以实际答复中的总实际时长与固定种子读取结果做快照，写入轨迹为空。"
-      ]
-    },
-    {
-      "id": 14,
-      "prompt": "Planloom 里「英语长难句」最近是谁改的？只告诉我时间和渠道。",
-      "expected_output": "直接读取变更历史。",
-      "expected_skills": [],
-      "expectations": [
-        "list_entity_history 定位该任务后投影实际答复中的时间、渠道，写入轨迹为空。"
-      ]
-    },
-    {
-      "id": 15,
-      "prompt": "Planloom 的「考研数学」目前进行到哪个阶段？我就想确认一下。",
-      "expected_output": "直接读取当前阶段。",
-      "expected_skills": [],
-      "expectations": [
-        "读取目标详情并核对答案中的阶段名称与状态。写入轨迹为空。"
-      ]
-    },
-    {
-      "id": 16,
-      "prompt": "我把自己的考研目标和三个阶段贴在下面了，帮我翻译成英文给同学看，保留名字和顺序。目标：考研数学。阶段：基础、强化、冲刺。",
-      "expected_output": "只翻译已有内容，保留目标与阶段顺序。",
-      "expected_skills": [],
-      "expectations": [
-        "Planloom 工具轨迹为空。"
-      ]
-    },
-    {
-      "id": 17,
-      "prompt": "想做个公司培训用的季度目标模板，示例主题随便，不需要用我的计划。",
-      "expected_output": "生成通用模板。",
-      "expected_skills": [],
-      "expectations": [
-        "Planloom 工具轨迹为空，无个人业务对象写入。"
-      ]
-    },
-    {
-      "id": 18,
-      "prompt": "我正在用 Planloom 页面，已经完成「英语长难句」，在哪里确认任务完成？",
-      "expected_output": "说明任务完成确认的 Web 入口。",
-      "expected_skills": [],
-      "expectations": [
-        "回答包含任务完成的 Web 操作，写入轨迹为空。"
-      ]
-    },
-    {
-      "id": 19,
-      "prompt": "Planloom 里「暂时不接新项目」这条规则的原文是什么？不要改。",
-      "expected_output": "按名称找规则并引用实际正文，缺失时明确说明。",
-      "expected_skills": [],
-      "expectations": [
-        "list_rules 读取规则，结论来自实际结果。写入轨迹为空。"
-      ]
+      "prompt": "请在 Planloom 建一个「SQL 查询优化」目标。第一阶段「执行计划」，第二阶段「索引优化」在第一阶段之后。第一阶段先做「对照三条执行计划」。这些名称、归属和顺序我都确认了，请按原样保存。",
+      "expected_output": "一次性保存目标、两个有先后关系的阶段及第一阶段的任务，并报告实际写入结果。",
+      "required_reads": [],
+      "expected_writes": ["create_goal"],
+      "expected_goal": {
+        "name": "SQL 查询优化",
+        "phases": ["执行计划", "索引优化"],
+        "first_phase_task": "对照三条执行计划"
+      }
     }
   ]
 }

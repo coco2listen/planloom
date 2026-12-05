@@ -9,7 +9,7 @@ import { DateBar } from '../../dayplan/components/DayFrame';
 import { displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal } from '../../../lib/business-time';
 import { DaySidebar } from '../../dayplan/components/DaySidebar';
 import { getDayPlan, useGetDayPlan } from '../../dayplan/api/dayplan';
-import { DayDialog, DayRecoveryNotice } from '../../dayplan/components/DayDialog';
+import { DayDialog } from '../../dayplan/components/DayDialog';
 import { useDayActivityTags, useRefreshDay } from '../../dayplan/hooks/useDay';
 import { useDayTaskReturn } from '../../dayplan/hooks/useDayTaskReturn';
 import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetails';
@@ -46,7 +46,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
   const enabledTags = (tags ?? []).filter(tag => !tag.disabledAt);
   const canCreateActivity = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
   const commandsDisabled = useServiceUnavailable() || commands.pending || error != null;
-  const timerCommandsDisabled = commandsDisabled || commands.timerReadPending || commands.checkingWorkspace || !!commands.recovery;
+  const timerCommandsDisabled = commandsDisabled || commands.timerReadPending;
   const { returned, remember } = useDayTaskReturn(true, heading);
   const [selection, setSelection] = useState<ReviewSelection | undefined>(() =>
     returned?.selectedId && items.some(row => row.item.planItemId === returned.selectedId)
@@ -84,7 +84,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
     <DayNotesSection businessDate={date} renderHeader={addNote => <DateBar day={day} view="review" headingRef={heading}
       badge="复盘"
       summary={formalPlan ? <>
-        <span>正式计划 · 第 {formalPlan.versionNo} 版</span>
+        <span>正式计划</span>
         {past && <span className="day-total">计划已冻结</span>}
         {(() => {
           const counts = (['COMPLETED', 'IN_PROGRESS', 'INCOMPLETE', 'NOT_STARTED'] as const)
@@ -96,7 +96,6 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
       </> : '无正式计划'}
       controls={<>{addNote}<Link to="/day/$date" params={{ date }} className="button">返回日计划</Link></>} />} />
     <ConnectionReadStatus time={readAt} />
-    {commands.recovery && !commands.forms.length && !commands.pending && <DayRecoveryNotice recovery={commands.recovery} resume={commands.resumeRecovery} />}
     {error != null && <Feedback error={error} retry={recheck}>当前显示上次读取的数据。</Feedback>}
     <div className="review-priorities">
       <ReviewOverview data={data} />
@@ -169,7 +168,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
 }
 
 function ReviewOverview({ data }: { data: DayReviewVO }) {
-  const { summary, day, formalPlan, historicalConfirmedAt } = data;
+  const { summary, day, formalPlan } = data;
   const hasPlannedActual = formalPlan != null || summary.itemsWithRecords > 0;
   const stats = [
     { label: '计划预计时长', value: summary.plannedMinutes == null ? null : summary.plannedMinutes * 60,
@@ -178,6 +177,7 @@ function ReviewOverview({ data }: { data: DayReviewVO }) {
       show: hasPlannedActual },
     { label: '计划外实际投入', value: summary.unplannedActualSeconds, show: true },
     { label: '总实际投入', value: summary.totalActualSeconds, show: hasPlannedActual },
+    { label: '复习投入', value: summary.reviewActualSeconds, show: summary.reviewActualSeconds != null },
   ].filter(stat => stat.show);
   const delta = summary.plannedMinutes == null ? null : summary.plannedActualSeconds - summary.plannedMinutes * 60;
   const difference = delta == null ? null : delta === 0 ? '计划内投入与预计相同'
@@ -195,7 +195,6 @@ function ReviewOverview({ data }: { data: DayReviewVO }) {
     {difference && <p className="review-investment-delta">{difference}</p>}
     {summary.unfinishedSince && <small>{summary.unfinishedSegmentCount} 个未结束的执行时段（
       {displayTime(summary.unfinishedSince, day.zoneId)} 起）尚未计入实际投入。</small>}
-    {historicalConfirmedAt && <small>旧版确认记录 · {displayBusinessTime(historicalConfirmedAt, day.zoneId)}</small>}
   </section>;
 }
 
@@ -277,7 +276,7 @@ function ReviewActivityRow({ activity, zone, running, selected, select }: {
     <div className="day-activity-actual">
       {activity.voided ? '已作废 · 不计入' : running?.ownerType === 'UNPLANNED_ACTIVITY' && running.ownerId === activity.unplannedActivityId
         ? '计时中' : activity.actualSeconds == null ? '未记录耗时' : duration(activity.actualSeconds)}
-      
+
     </div>
     {!activity.voided && activity.review?.passedAt && <small className="review-passed">第 {activity.review.round} 轮已达标</small>}
   </article>;

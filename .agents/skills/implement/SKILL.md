@@ -8,7 +8,7 @@ Implement the work described by the user in the spec or tickets.
 
 If the user passes a ticket reference, fetch it from the issue tracker and state its title before starting. If the reference is ambiguous, ask.
 
-Call the Skill tool with "tdd" where possible, at pre-agreed seams.
+TDD (Red-Green-Refactor) is optional, not mandatory. You may implement production code first and add targeted tests afterward based on complexity, change scope, and risk; invoke the `tdd` skill only when test-first adds clear value. Follow the testing policy in `AGENTS.md` (focus on real business behavior and observable outcomes, no coverage chasing, no test-only abstractions, and never hide defects by editing expectations, weakening assertions, or deleting valid tests).
 
 Run typechecking regularly, single test files regularly, and the full test suite once at the end.
 

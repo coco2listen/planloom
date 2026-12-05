@@ -7,14 +7,8 @@ import java.time.LocalDate;
 import java.util.List;
 import static com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS;
 
-/**
- * 任务详情中的复习序列及轮次状态。
- *
- * @author silas
- * @since 2026-11-20
- */
 public record ReviewSequenceVO(
-    String reviewSequenceId, long version, ReviewSequenceStatus status, LocalDate baseBusinessDate,
+    String reviewSequenceId, ReviewSequenceStatus status, LocalDate baseBusinessDate,
     LearningCompletionVO learningCompletion, List<ReviewRoundStateVO> rounds, @JsonInclude(ALWAYS) Instant voidedAt,
     List<String> allowedActions) {
 }

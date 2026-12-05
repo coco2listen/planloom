@@ -8,12 +8,6 @@ import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-/**
- * 排程冲突的类型、涉及计划项和可用详情。
- *
- * @author silas
- * @since 2026-11-20
- */
 public record SchedulingConflictVO(
     @NotNull @Valid OffsetDateTime anchorAt,
     @Valid CapacityConflictDetailVO capacity,

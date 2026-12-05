@@ -3,11 +3,13 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Calendar, ChartSpline, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, ClipboardCheck, Clock3, Info } from 'lucide-react';
 import { BusinessDatePicker } from '../../../components/common/BusinessDatePicker';
 import { Feedback } from '../../../components/common/Feedback';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../../components/ui/collapsible';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
+import { RadioGroup } from 'radix-ui';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useGetDayPlan } from '../../dayplan/api/dayplan';
 import { displayBusinessTime } from '../../../lib/business-time';
-import { useListGoals } from '../../goal/api/goals';
+import { useGoalDetail, useListGoals } from '../../goal/api/goals';
 import { useListActivityTags } from '../../schedule/api/schedule';
 import { useServiceUnavailable } from '../../../app/service-health';
 import { useStats } from '../api/stats';
@@ -15,11 +17,12 @@ import { statsDuration, shortStatsDate } from '../components/StatsDuration';
 import { StatsBreakdown } from '../components/StatsBreakdown';
 import { StatsTrend } from '../components/StatsTrend';
 import { StatsMainChart, statsBucketLabel } from '../components/StatsMainChart';
-import type { StatsPeriod, StatsSearch, StatsVO } from '../types/stats';
+import { statsDimensions, type StatsDimension, type StatsPeriod, type StatsSearch, type StatsVO } from '../types/stats';
 import './stats.css';
 
 const periods = [['DAY', '日'], ['WEEK', '周'], ['MONTH', '月']] as const;
-const dimensions = [['GOAL', '按目标'], ['ACTIVITY_TAG', '按活动类别']] as const;
+const dimensionLabels: Record<StatsDimension, string> = { GOAL: '目标', PHASE: '阶段', ACTIVITY_TAG: '活动类别' };
+const allScopeLabels: Record<StatsDimension, string> = { GOAL: '全部目标', PHASE: '全部阶段', ACTIVITY_TAG: '全部类别' };
 
 function nextAnchor(period: StatsPeriod, anchor: string, interval: number) {
   const value = new Date(anchor + 'T12:00:00Z');
@@ -51,7 +54,6 @@ export function StatsPage() {
   const [previousRead, setPreviousRead] = useState<{ data: StatsVO; zone?: string; time: number }>();
   const currentRead = result && (!coordinateDate || queriedZone)
     ? { data: result, zone: queriedZone, time: stats.dataUpdatedAt } : undefined;
-  // 统计事实和时区都齐备后一起替换视图，等待读回时主图保留原来的数据和位置。
   if (currentRead && (previousRead?.data !== currentRead.data || previousRead.zone !== queriedZone || previousRead.time !== currentRead.time)) {
     setPreviousRead(currentRead);
   }
@@ -66,6 +68,7 @@ export function StatsPage() {
   const showBreakdown = !!data?.breakdown.items.length;
   const showTrend = data?.trend.points.some(point => point.actualSeconds != null || point.plannedMinutes != null);
   const period = search.period ?? 'MONTH';
+  const dimension = search.dimension ?? 'GOAL';
   const anchor = search.anchor ?? data?.currentBusinessDate;
   const following = anchor && nextAnchor(period, anchor, 1);
   const selectedPeriod = useRef<HTMLButtonElement>(null);
@@ -119,10 +122,17 @@ export function StatsPage() {
           </span>
         </div>
         <div className="stats-filter-end">
-          <div className="stats-segmented stats-dimension" aria-label="统计维度">{dimensions.map(([dimension, label]) =>
-            <button type="button" key={dimension} aria-pressed={(search.dimension ?? 'GOAL') === dimension}
-              disabled={unavailable} onClick={() => change({ dimension, filter: undefined })}>{label}</button>)}</div>
-          <ScopePicker data={data} disabled={unavailable || data.dimension !== (search.dimension ?? 'GOAL')}
+          <RadioGroup.Root className="stats-segmented stats-dimension" orientation="horizontal"
+            aria-label="统计维度" value={dimension} disabled={unavailable}
+            onValueChange={value => {
+              const next = statsDimensions.find(option => option === value);
+              if (next) change({ dimension: next, filter: undefined });
+            }}>
+            {statsDimensions.map(option => <RadioGroup.Item key={option} value={option}>
+              按{dimensionLabels[option]}
+            </RadioGroup.Item>)}
+          </RadioGroup.Root>
+          <ScopePicker data={data} disabled={unavailable || data.dimension !== dimension}
             change={filter => change({ filter })} />
           <StatsMethod data={data} zone={zone} />
         </div>
@@ -148,7 +158,8 @@ export function StatsPage() {
 }
 
 function StatsMethod({ data, zone }: { data: StatsVO; zone?: string }) {
-  const isGoal = data.dimension === 'GOAL';
+  const byActivity = data.dimension === 'ACTIVITY_TAG';
+  const dimensionLabel = dimensionLabels[data.dimension];
   const span = { DAY: '业务日', WEEK: '周', MONTH: '月' }[data.period];
   const hasFilter = data.filter.kind !== 'ALL';
   const { measures, peakBucket, trend } = data;
@@ -170,17 +181,15 @@ function StatsMethod({ data, zone }: { data: StatsVO; zone?: string }) {
           <dt>尚未计入的执行时段</dt>
           <dd>{displayBusinessTime(data.runningSegment.startedAt, zone)} 开始的计时仍在进行中，结束后按开始业务日期计入统计。</dd>
         </div>}
-        <div><dt>预计时长</dt><dd>取各业务日最后有效正式版本，仅与计划内投入比较。</dd></div>
+        <div><dt>预计时长</dt><dd>取各业务日已发布计划的预计时长，仅与计划内投入比较。</dd></div>
         <div><dt>确认完成任务</dt><dd>按正式任务的有效完成确认日期统计，撤销后扣除。
-          {isGoal ? '目标范围按确认时的归属计算。' : '活动类别按任务的当前活动标签筛选。'}</dd></div>
+          {byActivity ? '活动类别按任务的当前活动标签筛选。' : `按任务当前所属的${dimensionLabel}筛选。`}</dd></div>
         <div><dt>平均时长</dt><dd>{data.period !== 'DAY' && '记录日均只计有投入记录的日期。'}
           跨周期均值只计已结束且有记录的{span}。{data.period === 'WEEK' && '每周从周一开始。'}</dd></div>
-        <div><dt>分类投入</dt><dd>{isGoal
-          ? '按时段发生时的目标归属统计。共享投入会计入多个目标，占比合计可超过 100%。'
-          : '按计划项与计划外活动的活动标签统计，每段投入只属于一个类别。'}
-          {hasFilter && (isGoal
-            ? '指标和投入与预计按所选范围统计。分类投入仍显示全部目标。'
-            : '指标和投入与预计按所选范围统计。分类投入仍显示全部活动类别。')}</dd></div>
+        <div><dt>分类投入</dt><dd>{byActivity
+          ? '按计划项与计划外活动的活动标签统计。'
+          : `按任务当前所属的${dimensionLabel}统计。`}
+          {hasFilter && `指标和投入与预计按所选范围统计。分类投入仍显示全部${dimensionLabel}。`}</dd></div>
         {measures.recordedSegmentCount > 0 && <div><dt>当前范围</dt><dd>
           {day ? `有记录 ${data.recordedBucketCount} 个时段` : `有记录 ${measures.recordedDateCount} 天`}
           {peakBucket && `，最高 ${peakLabel} ${statsDuration(peakBucket.actualSeconds)}`}
@@ -200,8 +209,8 @@ function ScopePicker({ data, change, disabled }: { data: StatsVO; change: (filte
     change(filter);
     setOpen(false);
   }
-  const goal = data.dimension === 'GOAL';
-  const all = goal ? '全部目标' : '全部类别';
+  const { dimension } = data;
+  const all = allScopeLabels[dimension];
   const selected = data.filter.kind === 'OBJECT' ? data.filter.ref?.id ?? 'ALL' : data.filter.kind;
   const label = data.filter.ref?.name ?? (selected === 'UNASSIGNED' ? '未归属' : all);
   return <Popover open={open} onOpenChange={setOpen}>
@@ -209,10 +218,11 @@ function ScopePicker({ data, change, disabled }: { data: StatsVO; change: (filte
       aria-description={label} title={label} disabled={disabled}><span>{label}</span><ChevronDown size={14} aria-hidden /></button></PopoverTrigger>
     <PopoverContent align="end" className="stats-scope-options" aria-label="统计范围">
       <button type="button" aria-pressed={selected === 'ALL'} onClick={() => choose()}>{all}</button>
-      {goal ? <>
-        <button type="button" aria-pressed={selected === 'UNASSIGNED'} onClick={() => choose('UNASSIGNED')}>未归属</button>
-        <GoalOptions breakdown={data.breakdown} change={choose} selected={selected} />
-      </> : <TagOptions change={choose} selected={selected} />}
+      {dimension === 'ACTIVITY_TAG' ? <TagOptions change={choose} selected={selected} /> : <>
+        <button type="button" aria-pressed={selected === 'UNASSIGNED'}
+          onClick={() => choose('UNASSIGNED')}>未归属</button>
+        {open && <AttributionOptions dimension={dimension} change={choose} selected={selected} />}
+      </>}
     </PopoverContent>
   </Popover>;
 }
@@ -224,16 +234,33 @@ function ScopeOptions({ choices, selected, change }: {
     onClick={() => change(choice.id)}>{choice.name}</button>)}</>;
 }
 
-function GoalOptions({ breakdown, selected, change }: {
-  breakdown: StatsVO['breakdown']; selected: string; change: (id: string) => void;
+function AttributionOptions({ dimension, selected, change }: {
+  dimension: 'GOAL' | 'PHASE'; selected: string; change: (id: string) => void;
 }) {
   const goals = useListGoals({ status: 'all', includeArchived: true });
-  const historical = breakdown.items.flatMap(({ category: { ref } }) =>
-    ref?.deleted && ref.name ? [{ id: ref.id, name: ref.name + '（已删除）' }] : []);
-  const historicalIds = new Set(historical.map(goal => goal.id));
-  const choices = goals.data?.items.filter(goal => !historicalIds.has(goal.goalId))
-    .map(goal => ({ id: goal.goalId, name: goal.name })) ?? [];
-  return <ScopeOptions choices={[...choices, ...historical]} selected={selected} change={change} />;
+  if (goals.error) return <Feedback error={goals.error} retry={() => void goals.refetch()} />;
+  if (!goals.data) return <p className="stats-scope-status" role="status">正在读取目标…</p>;
+  if (dimension === 'PHASE') return <>{goals.data.items.filter(goal => goal.phases.total > 0).map(goal =>
+    <Collapsible key={goal.goalId}>
+      <CollapsibleTrigger className="stats-phase-goal">
+        {goal.name}<ChevronDown size={14} aria-hidden />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="stats-phase-options">
+        <PhaseOptions goalId={goal.goalId} selected={selected} change={change} />
+      </CollapsibleContent>
+    </Collapsible>)}</>;
+  const choices = goals.data.items.map(goal => ({ id: goal.goalId, name: goal.name }));
+  return <ScopeOptions choices={choices} selected={selected} change={change} />;
+}
+
+function PhaseOptions({ goalId, selected, change }: {
+  goalId: string; selected: string; change: (id: string) => void;
+}) {
+  const goal = useGoalDetail(goalId);
+  if (goal.error) return <Feedback error={goal.error} retry={() => void goal.refetch()} />;
+  if (!goal.data) return <p className="stats-scope-status" role="status">正在读取阶段…</p>;
+  const choices = goal.data.phases.map(phase => ({ id: phase.phaseId, name: phase.name }));
+  return <ScopeOptions choices={choices} selected={selected} change={change} />;
 }
 
 function TagOptions({ selected, change }: { selected: string; change: (id: string) => void }) {

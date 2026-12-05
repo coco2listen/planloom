@@ -1,6 +1,6 @@
 import { Ellipsis } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
-import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ignoreTriggerPointerOutside } from '../../../components/common/keep-trigger-pointer';
 import { Button } from '../../../components/ui/button';
 
@@ -13,7 +13,6 @@ export type GoalMenuDialog = {
 export type GoalMenuEntry = {
   id: string;
   label: string;
-  restoreOnMount?: boolean;
   render: (menu: GoalMenuDialog) => ReactNode;
 };
 
@@ -44,15 +43,8 @@ export function GoalActionsMenu({ label, entries }: { label: string; entries: Go
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
-    {entries.filter(entry => visited || entry.restoreOnMount).map(entry => <Fragment key={entry.id}>
+    {visited && entries.map(entry => <Fragment key={entry.id}>
       {entry.render({ active: selected === entry.id, close: () => setSelected(undefined), trigger })}
     </Fragment>)}
   </>;
-}
-
-export function useGoalMenuDialog(menu: GoalMenuDialog | undefined, open: () => void) {
-  const openDialog = useEffectEvent(open);
-  useEffect(() => {
-    if (menu?.active) openDialog();
-  }, [menu?.active]);
 }

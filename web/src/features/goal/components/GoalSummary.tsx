@@ -6,7 +6,6 @@ type Entry = {
   label: string;
   value: string;
   icon: typeof FileText;
-  locked?: boolean;
 };
 
 export function GoalSummary({ goal }: { goal: GoalDetail['goal'] }) {
@@ -20,25 +19,24 @@ export function GoalSummary({ goal }: { goal: GoalDetail['goal'] }) {
     entries.push({ field: 'outcome', label: '期望成果', value: expectedOutcome, icon: Box });
   }
   if (completionCriteria?.trim()) {
-    entries.push({ field: repeatedOutcome ? 'combined' : 'criterion', label: repeatedOutcome ? '成果与验收' : '完成标准', value: completionCriteria,
-      icon: ClipboardCheck, locked: goal.status === 'COMPLETED' });
+    entries.push({ field: repeatedOutcome ? 'combined' : 'criterion', label: repeatedOutcome ? '成果与完成标准' : '完成标准', value: completionCriteria,
+      icon: ClipboardCheck });
   }
   if (progressNote?.trim()) {
     entries.push({ field: 'progress', label: '实际进展', value: progressNote, icon: NotebookPen });
   }
   if (entries.length === 0) return null;
 
-  return <section className="goal-summary" aria-label="说明与成果验收">
-    <h2 className="sr-only">说明与成果验收</h2>
+  return <section className="goal-summary" aria-label="说明与目标标准">
+    <h2 className="sr-only">说明与目标标准</h2>
     <ul className="goal-summary-list" role="list">
-      {entries.map(({ field, label, value, icon: Icon, locked }) => <li className="goal-summary-entry" key={field} data-field={field}>
+      {entries.map(({ field, label, value, icon: Icon }) => <li className="goal-summary-entry" key={field} data-field={field}>
         <div className="goal-summary-icon" title={label}>
           <Icon aria-hidden="true" />
         </div>
         <div className="goal-summary-body">
           <h3 className="goal-summary-label">{label}</h3>
           <SummaryText value={value} />
-          {locked && <span className="goal-summary-locked">已锁定</span>}
         </div>
       </li>)}
     </ul>

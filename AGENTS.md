@@ -15,9 +15,10 @@ For product behavior and its original feature IDs, read `docs/product/requiremen
 ## Language conventions
 
 - `AGENTS.md` is written entirely in English.
-- PR titles and descriptions, commit messages, and code comments are written primarily in Simplified Chinese.
+- PR titles and descriptions and commit messages are written primarily in Simplified Chinese.
 - Key terms, type names, function names, commands, config keys, logs and error messages keep their English originals.
 - Do not mix Chinese and English for the same concept, and do not translate existing English terminology into Chinese just to fit.
+- Do not add ordinary code comments in project-owned code (line comments, block comments, Javadoc, JSDoc, `TODO`/`FIXME`, author, or creation date notes). For comments with actual build, runtime, or tool-control effects, prefer standard non-comment alternatives; keep only legally or license-required notices and unavoidable functional directives.
 
 ## Code structure
 
@@ -40,13 +41,16 @@ Mandatory and non-negotiable (`docs/adr/0012-result-wrapper-and-api-model-naming
 
 ## Testing
 
-- Write every test as an Expect Test. Capture deterministic, observable output and compare it with a version-controlled expectation, such as an inline snapshot, a snapshot file, or a reference image. Inspect baseline changes before accepting them.
-- Explicit per-value and predicate assertions are prohibited, including when written with `expect(...)`. This rule also covers the browser layout check in ADR 0010. Snapshot the horizontal overflow measurement with an expected value of `0`.
-- Redundant tests are prohibited. Each test must cover a distinct behavior or failure mode. Skip duplicate cases and tests that only restate implementation details or increase coverage counts.
+- TDD (Red-Green-Refactor) is not mandatory. You may implement production code first and add targeted tests based on complexity, change scope, and risk; you may still use TDD when it adds clear value.
+- Focus tests on real business behavior and externally observable outcomes rather than internal implementation details.
+- Do not write per-method tests for routine CRUD, trivial components, or framework-native behavior. There is no mandatory coverage target; do not write low-value tests to raise coverage.
+- Do not introduce unnecessary interfaces, abstraction layers, dependency injection seams, or test-only production code solely to make testing easier.
+- Derive test expectations from confirmed business requirements rather than reverse-engineering assertions from the current implementation. Never hide defects by editing expected outputs, weakening assertions, or deleting valid tests.
+- Prefer Expect Tests for deterministic, observable outputs (inline snapshots, snapshot files, or reference images) and inspect baseline changes before accepting them. Skip redundant or duplicate test cases.
 
-## Verification and release
+## Verification
 
-- This repository has no GitHub Actions CI. Verify locally before merging or releasing, choosing checks proportional to the changed area. Run `npm run verify` for the full suite and `npm run verify:contracts` before a release.
-- Build release artifacts with `./local/release/release.sh <version>`. It writes the archive, `SHA256SUMS`, and `source.txt`; verify the checksum and recorded tree before distributing.
-- Run the formal install smoke in a clean macOS account or VM without Planloom data. Never clean, stop, or overwrite the personal Planloom instance or another project's environment.
+- This repository has no GitHub Actions CI. Planloom runs directly from source in a single-user local setup (`~/Planloom/planloom.db`, default port `18080`); formal release packaging and install smoke are retired.
+- Verify locally before merging, choosing checks proportional to the changed area. Run `npm run verify` when full local verification is needed.
+- Keep test environments isolated from `~/Planloom/planloom.db`. Never clean, stop, or overwrite personal Planloom data or another project's environment.
 - Do not delete macOS users, runner data, caches, or Planloom data without explicit user confirmation.

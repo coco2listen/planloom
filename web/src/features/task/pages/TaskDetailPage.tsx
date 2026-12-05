@@ -1,8 +1,7 @@
 import { NotesSection } from '../../../components/common/NotesSection';
+import { itemCollectionsKey } from '../api/item-collections';
 import { getTaskNotes, saveTaskNote, taskNotesPath } from '../api/task-notes';
-import { WorkspaceAdmissionContext } from '../../../app/workspace-admission';
 import { useServiceUnavailable } from '../../../app/service-health';
-import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
@@ -11,20 +10,15 @@ import { useContext, useLayoutEffect, useRef, useState, type MouseEvent, type Re
 import { Feedback } from '../../../components/common/Feedback';
 import { StickySidebar } from '../../../components/common/StickySidebar';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
-import { checkEditorPlanningSpace } from '../../../lib/editorDraft';
-import { readEntityHistory } from '../../audit/api/history';
-import { goalStatuses, milestoneStatuses, phaseStatuses, priorities } from '../../goal/types/goal';
+import { priorities } from '../../goal/types/goal';
 import { quickFeedbackLabels, statusLabels } from '../../execution/types/execution';
 import { displayDuration, displayWeekday } from '../../../lib/business-time';
 import { PriorityGlyph } from '../../goal/components/GoalCardIndicators';
 import { investment } from '../../goal/pages/goal-display';
-import { EntityHistory } from '../../audit/components/EntityHistory';
 import { TaskReviewPanel } from '../../repetition/components/TaskReviewPanel';
 import { transitionTask, useTaskDetail, useTaskExecutionHistory } from '../api/tasks';
-import { TaskAttributionCorrection } from '../components/TaskAttributionCorrection';
-import { TaskAttributionProposals } from '../components/TaskAttributionProposals';
 import { TaskCompletionDialog, type TaskCompletionAction } from '../components/TaskCompletionDialog';
-import { TaskDeletionDialog } from '../components/TaskDeletionDialog';
+import { ResourceDeletionDialog } from '../../../components/common/ResourceDeletionDialog';
 import { DeletionNoticeContext } from '../../../components/common/DesignFeedback';
 import { TaskItemCollections } from '../components/TaskItemCollections';
 import { TaskEditDialog } from '../components/TaskEditDialog';
@@ -70,7 +64,7 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
     }
     announceDeletion('已永久删除「' + name + '」');
     void cache.invalidateQueries({ queryKey: ['decisions'] });
-    void cache.invalidateQueries({ queryKey: ['entity-history'] });
+    void cache.invalidateQueries({ queryKey: itemCollectionsKey });
     void refresh();
   }
 
@@ -83,7 +77,6 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
       cache.invalidateQueries({ queryKey: ['due-review-rounds'] }, options),
       cache.invalidateQueries({ queryKey: ['goals'] }, options),
       cache.invalidateQueries({ queryKey: ['app-shell'] }, options),
-      cache.invalidateQueries({ queryKey: ['pending-changes'] }, options),
       cache.invalidateQueries({ predicate: query => typeof query.queryKey[0] === 'string'
         && query.queryKey[0].startsWith('/api/days/') }, options),
     ]);
@@ -102,18 +95,13 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
     <ConnectionReadStatus time={detail.dataUpdatedAt} />
     {detail.error && <Feedback error={detail.error} retry={() => void detail.refetch()} />}
     {detail.data ? <TaskContent key={taskId} data={detail.data} refresh={refresh}
-      onDeleted={name => void onTaskDeleted(name)}
-      readLatest={async (cancelRefetch = false) => {
-        const latest = await detail.refetch({ throwOnError: true, cancelRefetch });
-        if (!latest.data) throw new Error('服务未返回当前任务。');
-        return latest.data;
-      }} />
+      onDeleted={name => void onTaskDeleted(name)} />
       : !detail.error && <p role="status" className="muted">正在读取任务…</p>}
   </main>;
 }
 
-function TaskContent({ data, refresh, readLatest, onDeleted }: {
-  data: TaskDetail; refresh: (throwOnError?: boolean) => Promise<unknown>; readLatest: (cancelRefetch?: boolean) => Promise<TaskDetail>;
+function TaskContent({ data, refresh, onDeleted }: {
+  data: TaskDetail; refresh: (throwOnError?: boolean) => Promise<unknown>;
   onDeleted: (name: string) => void;
 }) {
   const disconnected = useServiceUnavailable();
@@ -129,38 +117,23 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
   const [moreOpen, setMoreOpen] = useState(false);
   const [deletionOpen, setDeletionOpen] = useState(false);
   const moreTrigger = useRef<HTMLButtonElement>(null);
-  const { workspace } = useContext(WorkspaceAdmissionContext);
-  const originalSpace = useRef<string>(undefined);
   const executionHeading = useRef<HTMLHeadingElement>(null);
   const completionTrigger = useRef<HTMLButtonElement>(null);
-  const [observed, setObserved] = useState<string>();
-  const recovery = useWriteReadBack(async () => {
-    if (!originalSpace.current) throw new Error('无法核实原规划空间。');
-    await checkEditorPlanningSpace(originalSpace.current);
-    const latest = await readLatest();
-    await readEntityHistory('TASK', task.taskId);
-    await checkEditorPlanningSpace(originalSpace.current);
-    setObserved('当前状态为' + (latest.task.archivedAt ? '已归档' : taskStatuses[latest.task.status])
-      + '，版本 ' + latest.task.version + '。原请求结果仍待核实。');
-  }, { autoRead: true });
-  const uncertain = isUncertainWrite(message);
-  const showDeletion = task.allowedActions.includes('DELETE') || task.blockedActions.some(item => item.action === 'DELETE');
-  const transitionBlocked = disconnected || submitting !== undefined || uncertain;
+  const showDeletion = task.allowedActions.includes('DELETE');
+  const transitionBlocked = disconnected || submitting !== undefined;
 
   const primaryAction = primaryActions.find(action => task.allowedActions.includes(action));
   const secondaryActions = menuOrder.filter(action => action !== primaryAction &&
     (action === 'DELETE' ? showDeletion : task.allowedActions.includes(action)));
 
   async function transition(action: TaskTransition | 'ARCHIVE' | 'UNARCHIVE') {
-    if (disconnected || !workspace || uncertain || recovery.required || active.current) return;
+    if (disconnected || active.current) return;
     active.current = true;
     setSubmitting(action);
     setMessage(undefined);
     try {
-      originalSpace.current = workspace.path;
-      await transitionTask(task.taskId, action, task.version);
+      await transitionTask(task.taskId, action);
     } catch (error) {
-      recovery.requireFor(error);
       setMessage(error);
     } finally {
       await refresh();
@@ -170,7 +143,7 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
   }
 
   function openCompletion(undo: boolean) {
-    setCompletion({ taskId: task.taskId, taskName: task.name, taskVersion: task.version, reviewImpactInSteps: true, undo });
+    setCompletion({ taskId: task.taskId, taskName: task.name, reviewImpactInSteps: true, undo });
     setCompletionOpen(true);
   }
 
@@ -190,7 +163,7 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
 
   return <>
     {completion && <TaskCompletionDialog action={completion} open={completionOpen} close={() => setCompletionOpen(false)}
-      onClosed={() => setCompletion(undefined)} refresh={refresh} verify={readLatest}
+      onClosed={() => setCompletion(undefined)} refresh={refresh}
       dependencies={{ predecessors: unmetPredecessors.map(row => ({ name: row.task.name, status: row.status })),
         successorCount: data.successors.length }}
       restoreFocus={() => {
@@ -199,9 +172,9 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
         (trigger.current ?? executionHeading.current)?.focus({ preventScroll: true });
         return false;
       }} />}
-    <TaskDeletionDialog target={{ kind: 'task', id: task.taskId, name: task.name }}
-      menu={{ active: deletionOpen, close: () => setDeletionOpen(false), trigger: moreTrigger }}
-      onDeleted={onDeleted} />
+    <ResourceDeletionDialog target={{ kind: 'task', id: task.taskId, name: task.name }}
+      control={{ open: deletionOpen, close: () => setDeletionOpen(false), trigger: moreTrigger }}
+      onDeleted={() => onDeleted(task.name)} />
     <header className="task-detail-head">
       <div className="task-detail-title">
         <h1 className="page-title">{task.name}</h1>
@@ -234,23 +207,17 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
         {task.dueDate && <span><CalendarDays size={16} aria-hidden="true" /><time dateTime={task.dueDate}>期限 {task.dueDate}</time></span>}
       </div>
     </header>
-    {message != null && <Feedback error={message}
-      retry={recovery.required ? () => void recovery.read() : undefined} />}
-    <Feedback error={recovery.error} />
-    {uncertain && observed && <div role="status">
-      <p>{observed} 若仍需修改，请按当前可用操作继续。</p>
-      <button type="button" className="button-secondary"
-        onClick={() => { setObserved(undefined); setMessage(undefined); recovery.clear(); }}>返回当前任务</button>
-    </div>}
+    {task.blockedActions.some(action => action.action === 'DELETE' && action.reason === 'HAS_SUBTASKS')
+      && <p className="muted text-sm">移走或删除子任务后可删除此任务。</p>}
+    {message != null && <Feedback error={message} />}
     <div className="task-detail-grid">
       <div className="task-detail-main">
-        <TaskAttributionProposals changes={data.pendingChanges} refresh={refresh} fallbackFocus={() => executionHeading.current?.focus()} />
         <section className={hasExecution ? 'panel task-detail-section task-execution-panel' : 'task-empty-execution'}>
           <div className="task-section-heading">
             <h2 className={hasExecution ? undefined : 'sr-only'} ref={executionHeading} tabIndex={-1}>
               {task.completionCriteria ? '完成标准' : '执行详情'}
             </h2>
-            <TaskEditDialog task={task} section="execution" refresh={refresh} readLatest={readLatest} standalone={!hasExecution} />
+            <TaskEditDialog task={task} section="execution" refresh={refresh} standalone={!hasExecution} />
           </div>
           {task.completionCriteria && <p className="task-completion-criteria">{task.completionCriteria}</p>}
           {(task.executionScope || task.waitingFor) && <dl className="task-detail-facts">
@@ -265,7 +232,7 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
             </dl>
           </details> : null}
         </section>
-        <NotesSection path={taskNotesPath(task.taskId)} label="任务备注" scopeLabel="任务" stages keepUnverified
+        <NotesSection path={taskNotesPath(task.taskId)} label="任务备注" scopeLabel="任务" stages
           kinds={['FACT', 'EXPERIENCE']} read={signal => getTaskNotes(task.taskId, signal)}
           save={(target, content) => saveTaskNote(task.taskId, target, content)} />
         <TaskRelations data={data} />
@@ -281,13 +248,12 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
             {data.subtasks.length > 0 && <Fact label="含子任务已用" value={actual(data.investment.includingSubtasksSeconds)} />}
           </dl>
         </section>
-        <TaskAttributions attributions={data.attributions} />
-        <TaskReviewPanel review={data.review} taskName={task.name} refresh={refresh}
-          readSequences={async () => (await readLatest(true)).review.sequences} />
+        <TaskAttribution attribution={data.attributions[0]} />
+        <TaskReviewPanel review={data.review} taskName={task.name} refresh={refresh} />
         <details className="panel task-sidebar-more">
           <summary aria-label="更多任务信息" title="更多任务信息"><Ellipsis size={18} aria-hidden="true" /></summary>
-          <TaskScheduleDetails data={data} refresh={refresh} />
-          <TaskEditDialog task={task} section="attributes" refresh={refresh} readLatest={readLatest} standalone />
+          <TaskScheduleDetails schedulability={data.schedulability} />
+          <TaskEditDialog task={task} section="attributes" refresh={refresh} attribution={data.attributions[0]} standalone />
           {hasAttributes && <details className="task-detail-section task-detail-collapse task-attributes-panel">
             <summary>任务属性 <ChevronRight size={16} aria-hidden="true" /></summary>
             <dl className="task-detail-facts">
@@ -297,7 +263,6 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
               {task.completedBusinessDate && <Fact label="确认完成" value={shortDate(task.completedBusinessDate)} />}
             </dl>
           </details>}
-          <EntityHistory type="TASK" id={task.taskId} inline />
         </details>
       </StickySidebar>
     </div>
@@ -310,39 +275,28 @@ function shortDate(value: string | null) {
   return `${Number(month)}月${Number(day)}日`;
 }
 
-function TaskAttributions({ attributions }: Pick<TaskDetail, 'attributions'>) {
-  if (!attributions.length) return null;
+function TaskAttribution({ attribution }: { attribution?: TaskDetail['attributions'][number] }) {
   return <section className="panel task-detail-section task-attributions-panel">
     <h2>目标归属</h2>
-    <ul className="task-attribution-list">{attributions.map(item => <li key={item.goal.id}>
-      <FlagTriangleRight size={16} aria-hidden="true" />
-      <div>
-        <Link to="/goals/$goalId" params={{ goalId: item.goal.id }}>{item.goal.name}</Link>
-        {(item.phase || item.milestone) && <div className="task-attribution-path muted">
-          {[item.phase?.name, item.milestone?.name].filter(Boolean).join(' / ')}
-        </div>}
-      </div>
-    </li>)}</ul>
+    {attribution ? <ul className="task-attribution-list">
+      <li>
+        <FlagTriangleRight size={16} aria-hidden="true" />
+        <div>
+          <Link to="/goals/$goalId" params={{ goalId: attribution.goal.id }}>{attribution.goal.name}</Link>
+          <p className="task-attribution-path muted">{attribution.phase.name}</p>
+        </div>
+      </li>
+    </ul> : <p className="muted">独立任务</p>}
   </section>;
 }
 
-function TaskScheduleDetails({ data, refresh }: { data: TaskDetail; refresh: () => Promise<unknown> }) {
-  const { attributions, inheritedFromRoot, schedulability } = data;
-  const schedulable = schedulability.result === 'SCHEDULABLE';
-  const canCorrect = attributions.length > 0 || data.started.started;
+function TaskScheduleDetails({ schedulability }: Pick<TaskDetail, 'schedulability'>) {
   return <details className="task-detail-collapse task-schedule-details">
-    <summary>排程与历史归属 <ChevronRight size={16} aria-hidden="true" /></summary>
+    <summary>排程 <ChevronRight size={16} aria-hidden="true" /></summary>
     <p className="task-scheduling">
-      {schedulable ? '可排程' : schedulability.result === 'REVIEW_SCHEDULABLE' ? '复习可排程'
+      {schedulability.result === 'SCHEDULABLE' ? '可排程' : schedulability.result === 'REVIEW_SCHEDULABLE' ? '复习可排程'
         : `${schedulability.result === 'NOT_PARTICIPATING' ? '不参与排程' : '不可排程'}：${schedulability.reasons.map(reason => notSchedulableReasons[reason]).join('、')}`}
     </p>
-    {inheritedFromRoot && <p className="muted">继承根任务的目标归属</p>}
-    {attributions.map(item => !item.pathValid && <p className="muted" key={item.goal.id}>
-      {item.goal.name}（{goalStatuses[item.goalStatus]}）
-      {item.phase && ` · ${item.phase.name}（${phaseStatuses[item.phaseStatus!]}）`}
-      {item.milestone && ` · ${item.milestone.name}（${milestoneStatuses[item.milestoneStatus!]}）`}
-    </p>)}
-    {canCorrect && <TaskAttributionCorrection data={data} onApplied={refresh} />}
   </details>;
 }
 
@@ -355,14 +309,12 @@ function monthDay(date: string) {
 }
 
 function localTime(instant: string) {
-  // 服务按该条记录的业务时区返回偏移，直接显示记录的当地时刻。
   return instant.slice(11, 16);
 }
 
 function TaskExecutionHistory({ taskId, data }: { taskId: string; data: TaskDetail }) {
   const entry = useLocation({ select: location => location.state.__TSR_key ?? location.href });
-  const { workspace } = useContext(WorkspaceAdmissionContext);
-  const viewKey = workspace && JSON.stringify([workspace.path, entry]);
+  const viewKey = JSON.stringify([taskId, entry]);
   const disclosure = useRef<HTMLDetailsElement>(null);
   const heading = useRef<HTMLElement>(null);
   const pageStart = useRef<number>(undefined);

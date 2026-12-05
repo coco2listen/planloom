@@ -1,5 +1,7 @@
 # MCP 用 TypeScript + stdio，Skill 与 MCP 通过独立安装器快捷安装
 
+> 独立安装器、自动探测及发行相关条款已由 [#87 T03](https://github.com/coco2listen/planloom/issues/91) 取代。当前操作见 [README](../../README.md)。
+
 AI 通过 MCP 与 Skill 参与规划对话（只能经 REST 调用 Spring Boot）。决定：MCP 与 CLI 用 TypeScript，位于 `local/`；MCP 用 `@modelcontextprotocol/server` v2、stdio 传输，`serveStdio` 保持默认 `legacy: 'serve'`。[MCP 传输探针验证](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/23-mcp-transport-probe.md) 实测 Codex（`read-only` 沙箱）不限制 stdio MCP 进程访问 `127.0.0.1`，因此不需要 HTTP 兜底；Claude Code 协商 `2026-07-28`，Codex 协商 `2025-06-18`，默认的 `legacy` 模式两者都能用。细节见 [技术选型确认](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/13-tech-selection.md) Q8、Q9、Q18、Q22、Q29–Q31。
 
 Skill 源目录是 `skills/<name>/`，frontmatter 只依赖 `name` 与 `description`（Codex 只读这两项）。（安装位置已由下文「2026-11-21 修订 · 改为项目级安装」取代）用户级安装为符号链接：`~/.agents/skills/<name>`（Codex）与 `~/.claude/skills/<name>`（Claude Code）；MCP 用户级注册，运行安装目录中的预构建程序，不依赖 `npx`，不使用项目级 `.mcp.json`，配置中不写入 Bearer Token。

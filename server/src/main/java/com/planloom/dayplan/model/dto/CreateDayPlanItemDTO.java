@@ -12,12 +12,6 @@ import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import org.openapitools.jackson.nullable.JsonNullable;
 
-/**
- * 排入正式计划的计划项及其安排理由。
- *
- * @author silas
- * @since 2026-12-03
- */
 @Builder
 @Jacksonized
 public record CreateDayPlanItemDTO(
@@ -27,8 +21,7 @@ public record CreateDayPlanItemDTO(
     @Valid ReviewRefDTO review,
     @Pattern(regexp = "^[0-9]{1,19}$") String taskId,
     @NotNull @Valid TimeRangeDTO timeRange,
-    PlanWorkIntent workIntent,
-    @Valid DelayedRestDTO confirmedDelayedRest) {
+    PlanWorkIntent workIntent) {
     public CreateDayPlanItemDTO {
         aiReason = aiReason == null ? JsonNullable.undefined() : aiReason;
     }

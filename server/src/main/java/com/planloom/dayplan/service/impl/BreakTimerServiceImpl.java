@@ -9,18 +9,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-/**
- * 用 macOS 系统音播放一次休息结束提示音。
- *
- * @author silas
- * @since 2026-12-02
- */
 @Service
 @Slf4j
 public class BreakTimerServiceImpl implements BreakTimerService {
-    /** 系统自带的一次性提示音。 */
     private static final String CHIME_FILE = "/System/Library/Sounds/Glass.aiff";
-    /** 包含调用开销的最长播放时间。 */
     private static final long PLAY_TIMEOUT_SECONDS = 4;
 
     @Override

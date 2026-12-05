@@ -4,6 +4,8 @@ import { date, reference, text, timeRange, timestamp, version as count } from ".
 const flag = z.boolean();
 export const statsPeriod = z.enum(["DAY", "WEEK", "MONTH"]);
 export const statsDimension = z.enum(["GOAL", "ACTIVITY_TAG"]);
+const statsResponseDimension = statsDimension.or(z.literal("PHASE"));
+const statsCategoryKind = statsResponseDimension.or(z.literal("UNASSIGNED"));
 const dateRange = { startDate: date, endDate: date };
 const actual = { plannedActualSeconds: count, unplannedActualSeconds: count };
 const actualTotal = { totalActualSeconds: count, ...actual };
@@ -11,7 +13,7 @@ const basisPoints = count.max(10000).nullable();
 const peak = z.looseObject({ startDate: date, startAt: timestamp, actualSeconds: count }).nullable();
 
 export const statsResponse = z.looseObject({
-  period: statsPeriod, dimension: statsDimension, currentBusinessDate: date,
+  period: statsPeriod, dimension: statsResponseDimension, currentBusinessDate: date,
   range: z.looseObject({ ...dateRange, asOfDate: date, complete: flag }),
   filter: z.looseObject({
     kind: z.enum(["ALL", "UNASSIGNED", "OBJECT"]), ref: reference.nullable(),
@@ -38,7 +40,7 @@ export const statsResponse = z.looseObject({
     ...actualTotal, overlapSeconds: count,
     items: z.array(z.looseObject({
       category: z.looseObject({
-        kind: z.enum(["GOAL", "ACTIVITY_TAG", "UNASSIGNED"]), ref: reference.nullable(),
+        kind: statsCategoryKind, ref: reference.nullable(),
         colorKey: text.nullable(),
       }),
       actualSeconds: count, ...actual, shareBasisPoints: basisPoints, distributionBasisPoints: basisPoints,

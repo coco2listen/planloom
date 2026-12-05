@@ -2,7 +2,7 @@ import type { SchedulingConflictVO } from '../features/dayplan/types/dayplan';
 import type { TaskPredecessor } from '../features/task/types/task';
 
 export interface Result<T> {
-  code: 'SUCCESS' | 'PENDING_CHANGE_CREATED';
+  code: 'SUCCESS';
   message: string;
   data: T;
 }
@@ -23,16 +23,6 @@ export interface Problem {
   detail?: string;
   affectedDates?: string[];
   fieldErrors?: { field: string; message: string }[];
-  versionConflict?: {
-    currentVersion: number;
-    operation: 'MODIFY' | 'DELETE';
-    fields: {
-      field: string;
-      currentValue: unknown;
-      proposedValue?: unknown;
-      lastChange?: LastChange;
-    }[];
-  };
   schedulingConflicts?: SchedulingConflictVO[];
   executionDependencies?: TaskPredecessor[];
   segmentConflicts?: {
@@ -45,23 +35,15 @@ export interface Problem {
     startedAt: string;
     endedAt?: string;
   }[];
-  actualLaunchMode?: 'MANUAL' | 'LOGIN' | 'UNRECOGNIZED' | 'UNKNOWN';
-  launchModeFailure?: {
-    reason: 'PERMISSION_DENIED' | 'WRITE_FAILED' | 'LAUNCHCTL_FAILED' | 'TIMEOUT';
-    path?: { path: string; displayPath: string };
-    actualMode: NonNullable<Problem['actualLaunchMode']>;
-  };
   coverageIssues?: CoverageIssueVO[];
   activityTagReferences?: {
-    weekTemplateSlotCount: number;
-    pendingTemplateSlotCount: number;
+    templateSlotCount: number;
     exceptionDates: string[];
   };
 }
 
 export interface CoverageIssueVO {
-  kind: 'GAP' | 'OVERLAP';
-  weekday?: number;
+  kind: 'GAP' | 'OVERLAP' | 'ZERO_LENGTH' | 'OUTSIDE_DAY';
   businessDate?: string;
   start: string;
   end: string;

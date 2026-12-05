@@ -132,7 +132,6 @@ export function useDesignToast() {
 }
 
 export function DesignToast({ toast, dismiss }: { toast?: DesignToastValue; dismiss: () => void }) {
-  // 仅保留成功提示的视觉退场。操作和读屏通知随业务状态立即结束。
   const [lastSuccess, setLastSuccess] = useState<DesignToastValue>();
   const retain = toast?.kind === 'success' ? toast : undefined;
   if (toast && lastSuccess !== retain) setLastSuccess(retain);

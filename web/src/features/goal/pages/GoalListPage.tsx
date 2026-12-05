@@ -1,18 +1,15 @@
 import { useListReturn } from '../../../hooks/useListReturn';
 import { useRemovedListFocus } from '../../../hooks/useRemovedListFocus';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
-import { CircleHelp, Copy } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
-import { hasInstalledPlanningIntegration, useGetIntegrationStatus } from '../../integration/api/integration';
-import { useGoalArchive } from '../api/archive';
 import { useListGoals } from '../api/goals';
 import { TaskDependencyLockIcon, taskDependencyMessage } from '../../task/components/TaskDependencyLock';
-import { GoalArchiveFeedback } from '../components/GoalArchiveAction';
 import { GoalListFilters, clearGoalFilters } from '../components/GoalListFilters';
 import { defaultGoalSort, type GoalListItem, type GoalSearch } from '../types/goal';
 import { useCurrentBusinessDate } from '../../settings/api/app-shell';
@@ -28,7 +25,6 @@ const planningInstruction = '帮我规划一个目标';
 export function GoalListPage({ search, change }: { search: GoalSearch; change: (next: GoalSearch, replace?: boolean) => void }) {
   const goals = useListGoals({ ...search, sort: search.sort ?? defaultGoalSort, includeDependencyBlockers: true });
   const router = useRouter();
-  const archive = useGoalArchive();
   const deletion = useLocation({ select: location => location.state.deletedGoal });
   const [deletedGoalId, setDeletedGoalId] = useState(deletion?.id);
   const { toast, showToast, dismissToast } = useDesignToast();
@@ -49,8 +45,6 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   const focusSearch = () => document.getElementById('goal-search')?.focus({ preventScroll: true });
 
   const selectedId = selection?.selected;
-  const archiveStage = selectedId ? archive.entries[selectedId]?.stage : undefined;
-  const returningWhileWriting = archiveStage === 'sending' || archiveStage === 'verifying' || archiveStage === 'refreshing';
   const showDeletion = useEffectEvent((deleted: NonNullable<typeof deletion>) => {
     setDeletedGoalId(deleted.id);
     showToast({ kind: 'success', message: '已删除目标「' + deleted.name + '」' });
@@ -73,7 +67,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   });
 
   const restoredSelection = useListReturn(deletedGoalId ?? selectedId,
-    !loading && !goals.isFetching && Boolean(goals.data) && !returningWhileWriting,
+    !loading && !goals.isFetching && Boolean(goals.data),
     id => focusGoal(id, selection),
     id => { if (id === deletedGoalId) setDeletedGoalId(undefined); });
 
@@ -147,13 +141,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
           }}>{excludesArchived ? '包含已归档' : '清除筛选'}</Button>}
         </div>)}
     </section>
-    <GoalArchiveFeedback archive={archive} prepareFocus={id => {
-      const view = selection?.selected === id && !document.getElementById('goal-' + id)
-        ? readGoalListView() : currentView(id);
-      return () => focusGoal(id, view && { ...view, scroll: view.openedScroll ?? view.scroll });
-    }}>
-      <DesignToast toast={toast} dismiss={dismissToast} />
-    </GoalArchiveFeedback>
+    <DesignToast toast={toast} dismiss={dismissToast} />
   </main>;
 }
 
@@ -172,6 +160,7 @@ function GoalCard({ item, selected, deadlineWindow, onNavigate, onFocus }: {
           {item.name}
         </Link>
       </h2>
+      {item.status === 'COMPLETED' && <span className="goal-card-focus">已完成</span>}
       {item.recentFocus && <span className="goal-card-focus">近期重点</span>}
       {item.dependencyBlockers && item.dependencyBlockers.length > 0 &&
         <GoalMetric label="查看依赖锁定原因" dependencyLock value={<ul className="grid gap-1">{item.dependencyBlockers.map(blocker =>
@@ -179,20 +168,15 @@ function GoalCard({ item, selected, deadlineWindow, onNavigate, onFocus }: {
         )}</ul>}>
           <TaskDependencyLockIcon />
         </GoalMetric>}
-      {item.hasPendingChange && <Link className="goal-card-pending" to="/goals/$goalId" params={target} search={{ review: 'pending' }}
-        aria-label={item.name + '：待确认变更'} title="待确认变更" onClick={onNavigate}>
-        <CircleHelp size={18} aria-hidden="true" />
-      </Link>}
+
     </div>
     <GoalPriorityMetric priority={item.priority} />
-    <GoalProgressMetric tasks={item.tasks} milestones={item.milestones} />
+    <GoalProgressMetric tasks={item.tasks} phases={item.phases} />
     <GoalDeadlineMetric date={item.deadlineDate} hint={item.deadlineHint} window={deadlineWindow} />
   </li>;
 }
 
 function GoalsEmptyGuide() {
-  const integration = useGetIntegrationStatus();
-  const installed = hasInstalledPlanningIntegration(integration.data?.data.data);
   const [copyStatus, setCopyStatus] = useState('');
 
   async function copyPlanningInstruction() {
@@ -206,21 +190,10 @@ function GoalsEmptyGuide() {
 
   return <section className="goal-list-empty" aria-label="建立第一个目标">
     <h2>还没有任何目标</h2>
-    {integration.isPending && <div role="status" className="grid w-full max-w-sm justify-items-center gap-3">
-      <span className="sr-only">正在检查 AI 集成…</span>
-      <Skeleton className="h-5 w-full motion-reduce:animate-none" />
-      <Skeleton className="h-9 w-32 motion-reduce:animate-none" />
-    </div>}
-    {integration.error && <Feedback error={integration.error} retry={() => void integration.refetch()} />}
-    {integration.isSuccess && (installed ? <>
-      <p>在 Claude 或 Codex 里说「{planningInstruction}」。</p>
-      <Button type="button" variant="outline" onClick={() => void copyPlanningInstruction()}>
-        <Copy size={16} aria-hidden="true" />复制规划指令
-      </Button>
-      {copyStatus && <p role="status">{copyStatus}</p>}
-    </> : <>
-      <p>先为 Claude 或 Codex 安装 AI 集成，就可以在对话中建立目标。</p>
-      <Button asChild><Link to="/settings" search={{ category: 'ai' }}>去设置页安装</Link></Button>
-    </>)}
+    <p>在客户端配置 Planloom MCP 和 Skill 后，可以在对话中建立目标。</p>
+    <Button type="button" variant="outline" onClick={() => void copyPlanningInstruction()}>
+      <Copy size={16} aria-hidden="true" />复制规划指令
+    </Button>
+    {copyStatus && <p role="status">{copyStatus}</p>}
   </section>;
 }

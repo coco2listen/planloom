@@ -6,18 +6,11 @@ import com.planloom.schedule.model.enums.ActivityTagAction;
 import com.planloom.schedule.model.enums.ActivityTagCategory;
 import com.planloom.schedule.model.enums.ColorKey;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-/**
- * 活动标签详情及其可执行操作。
- *
- * @author silas
- * @since 2026-11-20
- */
 @JsonPropertyOrder({
     "activityTagId",
     "allowedActions",
@@ -26,12 +19,10 @@ import java.util.List;
     "colorKey",
     "disabledAt",
     "includeInPlan",
-    "name",
-    "version"
+    "name"
 })
 public record ActivityTagVO(
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String activityTagId,
-    @NotNull @Min(0L) Long version,
     @NotNull String name,
     @NotNull @Valid ActivityTagCategory category,
     @JsonInclude(JsonInclude.Include.ALWAYS) String builtinCode,

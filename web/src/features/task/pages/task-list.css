@@ -10,9 +10,6 @@
 }
 .task-create-dialog .task-form-fields [data-slot="textarea"] { --color-input: var(--color-border-control); }
 .task-create-dialog small[role="alert"] { color: var(--color-warning); }
-.task-create-goals { max-height: 132px; overflow-y: auto; padding: 4px; }
-.task-create-goals label { min-width: 0; overflow-wrap: anywhere; cursor: pointer; }
-.task-create-goals input { accent-color: var(--color-primary); flex: none; }
 .task-form-wide { grid-column: 1 / -1; }
 .task-create-dialog footer { display: flex; justify-content: end; align-items: center; gap: 8px; margin-top: 16px; }
 .task-create-dialog footer small { margin-inline-end: auto; }

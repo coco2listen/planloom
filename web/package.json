@@ -7,8 +7,7 @@
     "build": "vite build && tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test",
-    "test:e2e:list": "playwright test --list"
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
@@ -31,7 +30,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@faker-js/faker": "10.6.0",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/router-plugin": "1.169.0",
@@ -40,8 +38,6 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.3.0",
     "msw": "3.0.6",
-    "pixelmatch": "8.0.0",
-    "pngjs": "7.0.0",
     "shadcn": "4.23.0",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",

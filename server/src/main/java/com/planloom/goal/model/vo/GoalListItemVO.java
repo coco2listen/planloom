@@ -11,16 +11,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * 目标列表的一行及其聚合计数。
- *
- * @author silas
- * @since 2026-11-20
- */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record GoalListItemVO(String goalId, String name, String description, Status status, boolean archived,
-    boolean hasPendingChange, Priority priority, GoalNature nature, boolean recentFocus, LocalDate deadlineDate,
-    @JsonInclude(JsonInclude.Include.NON_NULL) DueHintVO deadlineHint, ProgressRatioVO milestones,
+    Priority priority, GoalNature nature, boolean recentFocus, LocalDate deadlineDate,
+    @JsonInclude(JsonInclude.Include.NON_NULL) DueHintVO deadlineHint, ProgressRatioVO phases,
     ProgressRatioVO tasks, Long totalInvestmentSeconds, Long monthInvestmentSeconds, Instant createdAt,
     Instant updatedAt,
     @JsonInclude(JsonInclude.Include.NON_NULL) List<@NotNull @Valid GoalTaskDependencyVO> dependencyBlockers) {

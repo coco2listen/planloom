@@ -25,12 +25,6 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
-/**
- * 通过业务日期读取入口观察同一请求的采样次数和跨日结果。
- *
- * @author silas
- * @since 2026-11-29
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -46,8 +40,7 @@ class RequestClockContractTest {
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry properties) throws IOException {
-        Files.writeString(home.resolve("config.json"), "{\"port\":18098}");
-        properties.add("PLANLOOM_HOME", home::toString);
+        IsolatedWorkspace.configure(properties, home);
     }
 
     @Test
@@ -63,18 +56,13 @@ class RequestClockContractTest {
 
     private String readDate() throws Exception {
         String path = "/api/settings/business-day";
-        byte[] body = mvc.perform(get(path).servletPath(path).header("Host", "127.0.0.1:18098")
-            .header("Origin", "http://127.0.0.1:18098")).andReturn().getResponse().getContentAsByteArray();
+        byte[] body =
+            mvc.perform(get(path).servletPath(path).header("Host", "localhost").header("X-Planloom-Request", "1")
+                .header("Origin", "http://127.0.0.1:18098")).andReturn().getResponse().getContentAsByteArray();
         JsonNode response = json.readTree(body);
         return response.at("/data/currentBusinessDay/businessDate").asString();
     }
 
-    /**
-     * 使用跨过日界的两个相邻源采样。
-     *
-     * @author silas
-     * @since 2026-11-29
-     */
     @TestConfiguration(proxyBeanMethods = false)
     static class ClockFixture {
         @Bean

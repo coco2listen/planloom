@@ -11,14 +11,7 @@ import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.util.MultiValueMap;
 
-/**
- * 目标和任务列表共用的查询参数读取规则。
- *
- * @author silas
- * @since 2026-11-29
- */
 public final class ListQueryParameters {
-    /** 日期参数的传输格式。 */
     private static final Pattern DATE_PATTERN = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
 
     private ListQueryParameters() {}
