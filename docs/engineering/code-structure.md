@@ -74,10 +74,8 @@ server/
 ```
 
 1. **Controller**：负责 HTTP 入参绑定、校验与调用 Service，业务逻辑由 Service 承担。
-   1. 类上用 `@RequestMapping("/api")` 声明前缀。方法依次使用 `@Operation(summary, description)`、只写路径的专用映射注解（如 `@GetMapping`、`@PatchMapping`），以及固定状态需要的 `@ResponseStatus`。动态状态取自实际业务结果。
-   2. `@Operation` 的 `summary` 和 `description` 逐字引用对应 operation 的中文摘要和英文说明。未提供 `description` 时只写 `summary`。依赖锁定版本的 `swagger-annotations`。注解仅用于描述接口，服务端无需 springdoc、`/v3/api-docs` 或 Swagger UI。
-   3. 每个参数单独一行，保留绑定与校验注解、必填性及默认值。方法签名结束后空一行再写方法体。成功方法返回具体的 `Result<XxxVO>` 或 `Result<Void>`。
-   4. 方法用 `@McpTool("工具名")` 声明 MCP 调用权限，工具名取自对应 operation 的 `x-mcp-tool`。未标注的方法默认仅允许 Web 调用。仅允许 MCP 调用的接口在注解上显式声明。
+   1. 类上用 `@RequestMapping("/api")` 声明前缀。方法使用只写路径的专用映射注解（如 `@GetMapping`、`@PatchMapping`），以及固定状态需要的 `@ResponseStatus`。动态状态取自实际业务结果。不强制标注 `@Operation` 或 `@McpTool`。
+   2. 每个参数单独一行，保留绑定与校验注解、必填性及默认值。方法签名结束后空一行再写方法体。成功方法返回具体的 `Result<XxxVO>` 或 `Result<Void>`。
 2. **Service**：业务规则、事务与模块协调；普通 Service 只声明接口，公共方法显式写 public；所有实现（包括单行操作）放在 `service/impl/*ServiceImpl`。
 3. **Mapper**：常规 CRUD、存在性、计数和分页使用 BaseMapper；按主键调用 `selectById`，单表条件统一使用 `Wrappers.<实体类型>query()` 与字符串列名。按 [ADR 0005](../adr/0005-backend-runtime-and-persistence.md)，`PlanVersionMapper.page` 使用注解 SQL 为正式计划版本游标分页绑定 SQLite `LIMIT` 参数。每条业务查询最多读取两张表，计入子查询、CTE 和集合分支。复杂两表查询可保留 Mapper XML 并记录原因。使用业务复合主键的 `task_note`、`day_note` 显式绑定各主键列，并用 SQLite UPSERT 原子执行按键写入。超限查询由 ServiceImpl 在同一事务内拆分，收集关联键后用 IN 批读，合并时保持缺失关联、排序、去重和分页语义。
 4. **模型**：
@@ -89,7 +87,7 @@ server/
 5. **Converter**：只做必要的对象转换，例如 entity 与 VO 之间的转换。
 6. **`common/`**：只放真正跨模块复用的类型。`Problem` 与 `ProblemCode` 放在 `common/exception/`，业务规则由各模块维护。
 7. **统一响应（强制，不可降级）**：
-   1. `common/result/` 定义 `public record Result<T>(ResultCode code, String message, T data)` 与 `ResultCode`（`SUCCESS`、`PENDING_CHANGE_CREATED`）。`Result<T>` 是后端唯一的成功响应包装类：所有业务 API 的成功响应（单对象、列表、分页、页面聚合模型、待确认变更）都用它；不用 `ApiResponse<T>`、`GoalVOResult` 等独立包装类，不用 `Result<Object>`、原始类型、无约束 Map 或不安全转换。
+   1. `common/result/` 定义 `public record Result<T>(ResultCode code, String message, T data)` 与 `ResultCode`（`SUCCESS`）。`Result<T>` 是后端唯一的成功响应包装类：所有业务 API 的成功响应（单对象、列表、分页、页面聚合模型）都用它；不用 `ApiResponse<T>`、`GoalVOResult` 等独立包装类，不用 `Result<Object>`、原始类型、无约束 Map 或不安全转换。
    2. 不返回业务数据的成功操作用 `Result<Void>`（`data: null`），不用 `204` 绕过包装（HTTP 协议本身禁止响应体的情况除外）。
    3. Controller 直接返回具体的 `Result<XxxVO>`。契约中的具体响应 schema 用于描述 HTTP 响应。
    4. 错误统一由全局异常处理返回手写的 `Problem`（`application/problem+json`），覆盖业务异常、参数校验、JSON 解析与 Spring Security 拒绝；保留真实 HTTP 状态码，不暴露堆栈、令牌、数据库路径等敏感信息。不用 Spring `ProblemDetail`。
@@ -111,14 +109,14 @@ server/
    请求顶层与嵌套模型使用 `DTO`，响应顶层与嵌套模型使用 `VO`。业务值对象、枚举、`Problem` 及其细节模型、包装响应 schema 无需使用 DTO/VO 后缀。
 9. **`config/`**：跨模块的框架配置，例如规划空间数据源、MyBatis-Plus 插件、Spring Security。
 10. **Java 规范**：
-    1. 手写生产与测试代码遵循阿里巴巴 Java 规范，Service 接口方法保留显式的 `public`，p3c 规则集排除与此冲突的规则。
+    1. 手写生产与测试代码遵循阿里巴巴 Java 规范，Service 接口方法保留显式的 `public`，p3c 规则集已排除注释规则（`ali-comment.xml`）及与显式 `public` 冲突的规则。
     2. Spotless 与 VS Code 共用官方 Eclipse 格式化配置，使用 4 空格缩进，单行最多 120 列。长调用按完整实参换行，长签名按完整形参换行，Service 接口方法之间留空行，导入使用显式类型。
-    3. 每个类的中文 Javadoc 写明用途、`@author silas` 和创建日期。日期取文件在 Git 的首次提交日期，新建文件用创建日期。接口方法、Controller 方法和 Mapper 自定义方法写明用途、参数、返回值和可能抛出的异常，枚举和常量也写 Javadoc。保留原有术语和标识符，`@Override` 方法继承文档，私有方法的注释只解释跨日、版本冲突一类不直观的业务判断。
-    4. 编译开启 `javac -Xlint:all`。Spotless 与 p3c 检查覆盖生产与测试源码，违规时阻断 `mvn verify`。
+    3. 禁止在自有代码中新增普通代码注释（包括行注释、块注释、Javadoc、JSDoc、`TODO`、`FIXME`、作者及创建日期说明等解释性内容）。对具有实际编译、运行或工具控制作用的注释，优先采用成熟的非注释替代方式；仅保留依法或依许可证必须保留的声明及无法安全替代的必要功能性注释。
+    4. 编译开启 `javac -Xlint:all`。Spotless 与 p3c 检查覆盖生产与测试源码，违规时阻断 `mvn verify`；缺少普通注释不阻塞构建或测试。
 11. **资源**：
    1. Flyway 迁移放 `db/migration/`（编程式执行时显式使用同一位置）。
-   2. `application-local.yml` 用于开发运行，`application-prod.yml` 用于安装版；端口、规划空间路径等运行参数来自应用目录的本地配置文件，不写进 yml；任何 yml 都不存放 MCP 令牌或其他凭据。
-   3. 应用目录默认为 `~/Library/Application Support/Planloom/`，可由环境变量 `PLANLOOM_HOME` 改写；Spring Boot、`planloom` CLI、`planloom-mcp` 与 `planloom-integrations` 都须支持。设置后只使用指定目录，目录不存在、无权限或配置无效时明确失败，不回退到默认目录。正式安装版与正式 LaunchAgent 不设置它，它只用于测试隔离；读取应用目录的逻辑直接用 Spring 与 Node 的现成配置能力，不新增通用配置框架（决策见技术选型确认第五轮 Q31）。
+   2. 现阶段直接通过源码运行，正式运行环境固定使用 `~/Planloom/planloom.db`、默认端口 `18080`，不再维护应用目录 `config.json` 或正式安装版配置。任何 `application*.yml` 都不存放凭据。
+   3. 测试环境与正式运行环境严格隔离，严禁访问或修改 `~/Planloom/planloom.db`。
    4. 未实际使用的配置文件、XML 与迁移文件不提前创建。
 12. **禁止**：没有业务依据的 `BaseController`、`BaseService`、自定义 ORM、通用 CRUD 包装器与重复的工具类。
 13. **跨模块业务协作**（[契约草案：goal、task、pendingchange 与 decision](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/49-contract-goal-task.md) 第二轮 Q24）：
@@ -193,11 +191,11 @@ web/
     2. `web/tests/` 只放 Playwright 浏览器测试（Chromium、pixelmatch、横向溢出快照）。
     3. Vitest 显式限制收集范围为 `src/**/*.test.{ts,tsx}`，不收集 `tests/` 中的 Playwright 测试。
     4. Playwright 配置 `testDir: './tests'`，不收集源码旁的 Vitest 测试。
-    5. 测试原则不变：不写没有实际业务价值的 Fake Model TDD。
+    5. 测试原则：不强制 TDD，优先验证真实业务行为及外部可观察结果而非内部实现细节；普通 CRUD、简单组件及框架原生能力不要求逐方法编写测试；不设强制覆盖率指标，不为方便测试引入不必要的抽象层或测试专用生产代码；测试预期必须依据已确认的业务需求，不得通过修改预期、放宽断言或删除有效测试掩盖业务缺陷。
 
 ## 5. 通用能力与样板代码
 
-1. 语义匹配时优先使用 Hutool（至少 `hutool-core`），替换前核对空值、时间和边界行为；其余按需使用 JDK 或 Spring 的现成能力。手写生产与测试 Java 使用显式局部类型和显式 public 公共方法。长调用按完整实参换行，注释说明跨日等业务判断的缘由。
+1. 语义匹配时优先使用 Hutool（至少 `hutool-core`），替换前核对空值、时间和边界行为；其余按需使用 JDK 或 Spring 的现成能力。手写生产与测试 Java 使用显式局部类型和显式 public 公共方法。长调用按完整实参换行。
 2. 可变类（MyBatis-Plus entity 等需要可变属性与无参构造器的类）用 Lombok 的 `@Getter`、`@Setter`、`@NoArgsConstructor` 等必要注解；Spring bean 用 `final` 字段 + `@RequiredArgsConstructor` 做构造器注入。
 3. 不依赖 ORM 映射、纯粹表达不可变数据的类型，优先用 Java `record`。
 4. 配置类按框架的实际绑定与实例化要求选择实现方式，不强制使用 Lombok。

@@ -15,7 +15,7 @@ Don't mock:
 
 ## Designing for Mockability
 
-At system boundaries, design interfaces that are easy to mock:
+At real system boundaries only, keep external dependencies replaceable without introducing unnecessary interfaces, abstraction layers, dependency injection points, or test-only production code:
 
 **1. Use dependency injection**
 
