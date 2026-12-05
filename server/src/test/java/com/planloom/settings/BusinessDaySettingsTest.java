@@ -97,7 +97,8 @@ class BusinessDaySettingsTest {
         assertThat(days.currentDate(Instant.parse("2026-11-22T17:00:00Z"))).isEqualTo(DAY_AFTER_TOMORROW);
         assertThat(planItems()).containsExactly(
             new PlanItem(-1, TOMORROW.toString(), millis("2026-11-22T16:00:00Z"), millis("2026-11-23T02:00:00Z")),
-            new PlanItem(-2, DAY_AFTER_TOMORROW.toString(), millis("2026-11-22T23:00:00Z"), millis("2026-11-23T01:00:00Z")));
+            new PlanItem(-2, DAY_AFTER_TOMORROW.toString(), millis("2026-11-22T23:00:00Z"),
+                millis("2026-11-23T01:00:00Z")));
         assertThat(days.day(DAY_AFTER_TOMORROW).published()).isTrue();
         assertThat(sql.sql("SELECT published_at FROM business_day WHERE business_date = ?")
             .param(DAY_AFTER_TOMORROW.toString()).query(Long.class).single()).isEqualTo(PUBLISHED_AT);
