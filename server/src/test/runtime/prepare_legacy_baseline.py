@@ -58,7 +58,8 @@ def serve_copy(java, jar, baseline):
         env = {**os.environ, "PLANLOOM_HOME": str(root)}
         url = f"http://127.0.0.1:{port}"
         with (root / "server.log").open("w+") as log, subprocess.Popen(
-            [java, "--enable-native-access=ALL-UNNAMED", f"-Duser.home={root}", "-jar", jar],
+            [java, "--enable-native-access=ALL-UNNAMED", f"-Duser.home={root}", "-jar", jar,
+             f"--server.port={port}", f"--spring.datasource.url=jdbc:sqlite:{workspace / 'planloom.db'}"],
             env=env, stdout=log, stderr=subprocess.STDOUT,
         ) as child:
             try:

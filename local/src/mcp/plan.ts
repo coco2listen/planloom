@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import { lastChange } from "../protocol/pending-change.js";
-import { PlanloomError, requestPlanloom, type WriteReadBack } from "./http.js";
+import { PlanloomError, requestPlanloom } from "./http.js";
 import { date, id, queryPath, text, timeRange, timestamp, version } from "./schemas.js";
 import { registerPlanloomTool, registerReadTool } from "./tools.js";
 import { registerWriteTool } from "./write.js";
@@ -167,88 +167,6 @@ const createDayPlanInput = forDate.extend({
 });
 const createDayPlanReceipt = z.strictObject({ planId: id, versionNo: z.literal(1) });
 
-function sameDisposition(actual: z.output<typeof savedDisposition> | undefined, wanted: z.output<typeof disposition> | null) {
-  return actual?.kind === wanted?.kind && (actual?.notBeforeDate ?? null) === (wanted?.notBeforeDate ?? null);
-}
-
-function matchesTime(instant: string, submitted: z.output<typeof localTime>, zone: string) {
-  const parts = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: zone, dateStyle: "short", timeStyle: "short",
-  }).format(new Date(instant)).replace(" ", "T");
-  return parts === submitted.local && (submitted.offsetMinutes == null ||
-    Date.parse(parts + "Z") - Date.parse(instant) === submitted.offsetMinutes * 60_000);
-}
-
-async function readPlanChanges(businessDate: string, changes: z.output<typeof planItemChange>[],
-  read: Parameters<WriteReadBack>[0], firstVersion = false) {
-  const path = `/api/days/${businessDate}`;
-  const { data: current } = await read({ path, responses: { 200: dayPlan } });
-  const readVersions = async (before?: string) => (await read({
-    path: queryPath(path + "/plan-versions", { before }), responses: { 200: planVersionHistory },
-  })).data;
-  const zone = current.day.zoneId;
-  type Item = z.output<typeof scheduledItem> & { aiReason?: string | null };
-  const atTime = (row: Item, proposed: z.output<typeof plannedTime>) =>
-    matchesTime(row.timeRange.startAt, proposed.start, zone) && matchesTime(row.timeRange.endAt, proposed.end, zone);
-  const matches = (items: Item[], change: z.output<typeof planItemChange>) => {
-    if (change.kind === "REMOVE") return !items.some(row => row.planItemId === change.planItemId);
-    if (change.kind === "MOVE") return items.some(row => row.planItemId === change.planItemId && atTime(row, change.timeRange)
-      && (row.delayedRest?.delayMinutes ?? null) === (change.confirmedDelayedRest?.delayMinutes ?? null)
-      && (row.delayedRest?.restMinutes ?? null) === (change.confirmedDelayedRest?.restMinutes ?? null));
-    const item = change.item;
-    return items.some(row => row.kind === item.kind && row.activityTag.activityTagId === item.activityTagId
-      && (item.kind !== "TASK" || row.task?.taskId === item.taskId)
-      && row.review?.reviewSequenceId === item.review?.reviewSequenceId && row.review?.round === item.review?.round
-      && (row.aiReason ?? null) === item.aiReason && row.workIntent === item.workIntent
-      && (row.delayedRest?.delayMinutes ?? null) === (item.confirmedDelayedRest?.delayMinutes ?? null)
-      && (row.delayedRest?.restMinutes ?? null) === (item.confirmedDelayedRest?.restMinutes ?? null)
-      && atTime(row, item.timeRange));
-  };
-  const matchesGroup = (entry: z.output<typeof planVersionHistory>["items"][number]) => {
-    if (firstVersion && entry.versionNo !== 1) return false;
-    const diffs = firstVersion
-      ? entry.items.map(item => ({ kind: "ADDED", planItemId: item.planItemId }))
-      : entry.changes;
-    if (!firstVersion && !diffs.length) return false;
-    const remaining = new Map(diffs.map(diff => [diff.planItemId, diff.kind]));
-    const specified = new Set<string>();
-    for (const change of changes) {
-      if (change.kind === "ADD") {
-        const added = entry.items.find(row => remaining.get(row.planItemId) === "ADDED" && matches([row], change));
-        if (!added) return false;
-        remaining.delete(added.planItemId);
-      } else {
-        if (specified.has(change.planItemId) || !matches(entry.items, change)) return false;
-        specified.add(change.planItemId);
-        const kind = remaining.get(change.planItemId);
-        if (change.kind === "REMOVE" && (kind !== "REMOVED" || entry.versionNo <= change.basePlanVersion + 1)) return false;
-        if (change.kind === "MOVE" && kind !== undefined && kind !== "MOVED") return false;
-        remaining.delete(change.planItemId);
-      }
-    }
-    return remaining.size === 0;
-  };
-  const matchingHistory = [];
-  let before: string | undefined;
-  // 自动核实只读有限的历史页。更早的版本仍可通过 list_plan_versions 查看。
-  for (let page = 0; page < 5; page++) {
-    const history = await readVersions(before);
-    matchingHistory.push(...history.items.filter(matchesGroup));
-    before = history.nextCursor ?? undefined;
-    if (!before) break;
-  }
-  return {
-    goalReached: !!current.formalPlan && changes.every(change => matches(current.items, change))
-      && (!firstVersion || current.items.length === changes.length) && matchingHistory.length > 0,
-    fields: { businessDate, currentPlan: current.formalPlan ?? null,
-      currentItems: current.items.filter(row => firstVersion || changes.some(change => change.kind === "ADD"
-        ? matches([row], change) : row.planItemId === change.planItemId)),
-      matchingVersions: matchingHistory.map(({ versionNo, operationId, change }) => ({ versionNo, operationId, change })),
-      olderVersionsAvailable: before !== undefined },
-    version: current.formalPlan?.versionNo,
-  };
-}
-
 export function registerPlanTools(server: McpServer) {
   registerReadTool(server, "get_business_day_settings", {
     description: "Read the current and next business dates with their actual time intervals, business timezone and boundary.",
@@ -276,8 +194,6 @@ export function registerPlanTools(server: McpServer) {
     request: ({ businessDate, ...body }) => ({
       method: "POST", path: `/api/days/${businessDate}/plan`, body, responses: { 201: createDayPlanReceipt },
     }),
-    readBack: ({ businessDate, items }, read) => readPlanChanges(businessDate,
-      items.map(item => ({ kind: "ADD", item })), read, true),
   });
   registerWriteTool(server, "apply_plan_item_change", {
     description: "Add, move or remove one specified item from the next business date's formal plan. Use the latest planItemId for moves and removals, and the current planVersion as basePlanVersion for a removal. If the result is unknown, consult the current plan and saved versions.",
@@ -286,7 +202,6 @@ export function registerPlanTools(server: McpServer) {
       method: "POST", path: `/api/days/${businessDate}/plan-item-changes`, body: change,
       responses: { 200: planItemChangeReceipt },
     }),
-    readBack: ({ businessDate, change }, read) => readPlanChanges(businessDate, [change], read),
   });
   registerWriteTool(server, "apply_day_plan_replan", {
     description: "After the user confirms the exact additions, moves and removals, apply them together to the next business date's formal plan. Preserve unlisted items. One invalid change rejects the whole batch. If the result is unknown, compare the entire batch with one saved version and consult the current plan.",
@@ -295,7 +210,6 @@ export function registerPlanTools(server: McpServer) {
       method: "POST", path: `/api/days/${businessDate}/plan-replans`, body: { changes },
       responses: { 200: dayPlanReplanReceipt },
     }),
-    readBack: ({ businessDate, changes }, read) => readPlanChanges(businessDate, changes, read),
   });
   registerReadTool(server, "list_schedule_template_versions", {
     description: "Read complete saved routine template versions in the current planning space, newest first, with their operation source. Matching content or an empty result cannot establish what happened to an individual request.",
@@ -327,16 +241,6 @@ export function registerPlanTools(server: McpServer) {
       method: "PATCH", path: `/api/plan-items/${planItemId}/disposition`,
       body: { disposition }, responses: { 200: planItem },
     }),
-    readBack: async ({ businessDate, planItemId, disposition }, read) => {
-      const { data } = await read({ path: `/api/days/${businessDate}`, responses: { 200: dayPlan } });
-      const actual = data.items.find(item => item.planItemId === planItemId);
-      return {
-        goalReached: !!actual && sameDisposition(actual.execution.disposition, disposition),
-        fields: { businessDate, planItemId, present: !!actual, disposition: actual?.execution.disposition ?? null,
-          change: actual?.execution.dispositionChange ?? null },
-        version: actual?.execution.version,
-      };
-    },
   });
   registerWriteTool(server, "update_unplanned_activity_disposition", {
     description: "Save or clear the user's disposition for a task-linked unplanned activity on the specified business date. If the result is unknown, read the current activity's disposition and its last change.",
@@ -345,15 +249,5 @@ export function registerPlanTools(server: McpServer) {
       method: "PATCH", path: `/api/unplanned-activities/${unplannedActivityId}/disposition`,
       body: { disposition }, responses: { 200: unplannedActivity },
     }),
-    readBack: async ({ businessDate, unplannedActivityId, disposition }, read) => {
-      const { data } = await read({ path: `/api/days/${businessDate}`, responses: { 200: dayPlan } });
-      const actual = data.unplannedActivities.find(activity => activity.unplannedActivityId === unplannedActivityId);
-      return {
-        goalReached: !!actual && sameDisposition(actual.disposition, disposition),
-        fields: { businessDate, unplannedActivityId, present: !!actual, disposition: actual?.disposition ?? null,
-          change: actual?.dispositionChange ?? null },
-        version: actual?.version,
-      };
-    },
   });
 }

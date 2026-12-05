@@ -33,7 +33,9 @@ class SourceService:
             self.argfile.write_text(f'{options[0]}\n"{options[1]}"\n--disable-@files\n')
             options = ["@" + self.argfile.name]
         self.command = [str(java), *options, "-jar", self.archive.name,
-                        f"--PLANLOOM_HOME={home}", "@application-literal"]
+                        f"--PLANLOOM_HOME={home}", f"--server.port={port}",
+                        f"--spring.datasource.url=jdbc:sqlite:{home / 'Planloom' / 'planloom.db'}",
+                        "@application-literal"]
 
     def request(self, path, method="GET", body=None, **headers):
         request_headers = {"Sec-Fetch-Site": "same-origin", "Origin": self.origin, **headers}

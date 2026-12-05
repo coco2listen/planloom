@@ -1,14 +1,14 @@
 package com.planloom.goal;
 
+import com.planloom.config.FileClockTestConfig;
 import com.planloom.SqlObservation.Sample;
 import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
 import com.planloom.common.exception.BusinessException;
-import com.planloom.config.WorkspaceDataSource;
+
 import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.model.entity.PhasePrecedence;
 import com.planloom.goal.service.PhaseGraphService;
-import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -23,6 +23,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -61,13 +62,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * @since 2026-11-20
  */
 @SpringBootTest
-@Import(SqlObservation.class)
+@Import({SqlObservation.class, FileClockTestConfig.class})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class GoalTransactionTest {
     /** 事务联验使用的本地服务地址。 */
-    private static final String HOST = "127.0.0.1:18102";
+    private static final String HOST = "localhost";
     /** 规划空间初始化端点。 */
     private static final String HEALTH = "/api/health";
     /** 目标 API 端点。 */
@@ -103,21 +104,19 @@ class GoalTransactionTest {
     @Autowired
     SqlObservation sql;
     @Autowired
-    WorkspaceDataSource workspaceDataSource;
+    DataSource workspaceDataSource;
     @Autowired
     PlatformTransactionManager transactions;
     @Autowired
     PhaseGraphService graphs;
     @Autowired
     GoalMapper goalMapper;
-    private String bearer;
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry properties) throws Exception {
         Path home = Files.createDirectory(root.resolve("app"));
-        Files.writeString(home.resolve("config.json"), "{\"port\":18102}");
         Files.writeString(home.resolve("test-clock.json"), clock("2026-11-19T03:59:59Z"));
-        properties.add("PLANLOOM_HOME", home::toString);
+        IsolatedWorkspace.configure(properties, home);
     }
 
     @Test
@@ -134,8 +133,7 @@ class GoalTransactionTest {
             if (index == 1 || index == ROUTE_SIZE) {
                 Set<String> mode = new LinkedHashSet<>();
                 Sample<MvcResult> sample = sql.measure(
-                    () -> send(get(RULES).param("date", "2026-11-20").param("goalIds", goal)
-                        .header("Authorization", "Bearer " + bearer)),
+                    () -> send(get(RULES).param("date", "2026-11-20").param("goalIds", goal)),
                     statement -> statement.startsWith("select") || statement.startsWith("with"),
                     row -> mode.add(mode(row)));
                 observed.add("HTTP " + sample.response().getResponse().getStatus() + "，"
@@ -254,7 +252,6 @@ class GoalTransactionTest {
     void setup() throws Exception {
         Path home = Path.of(environment.getRequiredProperty("PLANLOOM_HOME"));
         IsolatedWorkspace.setInitialBoundary(home.resolve("Planloom"), "UTC", "04:00");
-        bearer = Files.readString(home.resolve("mcp-token")).strip();
     }
 
     @Test
@@ -532,8 +529,7 @@ class GoalTransactionTest {
     }
 
     private MockHttpServletRequestBuilder webPost(String path, String key) throws Exception {
-        Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
-        return post(path).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue());
+        return post(path);
     }
 
     @Test
@@ -598,9 +594,7 @@ class GoalTransactionTest {
         String path = "/api/phases/" + id;
         String basis = data(send(webPost(path + "/deletion-preview", "cascade-preview")))
             .path("previewBasis").asString();
-        Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
-        MockHttpServletRequestBuilder request = delete(path).cookie(csrf)
-            .header("X-XSRF-TOKEN", csrf.getValue())
+        MockHttpServletRequestBuilder request = delete(path)
             .param("baseVersion", "0").param("previewBasis", basis);
         sqlite("""
             CREATE TRIGGER abort_route_deletion BEFORE DELETE ON phase WHEN OLD.id = %s
@@ -655,9 +649,7 @@ class GoalTransactionTest {
         String path = GOALS + "/" + goalId;
         String basis = data(send(webPost(path + "/deletion-preview", "rollback-deletion-preview")))
             .path("previewBasis").asString();
-        Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
-        MockHttpServletRequestBuilder removal = delete(path).cookie(csrf)
-            .header("X-XSRF-TOKEN", csrf.getValue())
+        MockHttpServletRequestBuilder removal = delete(path)
             .param("baseVersion", "0").param("previewBasis", basis);
         sqlite("""
             CREATE TRIGGER abort_goal_audit BEFORE INSERT ON deletion_record
@@ -724,9 +716,7 @@ class GoalTransactionTest {
         String path = "/api/tasks/" + taskId;
         String basis = data(send(webPost(path + "/deletion-preview", "rollback-direct-task-preview")))
             .path("previewBasis").asString();
-        Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
-        MockHttpServletRequestBuilder removal = delete(path).cookie(csrf)
-            .header("X-XSRF-TOKEN", csrf.getValue())
+        MockHttpServletRequestBuilder removal = delete(path)
             .param("baseVersion", "0").param("previewBasis", basis);
         sqlite("""
             CREATE TRIGGER abort_task_audit BEFORE INSERT ON deletion_record
@@ -794,8 +784,7 @@ class GoalTransactionTest {
     }
 
     private MockHttpServletRequestBuilder webPut(String path, String key, String body) throws Exception {
-        Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
-        return put(path).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
+        return put(path)
             .contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
@@ -877,17 +866,19 @@ class GoalTransactionTest {
     }
 
     private MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder request, String key, String body) {
-        return request.header("Authorization", "Bearer " + bearer)
+        return request
             .contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
     private MvcResult send(MockHttpServletRequestBuilder request)
         throws Exception {
-        return mvc.perform(request.header("Host", HOST).header("Origin", "http://" + HOST)
-            .with(servlet -> {
-                servlet.setServletPath(servlet.getRequestURI());
-                return servlet;
-            })).andReturn();
+        return mvc
+            .perform(request.header("Host", HOST).header("X-Planloom-Request", "1").header("Origin", "http://" + HOST)
+                .with(servlet -> {
+                    servlet.setServletPath(servlet.getRequestURI());
+                    return servlet;
+                }))
+            .andReturn();
     }
 
     private JsonNode data(MvcResult response) throws Exception {
