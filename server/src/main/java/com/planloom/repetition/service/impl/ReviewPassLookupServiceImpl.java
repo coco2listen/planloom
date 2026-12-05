@@ -33,6 +33,11 @@ public class ReviewPassLookupServiceImpl implements ReviewPassLookupService {
     }
 
     @Override
+    public boolean hasActivityPass(long id) {
+        return passes.exists(Wrappers.<ReviewPass>query().eq("unplanned_activity_id", id));
+    }
+
+    @Override
     public Map<Long, CarrierPass> planItems(Set<Long> ids) {
         return carriers(ids, true);
     }

@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
-import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.dayplan.model.enums.PlanItemKind;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
 import com.planloom.dayplan.service.DayPlanItemLookupService.CurrentItem;
@@ -23,7 +22,6 @@ import com.planloom.repetition.model.entity.ReviewSequence;
 import com.planloom.repetition.model.enums.ReviewSequenceStatus;
 import com.planloom.repetition.model.vo.ReviewInvestmentVO;
 import com.planloom.repetition.model.vo.ReviewPassDateVO;
-import com.planloom.repetition.model.vo.ReviewRoundStateVO;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.repetition.service.ReviewInvestmentService;
 import com.planloom.repetition.service.ReviewPassService;
@@ -47,12 +45,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.sqlite.SQLiteErrorCode;
 import org.sqlite.SQLiteException;
 
-/**
- * 在同一写事务核对承载记录、记录达标并推进序列。
- *
- * @author silas
- * @since 2026-11-21
- */
 @Service
 @RequiredArgsConstructor
 public class ReviewPassServiceImpl implements ReviewPassService {
@@ -71,11 +63,10 @@ public class ReviewPassServiceImpl implements ReviewPassService {
     public ReviewSequenceVO confirm(long sequenceId, int round, ConfirmReviewPassDTO request) {
         Instant now = clock.instant();
         LocalDate today = days.currentDate(now);
-        ReviewRoundKey scope = new ReviewRoundKey(sequenceId, round);
         ReviewSequence sequence = sequence(sequenceId);
         List<Coverage> coverage = new ArrayList<>();
-        coverage.add(coverage(sequence, round, request.baseVersion(), today));
-        ReviewPass carrier = carrier(sequence, round, request.carrier());
+        coverage.add(coverage(sequence, round));
+        Carrier carrier = carrier(sequence, round, request.carrier());
         Set<Long> sequenceIds = new HashSet<>();
         sequenceIds.add(sequenceId);
         if (request.additionalCoverage() != null) {
@@ -85,23 +76,23 @@ public class ReviewPassServiceImpl implements ReviewPassService {
                     throw invalidCoverage("同一复习序列只能确认一个当前轮次");
                 }
                 ReviewSequence covered = sequence(extraId);
-                if (covered.taskId() != sequence.taskId()) {
+                if (sequence.taskId() == null || !Objects.equals(covered.taskId(), sequence.taskId())) {
                     throw invalidCoverage("只能同时确认同一原任务的复习范围");
                 }
-                coverage.add(coverage(covered, extra.round(), extra.baseVersion(), today));
+                coverage.add(coverage(covered, extra.round()));
             }
         }
 
         long batchId = identifiers.nextId(carrier).longValue();
         if (request.execution() != null) {
-            boolean planned = carrier.getPlanItemId() != null;
-            long ownerId = planned ? carrier.getPlanItemId() : carrier.getUnplannedActivityId();
+            boolean planned = carrier.planItemId() != null;
+            long ownerId = planned ? carrier.planItemId() : carrier.unplannedActivityId();
             execution.completeReviewCarrier(planned, ownerId,
                 request.execution().stopRunningSegmentId(), now);
         }
         LocalDate completed = completionDate(carrier, sequenceIds, coverage, today);
         for (Coverage confirmed : coverage) {
-            checkDate(completed, today, confirmed.current().dueDate(), confirmed.previousCompletion());
+            checkDate(completed, today, confirmed.earliestCompletion());
             confirmRange(confirmed, carrier, completed, batchId, now);
         }
         return sequenceView(sequenceId, today);
@@ -111,10 +102,10 @@ public class ReviewPassServiceImpl implements ReviewPassService {
     @Transactional(readOnly = true)
     public ReviewPassDateVO previewDate(long sequenceId, int round, String stopRunningSegmentId,
         ReviewPassCarrierDTO request) {
-        ReviewPass carrier = carrier(sequence(sequenceId), round, request);
+        Carrier carrier = carrier(sequence(sequenceId), round, request);
         boolean stopsCarrierTimer = stopRunningSegmentId != null && execution.runningTimer()
-            .filter(timer -> stopRunningSegmentId.equals(timer.segmentId()) && carrierType(carrier) == timer.ownerType()
-                && carrierId(carrier).equals(timer.ownerId()))
+            .filter(timer -> stopRunningSegmentId.equals(timer.segmentId()) && carrier.type() == timer.ownerType()
+                && carrier.id().equals(timer.ownerId()))
             .isPresent();
         if (stopsCarrierTimer) {
             return new ReviewPassDateVO(days.today());
@@ -126,55 +117,56 @@ public class ReviewPassServiceImpl implements ReviewPassService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public ReviewSequenceVO undo(long sequenceId, int round, VersionedActionDTO request) {
+    public ReviewSequenceVO undo(long sequenceId, int round) {
         Instant now = clock.instant();
         LocalDate today = days.currentDate(now);
-        ReviewRoundKey scope = new ReviewRoundKey(sequenceId, round);
         ReviewSequence sequence = sequence(sequenceId);
         checkUndoSequence(sequence);
-        List<ReviewPass> active = activePasses(sequenceId);
-        ReviewPass pass = active.stream().filter(row -> row.getRoundNo() == round).findFirst()
-            .orElseThrow(() -> new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_ROUND_NOT_PASSED,
-                "本轮没有可撤销的有效达标"));
-        List<ReviewPass> group = passes.selectList(Wrappers.<ReviewPass>query()
-            .eq("batch_id", pass.getBatchId()).isNull("revoked_at"));
-        for (ReviewPass covered : group) {
-            checkUndo(sequence(covered.getReviewSequenceId()), covered.getRoundNo());
+        ReviewPass pass = passes.activeRound(sequenceId, round);
+        if (pass == null) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_ROUND_NOT_PASSED,
+                "本轮没有可撤销的有效达标");
         }
-        passes.update(Wrappers.<ReviewPass>update().eq("batch_id", pass.getBatchId()).isNull("revoked_at")
-            .set("revoked_at", now.toEpochMilli()));
+        List<ReviewPass> group = passes.selectList(Wrappers.<ReviewPass>query().eq("batch_id", pass.getBatchId()));
         for (ReviewPass covered : group) {
-            ReviewSequence coveredSequence = sequence(covered.getReviewSequenceId());
-            ReviewSequenceStatus status = coveredSequence.status() == ReviewSequenceStatus.ENDED
-                && !coveredSequence.manuallyEnded() ? ReviewSequenceStatus.ACTIVE : coveredSequence.status();
-            updateSequence(coveredSequence, status, now);
+            checkUndoSequence(sequence(covered.getSequenceId()));
+            if (passes.exists(Wrappers.<ReviewPass>query().eq("sequence_id", covered.getSequenceId())
+                .gt("round_no", covered.getRoundNo()))) {
+                throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.LATER_ROUND_PASSED, "后续复习轮次已达标");
+            }
         }
+        passes.delete(Wrappers.<ReviewPass>query().eq("batch_id", pass.getBatchId()));
         return sequenceView(sequenceId, today);
     }
 
-    private Coverage coverage(ReviewSequence sequence, int round, long baseVersion, LocalDate today) {
+    private Coverage coverage(ReviewSequence sequence, int round) {
         List<ReviewPass> active = activePasses(sequence.id());
         if (active.stream().anyMatch(pass -> pass.getRoundNo() == round)) {
             throw alreadyPassed();
         }
-        if (sequence.status() != ReviewSequenceStatus.ACTIVE) {
+        ReviewSequenceStatus status = ReviewSequenceConverter.status(sequence, active);
+        if (status != ReviewSequenceStatus.ACTIVE) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_SEQUENCE_NOT_ACTIVE, "复习序列当前不在进行中",
-                problem -> problem.setCurrentStatus(sequence.status().name()));
+                problem -> problem.setCurrentStatus(status.name()));
         }
-        List<ReviewRoundStateVO> rounds = ReviewSequenceConverter.rounds(sequence, today, active);
-        ReviewRoundStateVO current = rounds.stream().filter(state -> state.passBusinessDate() == null)
-            .findFirst().orElseThrow(ReviewPassServiceImpl::alreadyPassed);
-        if (round != current.round()) {
+        int currentRound = 1;
+        LocalDate earliest = sequence.baseBusinessDate();
+        for (ReviewPass pass : active) {
+            if (pass.getRoundNo() != currentRound) {
+                break;
+            }
+            earliest = pass.effectiveCompletionDate();
+            currentRound++;
+        }
+        if (round != currentRound) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_ROUND_NOT_CURRENT, "请选择当前复习轮次");
         }
-        return new Coverage(sequence, current, round == 1 ? null : rounds.get(round - 2).passBusinessDate(),
-            rounds.size());
+        return new Coverage(new ReviewRoundKey(sequence.id(), round), earliest);
     }
 
-    private LocalDate completionDate(ReviewPass carrier, Set<Long> sequenceIds, List<Coverage> coverage,
+    private LocalDate completionDate(Carrier carrier, Set<Long> sequenceIds, List<Coverage> coverage,
         LocalDate today) {
-        LocalDate carrierDate = LocalDate.parse(carrier.getCompletionBusinessDate());
-        if (carrierDate.isAfter(today)) {
+        if (carrier.date().isAfter(today)) {
             throw invalidCoverage("未来业务日尚不能确认复习达标");
         }
         Map<ReviewRoundKey, List<ReviewInvestmentVO>> actual = investments.investments(sequenceIds);
@@ -187,55 +179,32 @@ public class ReviewPassServiceImpl implements ReviewPassService {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.REVIEW_ROUND_ORDER,
                 "同轮在之后的业务日期仍有实际投入，请从最后一段记录确认");
         }
-        if (!completed.equals(carrierDate)) {
+        if (!completed.equals(carrier.date())) {
             days.fix(completed);
         }
         return completed;
     }
 
-    private LocalDate carrierCompletionDate(ReviewPass carrier, List<ReviewInvestmentVO> actual) {
-        SegmentOwnerType type = carrierType(carrier);
-        String id = carrierId(carrier);
+    private LocalDate carrierCompletionDate(Carrier carrier, List<ReviewInvestmentVO> actual) {
+        SegmentOwnerType type = carrier.type();
+        String id = carrier.id();
         return actual.stream()
             .filter(segment -> segment.ownerType() == type && segment.ownerId().equals(id))
             .map(ReviewInvestmentVO::endedAt).max(Comparator.naturalOrder())
-            .map(days::currentDate).orElseGet(() -> LocalDate.parse(carrier.getCompletionBusinessDate()));
+            .map(days::currentDate).orElse(carrier.date());
     }
 
-    private static SegmentOwnerType carrierType(ReviewPass carrier) {
-        return carrier.getPlanItemId() == null ? SegmentOwnerType.UNPLANNED_ACTIVITY : SegmentOwnerType.PLAN_ITEM;
-    }
-
-    private static String carrierId(ReviewPass carrier) {
-        return Objects
-            .toString(carrier.getPlanItemId() == null ? carrier.getUnplannedActivityId() : carrier.getPlanItemId());
-    }
-
-    private void confirmRange(Coverage coverage, ReviewPass carrier, LocalDate completed, long batchId, Instant now) {
+    private void confirmRange(Coverage coverage, Carrier carrier, LocalDate completed, long batchId, Instant now) {
         ReviewPass pass = new ReviewPass();
         pass.setId(identifiers.nextId(pass).longValue());
-        pass.setReviewSequenceId(coverage.sequence().id());
-        pass.setRoundNo(coverage.current().round());
-        pass.setPlanItemId(carrier.getPlanItemId());
-        pass.setUnplannedActivityId(carrier.getUnplannedActivityId());
-        pass.setCompletionBusinessDate(carrier.getCompletionBusinessDate());
-        if (!completed.toString().equals(carrier.getCompletionBusinessDate())) {
-            pass.setActualCompletionBusinessDate(completed.toString());
-        }
+        pass.setSequenceId(coverage.key().sequenceId());
+        pass.setRoundNo(coverage.key().round());
+        pass.setPlanItemId(carrier.planItemId());
+        pass.setUnplannedActivityId(carrier.unplannedActivityId());
+        pass.setActualCompletionBusinessDate(completed.toString());
         pass.setConfirmedAt(now.toEpochMilli());
         pass.setBatchId(batchId);
         insertPass(pass);
-        ReviewSequenceStatus status =
-            coverage.current().round() == coverage.roundCount() ? ReviewSequenceStatus.ENDED
-                : ReviewSequenceStatus.ACTIVE;
-        updateSequence(coverage.sequence(), status, now);
-    }
-
-    private void checkUndo(ReviewSequence sequence, int round) {
-        checkUndoSequence(sequence);
-        if (activePasses(sequence.id()).stream().anyMatch(row -> row.getRoundNo() > round)) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.LATER_ROUND_PASSED, "后续复习轮次已达标");
-        }
     }
 
     private static void checkUndoSequence(ReviewSequence sequence) {
@@ -243,12 +212,6 @@ public class ReviewPassServiceImpl implements ReviewPassService {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_SEQUENCE_NOT_ACTIVE, "作废序列不能撤销达标",
                 problem -> problem.setCurrentStatus(sequence.status().name()));
         }
-    }
-
-    private void updateSequence(ReviewSequence sequence, ReviewSequenceStatus status, Instant now) {
-        long version = sequence.version() + 1;
-        sequences.update(Wrappers.<ReviewSequence>update().eq("id", sequence.id()).set("version", version)
-            .set("status", status.name()).set("updated_at", now.toEpochMilli()));
     }
 
     private static BusinessException invalidCoverage(String reason) {
@@ -260,11 +223,10 @@ public class ReviewPassServiceImpl implements ReviewPassService {
             investments.investments(Set.of(id)));
     }
 
-    private ReviewPass carrier(ReviewSequence sequence, int round, ReviewPassCarrierDTO input) {
+    private Carrier carrier(ReviewSequence sequence, int round, ReviewPassCarrierDTO input) {
         if ((input.planItemId() == null) == (input.unplannedActivityId() == null)) {
             throw invalidCarrier();
         }
-        ReviewPass pass = new ReviewPass();
         if (input.planItemId() != null) {
             long id = id(input.planItemId());
             CurrentItem plan = planItems.currentItem(id).orElseThrow(() -> planItems.exists(id)
@@ -273,19 +235,15 @@ public class ReviewPassServiceImpl implements ReviewPassService {
                 throw invalidReference();
             }
             checkReference(sequence, round, plan.taskId(), plan.reviewSequenceId(), plan.reviewRound());
-            pass.setPlanItemId(id);
-            pass.setCompletionBusinessDate(plan.date().toString());
-        } else {
-            long id = id(input.unplannedActivityId());
-            ReviewCarrierFacts activity = execution.reviewCarrier(id);
-            if (activity.voided()) {
-                throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.RECORD_VOIDED, "该计划外活动已作废");
-            }
-            checkReference(sequence, round, activity.taskId(), activity.sequenceId(), activity.round());
-            pass.setUnplannedActivityId(id);
-            pass.setCompletionBusinessDate(activity.date().toString());
+            return new Carrier(id, null, plan.date());
         }
-        return pass;
+        long id = id(input.unplannedActivityId());
+        ReviewCarrierFacts activity = execution.reviewCarrier(id);
+        if (activity.voided()) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.RECORD_VOIDED, "该计划外活动已作废");
+        }
+        checkReference(sequence, round, activity.taskId(), activity.sequenceId(), activity.round());
+        return new Carrier(null, id, activity.date());
     }
 
     private static void checkReference(ReviewSequence sequence, int round, Long taskId, Long sequenceId,
@@ -297,18 +255,13 @@ public class ReviewPassServiceImpl implements ReviewPassService {
         }
     }
 
-    private static void checkDate(LocalDate date, LocalDate today, LocalDate due, LocalDate previousCompletion) {
+    private static void checkDate(LocalDate date, LocalDate today, LocalDate earliestCompletion) {
         if (date.isAfter(today)) {
-            throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.REFERENCE_INVALID,
-                "未来业务日尚不能确认复习达标");
+            throw invalidCoverage("未来业务日尚不能确认复习达标");
         }
-        if (previousCompletion != null && date.isBefore(previousCompletion)) {
+        if (date.isBefore(earliestCompletion)) {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.REVIEW_ROUND_ORDER,
-                "承载记录的业务日期早于前一轮复习完成日期");
-        }
-        if (date.isBefore(due)) {
-            throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.REVIEW_NOT_DUE,
-                "承载记录的业务日期早于本轮复习到期日");
+                "实际完成业务日期早于学习完成或前一轮复习完成日期");
         }
     }
 
@@ -321,7 +274,7 @@ public class ReviewPassServiceImpl implements ReviewPassService {
     }
 
     private List<ReviewPass> activePasses(long id) {
-        return passes.selectList(Wrappers.<ReviewPass>query().eq("review_sequence_id", id).isNull("revoked_at"));
+        return passes.selectList(Wrappers.<ReviewPass>query().eq("sequence_id", id).orderByAsc("round_no"));
     }
 
     private void insertPass(ReviewPass pass) {
@@ -338,7 +291,7 @@ public class ReviewPassServiceImpl implements ReviewPassService {
 
     private static boolean isActivePassConstraint(SQLiteException error) {
         return error.getResultCode() == SQLiteErrorCode.SQLITE_CONSTRAINT_UNIQUE
-            && error.getMessage().contains("review_pass.review_sequence_id, review_pass.round_no");
+            && error.getMessage().contains("review_pass.sequence_id, review_pass.round_no");
     }
 
     private static BusinessException alreadyPassed() {
@@ -363,17 +316,16 @@ public class ReviewPassServiceImpl implements ReviewPassService {
         }
     }
 
-    /**
-     * 同一承载记录确认的一个完整复习范围。
-     *
-     * @author silas
-     * @since 2026-12-03
-     */
-    private record Coverage(ReviewSequence sequence, ReviewRoundStateVO current, LocalDate previousCompletion,
-        int roundCount) {
-        private ReviewRoundKey key() {
-            return new ReviewRoundKey(sequence.id(), current.round());
-        }
+    private record Coverage(ReviewRoundKey key, LocalDate earliestCompletion) {
     }
 
+    private record Carrier(Long planItemId, Long unplannedActivityId, LocalDate date) {
+        private SegmentOwnerType type() {
+            return planItemId == null ? SegmentOwnerType.UNPLANNED_ACTIVITY : SegmentOwnerType.PLAN_ITEM;
+        }
+
+        private String id() {
+            return Long.toString(planItemId == null ? unplannedActivityId : planItemId);
+        }
+    }
 }

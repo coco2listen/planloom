@@ -11,8 +11,7 @@ import com.planloom.execution.model.enums.UnplannedActivityBlockReason;
 import com.planloom.execution.model.vo.UnplannedActivityDeletionPreviewVO;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.execution.service.UnplannedActivityDeletionService;
-import com.planloom.repetition.service.ReviewPassDeletionService;
-import com.planloom.repetition.service.ReviewPassDeletionService.Pass;
+import com.planloom.repetition.service.ReviewPassLookupService;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -32,7 +31,7 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
 
     private final UnplannedActivityMapper activities;
     private final ExecutionSegmentMapper segments;
-    private final ReviewPassDeletionService passes;
+    private final ReviewPassLookupService passes;
     private final ExecutionService execution;
 
     @Override
@@ -52,7 +51,6 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
         if (!impact.preview().deletable()) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.RECORD_NOT_VOIDED, "请先作废计划外活动");
         }
-        passes.removeRevokedForActivity(id);
         for (ExecutionSegment segment : impact.segments()) {
             execution.deleteSegmentFacts(segment);
         }
@@ -63,7 +61,6 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
         long id = activity.getId();
         List<ExecutionSegment> rows = segments.selectList(Wrappers.<ExecutionSegment>query()
             .eq("unplanned_activity_id", id).orderByAsc("id"));
-        List<Pass> reviewPasses = passes.forActivity(id);
         List<UnplannedActivityBlockReason> blockers = new ArrayList<>(3);
         if (activity.getVoidedAt() == null) {
             blockers.add(UnplannedActivityBlockReason.NOT_VOIDED);
@@ -71,12 +68,11 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
         if (rows.stream().anyMatch(segment -> segment.getEndedAt() == null && segment.getVoidedAt() == null)) {
             blockers.add(UnplannedActivityBlockReason.TIMER_RUNNING);
         }
-        if (reviewPasses.stream().anyMatch(pass -> pass.revokedAt() == null)) {
+        if (passes.hasActivityPass(id)) {
             blockers.add(UnplannedActivityBlockReason.CARRIES_REVIEW_PASS);
         }
-        List<Long> revoked = reviewPasses.stream().filter(pass -> pass.revokedAt() != null).map(Pass::id).toList();
         return new Impact(new UnplannedActivityDeletionPreviewVO(Long.toString(id), blockers.isEmpty(), blockers,
-            rows.size(), (activity.getDispositionKind() == null ? 0 : 1), revoked.size()),
+            rows.size(), (activity.getDispositionKind() == null ? 0 : 1), 0),
             rows);
     }
 

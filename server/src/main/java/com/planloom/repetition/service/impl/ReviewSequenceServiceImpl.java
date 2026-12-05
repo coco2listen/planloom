@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
-import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.repetition.mapper.ReviewPassMapper;
 import com.planloom.repetition.mapper.ReviewSequenceMapper;
 import com.planloom.repetition.model.converter.ReviewSequenceConverter;
@@ -40,17 +39,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 事务内校验复习序列的版本、状态和有效达标，并记录修改。
- *
- * @author silas
- * @since 2026-11-21
- */
 @Service
 @RequiredArgsConstructor
 @Transactional(rollbackFor = RuntimeException.class)
 public class ReviewSequenceServiceImpl implements ReviewSequenceService {
-    /** 同一任务的主题按去除 Unicode 首尾空白后的名称辨识。 */
     private static final Pattern TOPIC_EDGE_SPACE = Pattern.compile("(?U)^\\s+|\\s+$");
 
     private final ReviewSequenceMapper sequences;
@@ -86,7 +78,7 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
             .orderByDesc("learning_content IS NOT NULL", "created_at", "id").last("LIMIT 1"));
         List<ReviewPass> facts = existing == null ? List.of() : validPasses(existing.id());
         if (existing != null && request.content().equals(existing.learningContent())
-            && request.businessDate().equals(existing.reviewBaseDate())) {
+            && request.businessDate().equals(existing.baseBusinessDate())) {
             return new LearningRecord(ReviewSequenceConverter.view(existing, today, facts, true), false);
         }
         if (request.businessDate().isAfter(today) || task.status() == TaskStatus.CANCELLED) {
@@ -104,27 +96,26 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
         }
         boolean created = existing == null;
         long id = created ? ids.nextId(taskId).longValue() : existing.id();
-        long version = created ? 0 : existing.version() + 1;
         if (created) {
-            sequences.insert(new ReviewSequence(id, taskId, ReviewSequenceStatus.ACTIVE, null, request.businessDate(),
-                ReviewSequence.encodeIntervals(completion.currentIntervals()), topic, request.content(), false,
-                version, now.toEpochMilli(), now.toEpochMilli()));
+            sequences.insert(new ReviewSequence(id, taskId, null, ReviewSequenceStatus.ACTIVE, request.businessDate(),
+                ReviewSequence.encodeIntervals(completion.currentIntervals()), topic, request.content(),
+                now.toEpochMilli(), now.toEpochMilli()));
         } else {
-            sequences.update(update(id, version, now).set("learning_business_date", request.businessDate().toString())
+            sequences.update(update(id, now).set("base_business_date", request.businessDate().toString())
                 .set("learning_content", request.content()));
         }
         return new LearningRecord(ReviewSequenceConverter.view(requireSequence(id), today, facts, true), created);
     }
 
     @Override
-    public ReviewSequenceVO pause(long id, VersionedActionDTO request) {
-        return transition(id, request, "pauseReviewSequence", ReviewSequenceStatus.ACTIVE,
+    public ReviewSequenceVO pause(long id) {
+        return transition(id, ReviewSequenceStatus.ACTIVE,
             ReviewSequenceStatus.PAUSED);
     }
 
     @Override
-    public ReviewSequenceVO resume(long id, VersionedActionDTO request) {
-        return transition(id, request, "resumeReviewSequence", ReviewSequenceStatus.PAUSED,
+    public ReviewSequenceVO resume(long id) {
+        return transition(id, ReviewSequenceStatus.PAUSED,
             ReviewSequenceStatus.ACTIVE);
     }
 
@@ -135,10 +126,8 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
         ReviewSequence row = requireSequence(id);
         List<Integer> previous = row.intervals();
         validateRoundNumbers(request, previous.size());
-        if (row.status() != ReviewSequenceStatus.ACTIVE && row.status() != ReviewSequenceStatus.PAUSED) {
-            throw invalidTransition(row.status());
-        }
         List<ReviewPass> facts = validPasses(id);
+        requireEditable(ReviewSequenceConverter.status(row, facts));
         Set<Integer> completed = facts.stream().map(ReviewPass::getRoundNo).collect(Collectors.toSet());
         Set<Integer> submitted = new HashSet<>();
         List<ReviewIntervalDTO> changes = new ArrayList<>();
@@ -159,14 +148,13 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
         }
 
         if (!changes.isEmpty()) {
-            long version = row.version() + 1;
             List<Integer> updated = new ArrayList<>(previous);
             for (ReviewIntervalDTO change : changes) {
                 int round = change.round();
                 updated.set(round - 1, change.days());
             }
             sequences
-                .update(update(id, version, now).set("interval_days", ReviewSequence.encodeIntervals(updated)));
+                .update(update(id, now).set("interval_days", ReviewSequence.encodeIntervals(updated)));
         }
         ReviewSequence saved = changes.isEmpty() ? row : requireSequence(id);
         return ReviewSequenceConverter.view(saved, today, facts, true);
@@ -175,30 +163,22 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
     @Override
     public ReviewSequenceVO appendRound(long id, AppendReviewRoundDTO request) {
         ReviewSequence row = requireSequence(id);
-        if (row.status() == ReviewSequenceStatus.VOIDED || row.manuallyEnded()) {
+        if (row.status() == ReviewSequenceStatus.VOIDED || row.status() == ReviewSequenceStatus.ENDED) {
             throw invalidTransition(row.status());
         }
         Instant now = clock.instant();
-        long version = row.version() + 1;
         List<Integer> intervals = new ArrayList<>(row.intervals());
         intervals.add(request.days());
-        ReviewSequenceStatus status = row.status() == ReviewSequenceStatus.ENDED
-            ? ReviewSequenceStatus.ACTIVE : row.status();
-        sequences.update(update(id, version, now).set("interval_days", ReviewSequence.encodeIntervals(intervals))
-            .set("status", status.name()));
+        sequences.update(update(id, now).set("interval_days", ReviewSequence.encodeIntervals(intervals)));
         return sequenceView(id, days.currentDate(now));
     }
 
     @Override
-    public ReviewSequenceVO end(long id, VersionedActionDTO request) {
+    public ReviewSequenceVO end(long id) {
         ReviewSequence row = requireSequence(id);
-        if (row.status() != ReviewSequenceStatus.ACTIVE && row.status() != ReviewSequenceStatus.PAUSED) {
-            throw invalidTransition(row.status());
-        }
+        requireEditable(ReviewSequenceConverter.status(row, validPasses(id)));
         Instant now = clock.instant();
-        long version = row.version() + 1;
-        sequences.update(update(id, version, now).set("status", ReviewSequenceStatus.ENDED.name())
-            .set("manually_ended", true));
+        sequences.update(update(id, now).set("status", ReviewSequenceStatus.ENDED.name()));
         return sequenceView(id, days.currentDate(now));
     }
 
@@ -209,16 +189,15 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
         }
     }
 
-    private ReviewSequenceVO transition(long id, VersionedActionDTO request, String action,
-        ReviewSequenceStatus expected, ReviewSequenceStatus target) {
+    private ReviewSequenceVO transition(long id, ReviewSequenceStatus expected, ReviewSequenceStatus target) {
         Instant now = clock.instant();
         LocalDate today = days.currentDate(now);
         ReviewSequence row = requireSequence(id);
-        if (row.status() != expected) {
-            throw invalidTransition(row.status());
+        ReviewSequenceStatus status = ReviewSequenceConverter.status(row, validPasses(id));
+        if (status != expected) {
+            throw invalidTransition(status);
         }
-        long version = row.version() + 1;
-        sequences.update(update(id, version, now).set("status", target.name()));
+        sequences.update(update(id, now).set("status", target.name()));
         return sequenceView(id, today);
     }
 
@@ -226,13 +205,13 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
         return ReviewSequenceConverter.view(requireSequence(id), today, validPasses(id), true);
     }
 
-    private static UpdateWrapper<ReviewSequence> update(long id, long version, Instant now) {
-        return Wrappers.<ReviewSequence>update().eq("id", id).set("version", version)
+    private static UpdateWrapper<ReviewSequence> update(long id, Instant now) {
+        return Wrappers.<ReviewSequence>update().eq("id", id)
             .set("updated_at", now.toEpochMilli());
     }
 
     private List<ReviewPass> validPasses(long id) {
-        return passes.selectList(Wrappers.<ReviewPass>query().eq("review_sequence_id", id).isNull("revoked_at"));
+        return passes.selectList(Wrappers.<ReviewPass>query().eq("sequence_id", id));
     }
 
     private ReviewSequence requireSequence(long id) {
@@ -245,6 +224,12 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
 
     private static String intervalField(int round) {
         return "round" + round + "Days";
+    }
+
+    private static void requireEditable(ReviewSequenceStatus status) {
+        if (status != ReviewSequenceStatus.ACTIVE && status != ReviewSequenceStatus.PAUSED) {
+            throw invalidTransition(status);
+        }
     }
 
     private static BusinessException invalidTransition(ReviewSequenceStatus current) {

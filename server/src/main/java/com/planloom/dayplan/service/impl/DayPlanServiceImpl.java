@@ -346,9 +346,6 @@ public class DayPlanServiceImpl implements DayPlanService {
                 item.setReviewSequenceId(sequenceId);
                 item.setReviewRound(review.round());
                 item.setTaskId(facts.taskId());
-                if (facts.taskId() == null) {
-                    item.setTaskName(facts.taskName());
-                }
                 return;
             }
         }
@@ -356,7 +353,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     private static boolean matchesReview(ReviewSequenceFacts sequence, int round, String taskId) {
-        if (sequence == null || round > sequence.intervalDays().size()) {
+        if (sequence == null || sequence.taskId() == null || round > sequence.intervalDays().size()) {
             return false;
         }
         return taskId == null || Objects.equals(id(taskId), sequence.taskId());

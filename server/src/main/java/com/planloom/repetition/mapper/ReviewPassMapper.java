@@ -10,19 +10,18 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface ReviewPassMapper extends BaseMapper<ReviewPass> {
     @Select("""
-        SELECT sequence_id AS review_sequence_id, round_no, actual_completion_business_date, confirmed_at
+        SELECT sequence_id, round_no, actual_completion_business_date, confirmed_at
         FROM review_pass WHERE sequence_id IN (SELECT value FROM json_each(#{sequenceIds}))
         """)
-    List<ReviewPass> taskSequencePasses(String sequenceIds);
+    List<ReviewPass> sequencePasses(String sequenceIds);
 
     @Select("""
-        SELECT sequence_id AS review_sequence_id, round_no, actual_completion_business_date, confirmed_at,
-          plan_item_id, unplanned_activity_id FROM review_pass WHERE sequence_id = #{sequenceId} AND round_no = #{round}
+        SELECT * FROM review_pass WHERE sequence_id = #{sequenceId} AND round_no = #{round}
         """)
     ReviewPass activeRound(@Param("sequenceId") long sequenceId, @Param("round") int round);
 
     @Select("""
-        SELECT pass.sequence_id AS review_sequence_id, pass.round_no, pass.plan_item_id, pass.unplanned_activity_id,
+        SELECT pass.plan_item_id, pass.unplanned_activity_id,
           sequence.status AS sequence_status,
           pass.round_no = (SELECT MAX(later.round_no) FROM review_pass AS later
             WHERE later.sequence_id = pass.sequence_id) AS latest
@@ -32,8 +31,7 @@ public interface ReviewPassMapper extends BaseMapper<ReviewPass> {
         """)
     List<CarrierState> carrierStates(@Param("planIds") String planIds, @Param("activityIds") String activityIds);
 
-    record CarrierState(long reviewSequenceId, int roundNo, Long planItemId, Long unplannedActivityId,
-        String sequenceStatus, boolean latest) {
+    record CarrierState(Long planItemId, Long unplannedActivityId, String sequenceStatus, boolean latest) {
     }
 
     @Select("""

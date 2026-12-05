@@ -23,12 +23,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 开启、作废和读取任务完成确认关联的复习序列。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -70,14 +64,15 @@ public class TaskCompletionParticipantServiceImpl implements TaskCompletionParti
         if (rows.isEmpty()) {
             return List.of();
         }
-        Map<Long, List<ReviewPass>> bySequence = passes.taskSequencePasses(
+        Map<Long, List<ReviewPass>> bySequence = passes.sequencePasses(
             rows.stream().map(ReviewSequence::id).toList().toString()).stream()
-            .collect(Collectors.groupingBy(ReviewPass::getReviewSequenceId));
+            .collect(Collectors.groupingBy(ReviewPass::getSequenceId));
         Map<ReviewRoundKey, List<ReviewInvestmentVO>> actual =
             investments.investments(rows.stream().map(ReviewSequence::id).collect(Collectors.toSet()));
-        return rows.stream().sorted(Comparator.comparing(ReviewSequence::status))
+        return rows.stream()
             .map(row -> ReviewSequenceConverter.view(row, today, bySequence.getOrDefault(row.id(), List.of()), web,
                 actual))
+            .sorted(Comparator.comparing(ReviewSequenceVO::status))
             .toList();
     }
 }

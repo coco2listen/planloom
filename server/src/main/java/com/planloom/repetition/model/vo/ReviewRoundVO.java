@@ -19,7 +19,7 @@ import java.util.List;
 public record ReviewRoundVO(
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String reviewSequenceId,
     @Min(1) int round,
-    @NotNull LocalDate dueDate,
+    @JsonInclude(JsonInclude.Include.ALWAYS) LocalDate dueDate,
     @NotNull String sourceTaskName,
     String topic,
     @NotNull String lockedScope,
