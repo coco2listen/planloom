@@ -28,3 +28,14 @@ test('业务日期首次读取失败可以从日计划入口重试', async ({ pa
   await page.getByRole('button', { name: '重新读取' }).click()
   await expect(page).toHaveURL(/\/day\/\d{4}-\d{2}-\d{2}$/)
 })
+
+test('服务断连后可切换到从未打开的业务页面', async ({ context, page, request }) => {
+  const { currentBusinessDay } = await businessDays(request)
+  await page.goto('/day/' + currentBusinessDay.businessDate)
+  const navigation = page.getByRole('navigation', { name: '主导航' })
+  await expect(navigation).toBeVisible()
+  await context.setOffline(true)
+  await navigation.getByRole('link', { name: '统计' }).click()
+  await expect(page).toHaveURL(/\/stats$/)
+  await expect(page.getByRole('region', { name: '统计筛选' })).toBeVisible()
+})

@@ -22,6 +22,7 @@
     <java.version>25</java.version>
     <maven.compiler.release>25</maven.compiler.release>
     <maven.compiler.failOnWarning>true</maven.compiler.failOnWarning>
+    <argLine />
   </properties>
   <dependencies>
     <dependency>
@@ -93,10 +94,23 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
+          <argLine>@{argLine} --enable-native-access=ALL-UNNAMED -javaagent:"${org.mockito:mockito-core:jar}"</argLine>
           <systemPropertyVariables>
             <spring.datasource.url>jdbc:sqlite:/dev/null/planloom-test.db</spring.datasource.url>
           </systemPropertyVariables>
         </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>test-agent-path</id>
+            <goals>
+              <goal>properties</goal>
+            </goals>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

@@ -8,6 +8,16 @@ const backend = new URL(process.env.PLANLOOM_DEV_API ?? 'http://127.0.0.1:18080'
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: false }), react(), tailwind()],
+  build: {
+    rolldownOptions: {
+      output: {
+        strictExecutionOrder: true,
+        codeSplitting: {
+          groups: [{ name: 'app', minSize: 75_000, maxSize: 1_000_000, includeDependenciesRecursively: false }],
+        },
+      },
+    },
+  },
   server: {
     host: '127.0.0.1',
     proxy: {

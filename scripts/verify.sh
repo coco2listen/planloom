@@ -24,7 +24,7 @@ browser() {
     printf '无法唯一确定本次构建的服务 JAR。\n' >&2
     return 1
   fi
-  PLANLOOM_TEST_JAR="${jars[0]}" npm run test:e2e -w web -- "$@" --update-snapshots=none
+  PLANLOOM_TEST_JAR="${jars[0]}" env -u NO_COLOR npm run test:e2e -w web -- "$@" --update-snapshots=none
 }
 
 case "$mode" in
