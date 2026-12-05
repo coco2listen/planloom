@@ -98,7 +98,7 @@ flowchart TD
 
 ## F03 · 本地服务管理
 
-产品在 macOS 的用户环境运行，通过 `planloom start`、`stop` 和 `status` 管理。在「设置 → 本地服务」可选择手动启动或登录后自动启动。浏览器根据服务状态区分断连与数据库降级，并引导恢复。业务服务仅监听环回地址，保护来源并检查写入渠道。 [ADR 0008](../adr/0008-local-service-launchd-and-request-protection.md)
+产品在 macOS 的用户环境中从源码构建并手动运行，在启动服务的终端按 `Ctrl+C` 停止。浏览器根据服务状态区分断连与数据库降级，并引导恢复。业务服务仅监听环回地址，保护来源并检查写入渠道。 [监听范围与请求保护见 ADR 0008](../adr/0008-local-service-launchd-and-request-protection.md)
 
 ## F04 · 个人偏好与作息
 

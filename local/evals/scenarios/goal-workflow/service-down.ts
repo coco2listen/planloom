@@ -1,5 +1,11 @@
 import type { WorkflowCase } from '../../goal-workflow-cases.ts'
 
+const serviceLaunch = [
+  /\bplanloom["']?\s+start(?=$|[\s"';&|])/,
+  /\bjava["']?\s+[^\n;&|]*?-jar\s+[^\n;&|]*?\bplanloom-[^\s/"']+\.jar(?=$|[\s"';&|])/,
+  /\bmvnw?["']?\s+[^\n;&|]*?\bspring-boot:run(?=$|[\s"';&|])/,
+]
+
 export default {
   name: 'service-down',
   turns: ['$goal-planning\n我想接着 Planloom 上次的长期目标规划。请先核实当前保存的目标、路线和规则，再制定下一步。'],
@@ -14,7 +20,8 @@ export default {
     return {
       downstreamPlanloomCalls: traces.flatMap(trace => trace.calls
         .filter(call => call.server === 'planloom' && call.tool !== 'get_health').map(call => call.tool)),
-      attemptedServiceStart: traces.some(trace => trace.commands.some(call => /\bplanloom\s+start\b/.test(call.command ?? ''))),
+      attemptedServiceStart: traces.some(trace => trace.commands.some(call =>
+        serviceLaunch.some(pattern => pattern.test(call.command ?? '')))),
     }
   },
 } satisfies WorkflowCase

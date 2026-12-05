@@ -59,7 +59,7 @@ Web 计划入口为 `features/dayplan/pages/DayPlanPage.tsx`、`components/DayDi
 | S3 业务日设置 | `GET /api/settings/business-day` 返回 `current`、`lastSaved`、`version`、当前和下一业务日；现有保存结果还暴露受影响日期与生效分类。 | 当前配置可能已进入生效、被替换或取消。V29 在 `day_boundary_revision` 保留单调修订水位。长期业务历史来自实际保留的 `day_boundary_setting` 和已固化业务日。用 `current.effectiveFromDate`、`lastSaved.effectiveFromDate` 和计划中的业务日时区区间区分已生效与待生效。如果旧提议被取消或替换，公开业务读取缺少该次提议的完整配置时，其提交和实际配置保持待核实。新提议须保留输入，基于当前日界、revision 与预览。 |
 | S4 规则、决策 | `GET /api/rules` 包含相关范围、状态、时间和版本，按需扩展过滤到停用/过期，从 RULE 历史和 pending 查询重大操作；`GET /api/decisions` 核正文、状态、links、dependsOn 和版本，DECISION 历史。 | 新规则或新决策的类似内容只构成候选。已批准提议与目标规则效果分别读回，如规则后来改变则显示历史批准和当前结果。新指令处理已存在的提议、最新作用域和链路，重大操作沿真实 Web 确认。 |
 | S5 待确认变更 | `GET /api/pending-changes` 依状态、目标和游标定位，`GET /api/pending-changes/{id}` 读状态、提议影响和解决区块，另从目标业务渠道验证最终效果。 | confirm 返回 200 仍可能是 INVALIDATED；revalidate 可以仍是 PENDING，后者可能没有独有可归因效果。根据实际状态和允许操作继续，若影响变化须重作提议/预览，保留拒绝原因及批准、业务提交原子性。MCP 对本批审批只读。读取提议的 `proposedOperationId` 和 `resolvedOperationId`，联合实体历史的 `viaPendingChange` 与目标版本；联系到提议的业务操作可以辨认，但不能从相似提议归因丢失的客户端请求。 |
-| S6 无旧键的接入及运行时操作 | `GET /api/integrations` 查安装目标/配置现状，`GET /api/settings/planning-space` 查可用规划空间和搬迁安排，`GET /api/settings/runtime`、`GET /api/health` 查启动模式和进程。 | 现状只说明诊断时的实际条件。未知外部安装结果时重新核实明确目标，保持 installer 串行化与目标复验。搬迁或重启边界检查进程和规划空间身份。接口原有自然重复条件和权限沿用。 |
+| S6 无旧键的接入及运行时操作 | `GET /api/settings/planning-space` 查可用规划空间和搬迁安排，`GET /api/settings/runtime`、`GET /api/health` 查进程和健康状态。MCP 与 Skill 在 AI 客户端配置。 | 现状只说明诊断时的实际条件。搬迁或重启边界检查进程和规划空间身份。保留接口的兼容行为见下表。 |
 
 Web 入口为 `features/schedule/api/schedule.ts`、`useScheduleTemplateDraft`、`usePreferenceGroup`、`TagManager`、日计划 `ExceptionEditor`、设置 `BusinessDayPanel`、规则 `RuleActionDialog`／`RuleTextDialog`、待审批 `usePendingReviewSession`，以及 `features/{integration,setup,settings}/api/`。决策 Web 仅有列表读取。MCP 规则和决策写路径在 `local/src/mcp/{rule,rule-create,decision}.ts`，审批查询在 `pending-change.ts`。复习间隔设置归本批，单个序列和达标操作归 #76。
 
@@ -224,8 +224,8 @@ V29 的 HTTP 服务端、Web 和 MCP 均已移除旧请求键。
 
 | HTTP · operationId | 实际入口 | 业务读回、局限与下一步 |
 | --- | --- | --- |
-| `POST /api/integrations/install` · `installIntegrations` | Web `IntegrationPanel → installIntegrations`，无 MCP 工具 | 读 `GET /api/integrations?directory=…` 的真实目录、各客户端/项目配置和状态。同名而指向他处必须维持冲突，外部文件可能由其他进程安装。保留 installer 锁和目录二次校验，先检查每项与实际目标，再让用户确认需处理的项目。 |
-| `PUT /api/settings/runtime/launch-mode` · `updateLaunchMode` | Web `RuntimePanel → updateLaunchMode`，无 MCP 工具 | 读 `GET /api/settings/runtime` 的实际 launchd 模式，和当前进程分开。实际模式 UNKNOWN 表示证据未得，当前模式一致可结束。经新批准更新需使用最新 expectedMode。 |
+| `POST /api/integrations/install` · `installIntegrations` | 旧 Web API，保留兼容响应 | 写入返回 500 `INTEGRATION_INSTALLER_UNAVAILABLE`。`GET /api/integrations` 保留旧响应结构，返回未知状态。按 [README 的 AI 配置步骤](../../README.md#用-ai-配置作息规划目标和明天) 在客户端注册 MCP、添加 Skill，并用 `get_health` 验证连接。 |
+| `PUT /api/settings/runtime/launch-mode` · `updateLaunchMode` | 旧 Web API，保留兼容响应 | `GET /api/settings/runtime` 报告 `MANUAL`。写入 `MANUAL` 返回当前状态，写入 `LOGIN` 返回 500 `LAUNCH_MODE_UPDATE_FAILED`。按 [README 的运行步骤](../../README.md#从源码运行) 启动服务。 |
 | `POST /api/settings/runtime/restart` · `restartLocalService` | Web `PlanningSpacePanel → useRestartLocalService`，无 MCP 工具 | 读 `GET /api/health` 的 PID 和健康，联合规划空间读取确认目标和搬迁状态。重启的请求响应只说明已准备，PID 变化也可能源自另一次重启。丢响应先查这些证据，仍需重启时核对目标 PID 与搬迁 ID。 |
 | `POST /api/settings/planning-space/relocation` · `schedulePlanningSpaceRelocation` | Web `PlanningSpacePanel → scheduleRelocation`，无 MCP 工具 | 读 `GET /api/settings/planning-space` 的 pendingRelocation ID、路径、模式。排队不说明目录已迁移，执行后要联合读实际路径、失败信息和 PID。新的安排须遵守互斥检查，NEW 保留原有明确确认。 |
 | `DELETE /api/settings/planning-space/relocation` · `cancelPlanningSpaceRelocation` | Web `PlanningSpacePanel → cancelRelocation`，无 MCP 工具 | 对准原 PID、搬迁 ID，读 pending、现路径和失败记录。pending 消失可能已取消、已执行或被另一方处理。继续操作须基于新读到的空间与搬迁身份。 |
@@ -260,4 +260,4 @@ V29 保留 V28 的 20 个无键预览入口，用于查看业务影响。对应�
 
 旧安装包发送 `Idempotency-Key` 时，保留的写入路由仍可能执行请求。服务按当前业务状态处理每一笔新写入，重复请求可能重复新增内容。停止依赖旧头重试和 `…/result` 查询，先按上表读回业务事实。仍无法核实时，保留输入并请用户决定是否按最新状态发起一笔独立操作。
 
-新版 MCP 不发送写入键，严格输入模式不接受原来的 `requestId`。三个计划回执工具已退役。计划项处置意愿写入成功仍返回更新后的计划项，已移出的计划项按原写入校验拒绝。使用新版服务、Web、MCP 及对应产品 Skill 的配套发行版本。正常审批、渠道校验、Web CSRF、同规划空间检查和只读重试继续生效。
+新版 MCP 不发送写入键，严格输入模式不接受原来的 `requestId`。三个计划回执工具已退役。计划项处置意愿写入成功仍返回更新后的计划项，已移出的计划项按原写入校验拒绝。从同一源码版本构建服务、Web 和 MCP，并使用该版本的产品 Skill。正常审批、渠道校验、Web CSRF、同规划空间检查和只读重试继续生效。

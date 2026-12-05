@@ -148,6 +148,9 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
   const blocked = currentCheck && blockedCheck && blockedCheck.checkId === checkId;
   const directoryError = currentCheck ? directoryProblem(read.error ?? (blocked ? blockedCheck.error : undefined)) : undefined;
   const checking = currentCheck && read.isFetching && !activeClient && (selected !== undefined || data !== undefined);
+  const nativeSetup = Boolean(data?.clients.length
+    && data.clients.every(client => client.mcp.checkFailure === 'INSTALLER_UNAVAILABLE'
+      && client.skills.checkFailure === 'INSTALLER_UNAVAILABLE'));
   const canInstall = connected && directory !== undefined && !activeClient && !blocked;
   const outcomes = data?.directory ? reports[data.directory.path] ?? [] : [];
 
@@ -328,7 +331,7 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
           </form> : <div className="integration-directory-controls">
             <button ref={editDirectoryButton} type="button" className="integration-directory-path"
               aria-label={visibleDirectory ? '编辑项目目录 ' + shortSettingsPath(visibleDirectory) : '编辑项目目录'}
-              disabled={!connected || Boolean(activeClient)} onClick={() => {
+              disabled={!connected || !data || nativeSetup || Boolean(activeClient)} onClick={() => {
                 setCopiedDirectory(undefined);
                 setDirectoryEdit({ initialDraft: draft, initialSelection: selected });
               }}>
@@ -341,7 +344,11 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
           </div>}
         </div>
         <div className="integration-project-meta">
-          {data && !data.releaseVersion && <div className="integration-source">
+          {nativeSetup && <div className="integration-source">
+            <span>在 AI 客户端以 Node.js 24 的绝对路径为 stdio 命令，将 <code>local/dist/planloom-mcp.js</code> 的绝对路径设为唯一参数，
+              再添加仓库 <code>skills/</code> 中的 Skill。</span>
+          </div>}
+          {data && !data.releaseVersion && !nativeSetup && <div className="integration-source">
             <span role="status" aria-label="安装来源">发行版未知</span>
             <button type="button" className="integration-text-action"
               disabled={!connected || read.isFetching || Boolean(activeClient)} aria-label="重新检查安装来源"

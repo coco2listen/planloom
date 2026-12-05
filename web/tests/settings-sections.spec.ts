@@ -29,6 +29,7 @@ const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
 
 test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败保留上次读取结果', async ({ page, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
+  const { project } = await mockCodexStatus(page, service)
   const observations = []
   const release = new Map<string, () => void>()
   for (const section of sections) {
@@ -79,7 +80,6 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
   }
   await expect.soft(actions).toHaveScreenshot('topbar-connection-connected.png', { maxDiffPixels: 8 })
   const ai = page.getByRole('region', { name: 'AI 集成', exact: true })
-  const { project } = await mockCodexStatus(page, service)
   await ai.getByRole('button', { name: '编辑项目目录', exact: true }).click()
   const directory = ai.getByRole('textbox', { name: '项目目录', exact: true })
   await directory.fill(project)

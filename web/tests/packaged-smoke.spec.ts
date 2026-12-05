@@ -128,3 +128,13 @@ test('日计划不再提供草稿入口，旧书签可以返回日计划', async
   }
   expect(JSON.stringify({ draftLinks, title, returnPath, reached }, null, 2) + '\n').toMatchSnapshot('retired-draft-navigation.json')
 })
+
+test('源码服务在 AI 集成设置中提供客户端配置步骤', { tag: '@packaged-smoke' }, async ({ page, service }) => {
+  await page.goto(service.url + '/settings?category=ai')
+  await expect(page.getByText('local/dist/planloom-mcp.js', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '编辑项目目录' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: '重新检查安装来源' })).toHaveCount(0)
+  await page.setViewportSize({ width: 320, height: 844 })
+  await expect(page.getByText('local/dist/planloom-mcp.js', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})

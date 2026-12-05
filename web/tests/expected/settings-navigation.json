@@ -61,7 +61,7 @@
         "width": 1366,
         "height": 620
       },
-      "maxScroll": 165,
+      "maxScroll": 186,
       "horizontalOverflow": 0,
       "samples": [
         {
@@ -91,11 +91,11 @@
           "columnGap": 40
         },
         {
-          "pageY": 165,
+          "pageY": 186,
           "navigationTop": 16,
-          "categoryTop": -77,
+          "categoryTop": -98,
           "navigationWithinWorkspace": true,
-          "topbarTop": -165,
+          "topbarTop": -186,
           "navigationInternalScroll": 0,
           "navigationLeft": 123,
           "navigationWidth": 208,

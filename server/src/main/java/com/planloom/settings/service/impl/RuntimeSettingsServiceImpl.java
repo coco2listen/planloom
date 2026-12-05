@@ -60,10 +60,10 @@ public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
 
     @Override
     public RuntimeStatusVO updateLaunchMode(UpdateLaunchModeDTO body) {
-        if (LaunchMode.MANUAL.name().equals(body.mode().name())) {
+        if (body.mode() == UpdateLaunchModeDTO.Target.MANUAL) {
             return status();
         }
-        throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.LAUNCH_MODE_UPDATE_FAILED,
+        throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.LAUNCH_MODE_UPDATE_FAILED,
             "请从源码手动启动 Planloom。");
     }
 
