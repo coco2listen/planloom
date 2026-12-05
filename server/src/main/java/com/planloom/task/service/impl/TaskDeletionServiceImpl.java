@@ -80,7 +80,7 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
         }
 
         Instant now = clock.instant();
-        decisions.unlinkDeletedTarget(LinkTargetType.TASK, id, now);
+        decisions.unlinkDeletedTarget(LinkTargetType.TASK, id);
         links.delete(Wrappers.<TaskGoalLink>query().eq("task_id", id));
         periods.delete(Wrappers.<TaskGoalPeriod>query().eq("task_id", id));
         notes.deleteForTask(id);
