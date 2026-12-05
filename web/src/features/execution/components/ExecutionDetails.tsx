@@ -25,7 +25,7 @@ import { taskStatuses, type TaskPredecessor } from '../../task/types/task';
 import { reviewRefSchema } from '../../dayplan/api/validation';
 import type { BusinessDayVO, DayPlanItemVO, ReviewRoundVO, TaskRefVO } from '../../dayplan/types/dayplan';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
-import { quickFeedbackLabels, statusLabels, type ExecutionSegmentVO, type ExecutionStatus, type QuickFeedbackKind, type UpdatePlanItemExecutionDTO,
+import { quickFeedbackLabels, statusLabels, type ExecutionSegmentVO, type ExecutionStatus, type QuickFeedbackKind,
   type QuickFeedbackVO, type UnplannedActivityVO } from '../types/execution';
 import { DayInput, DayTextarea, RangeFields, TemporalInput, readRange, TagField, errorMessage,
   type DayFields, type DayForm } from '../../dayplan/components/DayDialog';
