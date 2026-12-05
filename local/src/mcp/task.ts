@@ -2,9 +2,8 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import { priority } from "../protocol/goal.js";
 import { attributionCorrection, minutes, reviewSequence, status, task, taskCandidateList, taskDetailCore, taskList, taskWriteResult } from "../protocol/task.js";
-import { date, id, queryPath, reference, text, uniqueFilter, version } from "./schemas.js";
-import { history } from "./read-context.js";
-import { pendingChangeResponse, pendingOutcome, proposalMetadata, readProposalCandidates } from "./pending-change-response.js";
+import { date, id, queryPath, text, uniqueFilter, version } from "./schemas.js";
+import { pendingChangeResponse, pendingOutcome, proposalMetadata } from "./pending-change-response.js";
 import { registerReadTool } from "./tools.js";
 import { registerWriteTool } from "./write.js";
 
@@ -41,21 +40,7 @@ const attribution = z.strictObject({
   milestoneId: id.optional(),
 });
 
-const canonicalOptionalId = (value: string | undefined) => value === undefined ? null : BigInt(value).toString();
-
 const taskDetail = z.looseObject({ ...taskDetailCore, pendingChanges: z.array(pendingChangeResponse) });
-const taskFieldReadBack = task.extend({
-  parent: reference.nullable(),
-  activityTag: z.object({ activityTagId: id }).nullable(),
-  completionCriteria: z.string().nullable(),
-  executionScope: z.string().nullable(),
-  materials: z.string().nullable(),
-  steps: z.string().nullable(),
-});
-const taskRecovery = taskDetail.extend({
-  task: taskFieldReadBack,
-  predecessors: z.array(z.object({ task: reference, unmetReason: z.object({ text: z.string() }).nullish() })),
-});
 const correctionProposal = pendingOutcome(pendingChangeResponse.safeExtend({
   changeType: z.literal("TASK_ATTRIBUTION_CORRECTION"),
   taskAttributionCorrection: attributionCorrection,
@@ -105,16 +90,6 @@ export function registerTaskTools(server: McpServer) {
       path: `/api/tasks/${taskId}/learning-completion`, method: "PUT", body,
       responses: { 200: reviewSequence, 201: reviewSequence },
     }),
-    readBack: async ({ taskId, topic, businessDate, content }, read) => {
-      const { data } = await read({ path: `/api/tasks/${taskId}`, responses: { 200: taskDetail } });
-      const actual = data.review?.sequences.find(sequence => sequence.learningCompletion
-        && sequence.learningCompletion.topic === topic?.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, ""));
-      return {
-        goalReached: actual?.baseBusinessDate === businessDate && actual.learningCompletion?.content === content,
-        fields: { learningCompletion: actual?.learningCompletion ?? null, businessDate: actual?.baseBusinessDate ?? null },
-        version: actual?.version,
-      };
-    },
   });
 
   registerWriteTool(server, "create_task", {
@@ -127,19 +102,6 @@ export function registerTaskTools(server: McpServer) {
       attributions: z.array(attribution).optional().describe("Required for a root task; omit for a subtask."),
     }),
     request: body => ({ path: "/api/tasks", method: "POST", body, responses: { 201: task } }),
-    readBack: async ({ name, parentTaskId, attributions }, read) => {
-      const { data } = await read({
-        path: queryPath("/api/tasks", { q: name.trim(), status: "ALL", includeArchived: true, includeScope: true,
-          goalIds: attributions?.map(({ goalId }) => goalId) }),
-        responses: { 200: taskCandidateList },
-      });
-      const candidates = await Promise.all(data.items.filter(row => row.name === name.trim()).slice(0, 5)
-        .map(async ({ taskId }) => ({
-          current: (await read({ path: `/api/tasks/${taskId}`, responses: { 200: taskRecovery } })).data,
-          history: (await read({ path: `/api/history/TASK/${taskId}`, responses: { 200: history } })).data,
-        })));
-      return { goalReached: false, fields: { candidates, parentTaskId: parentTaskId ?? null, attributions: attributions ?? null } };
-    },
   });
 
   registerWriteTool(server, "update_task", {
@@ -162,43 +124,6 @@ export function registerTaskTools(server: McpServer) {
         ctx.addIssue({ code: "custom", path: ["baseVersion"], message: "Supply baseVersion for a task relationship change." });
       }
     }).meta({ minProperties: 2, dependentRequired: { parentTaskId: ["baseVersion"], dependencies: ["baseVersion"] } }),
-    readBack: async ({ taskId, baseVersion, parentTaskId, clearOwnAttributions, dependencies, ...fields }, read) => {
-      const { data: detail } = await read({
-        path: `/api/tasks/${taskId}`, responses: { 200: taskRecovery },
-      });
-      const { task: current } = detail;
-      if (BigInt(current.taskId) !== BigInt(taskId)) return;
-      const requested = { ...fields,
-        activityTagId: fields.activityTagId === undefined ? undefined : BigInt(fields.activityTagId).toString(),
-      };
-      const values: Record<string, unknown> = {
-        ...current,
-        activityTagId: current.activityTag?.activityTagId ?? null,
-        waitingFor: current.waitingFor ?? null,
-      };
-      const selected = Object.entries(requested).filter(([, value]) => value !== undefined);
-      const relationship = parentTaskId !== undefined || dependencies !== undefined;
-      const parentsMatch = parentTaskId === undefined || (current.parent?.id ?? null) === (parentTaskId === null ? null : BigInt(parentTaskId).toString());
-      const actualPredecessors = new Map(detail.predecessors.map(row => [row.task.id, row.unmetReason?.text]));
-      const dependenciesMatch = dependencies === undefined || (
-        dependencies.length === actualPredecessors.size
-        && new Set(dependencies.map(row => BigInt(row.dependsOnTaskId).toString())).size === dependencies.length
-        && dependencies.every(row => {
-          const predecessor = BigInt(row.dependsOnTaskId).toString();
-          return actualPredecessors.has(predecessor)
-            && (row.unmetReason === undefined || actualPredecessors.get(predecessor) === row.unmetReason);
-        }));
-      return {
-        goalReached: parentsMatch && dependenciesMatch && (!clearOwnAttributions || detail.inheritedFromRoot)
-          && selected.every(([field, value]) => values[field] === value),
-        fields: { ...Object.fromEntries(selected.map(([field]) => [field, values[field]])),
-          ...(relationship ? { parent: current.parent, predecessors: detail.predecessors,
-            attributions: detail.attributions, inheritedFromRoot: detail.inheritedFromRoot } : {}),
-          history: (await read({ path: `/api/history/TASK/${taskId}`, responses: { 200: history } })).data,
-        },
-        version: current.version,
-      };
-    },
     request: ({ taskId, ...body }) => ({
       path: `/api/tasks/${taskId}`, method: "PATCH", body,
       responses: { 200: taskWriteResult },
@@ -215,15 +140,6 @@ export function registerTaskTools(server: McpServer) {
     registerWriteTool(server, `${action}_task`, {
       description,
       inputSchema: z.strictObject({ taskId: id, baseVersion: version }),
-      readBack: async ({ taskId }, read) => {
-        const { data: { task: current } } = await read({
-          path: `/api/tasks/${taskId}`, responses: { 200: taskDetail },
-        });
-        const desiredStatus = action === "pause" ? "PAUSED" : action === "cancel" ? "CANCELLED" : "TODO";
-        return { goalReached: current.status === desiredStatus, version: current.version, fields: {
-          status: current.status, history: (await read({ path: `/api/history/TASK/${taskId}`, responses: { 200: history } })).data,
-        } };
-      },
       request: ({ taskId, baseVersion }) => ({
         path: `/api/tasks/${taskId}/${action}`,
         method: "POST",
@@ -236,26 +152,6 @@ export function registerTaskTools(server: McpServer) {
   registerWriteTool(server, "update_task_attributions", {
     description: "Replace the full set of current goal attributions of a root task, retaining at least one goal. First read get_task_detail and review all affected goals, phases and milestones. Submit its version as baseVersion. Historical attributions and execution stay unchanged.",
     inputSchema: z.strictObject({ taskId: id, baseVersion: version, attributions: z.array(attribution) }),
-    readBack: async ({ taskId, attributions }, read) => {
-      const { data: current } = await read({
-        path: `/api/tasks/${taskId}`,
-        responses: { 200: z.object({ task: taskDetailCore.task, attributions: taskDetailCore.attributions,
-          inheritedFromRoot: taskDetailCore.inheritedFromRoot }) },
-      });
-      if (BigInt(current.task.taskId) !== BigInt(taskId)) return;
-      const proposed = new Map(attributions.map(row => [BigInt(row.goalId).toString(), row]));
-      return {
-        goalReached: !current.inheritedFromRoot && proposed.size === attributions.length
-          && attributions.length === current.attributions.length && current.attributions.every(({ goal, phase, milestone }) => {
-            const row = proposed.get(goal.id);
-            return row !== undefined && (phase?.id ?? null) === canonicalOptionalId(row.phaseId)
-              && (milestone?.id ?? null) === canonicalOptionalId(row.milestoneId);
-          }),
-        fields: { attributions: current.attributions, inheritedFromRoot: current.inheritedFromRoot,
-          history: (await read({ path: `/api/history/TASK/${taskId}`, responses: { 200: history } })).data },
-        version: current.task.version,
-      };
-    },
     request: ({ taskId, ...body }) => ({
       path: `/api/tasks/${taskId}/attributions`, method: "PUT", body, responses: { 200: task },
     }),
@@ -274,12 +170,6 @@ export function registerTaskTools(server: McpServer) {
       supersedesPendingChangeId: proposalMetadata.supersedesPendingChangeId.describe("ID of the pending correction to replace, when requested."),
     }),
     outcome: "wrapped",
-    readBack: async ({ taskId, dateFrom, dateTo, fromGoalId, toGoalId }, read) => {
-      const candidates = await readProposalCandidates(read, "TASK", taskId, "TASK_ATTRIBUTION_CORRECTION");
-      return { ...candidates, fields: { ...candidates.fields, scope: { taskId, dateFrom, dateTo, fromGoalId, toGoalId },
-        currentEffect: "VERIFY_SEGMENT_ATTRIBUTION_IN_WEB",
-        history: (await read({ path: `/api/history/TASK/${taskId}`, responses: { 200: history } })).data } };
-    },
     request: ({ taskId, ...body }) => ({
       path: `/api/tasks/${taskId}/attribution-corrections`, method: "POST", body, responses: { 202: correctionProposal },
     }),

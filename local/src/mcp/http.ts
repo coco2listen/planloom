@@ -1,10 +1,6 @@
-import { access, readFile, stat } from "node:fs/promises";
-import { constants } from "node:fs";
-import { homedir } from "node:os";
-import { isAbsolute, join } from "node:path";
 import { z } from "zod/v4";
 
-const localConfig = z.object({ port: z.int().min(1).max(65535), workspace: z.string().nullish() });
+const defaultPort = 18080;
 
 const problemSchema = z.looseObject({
   type: z.url(),
@@ -68,46 +64,12 @@ function errorCode(error: unknown): unknown {
   return error && typeof error === "object" && "code" in error ? error.code : undefined;
 }
 
-async function connection() {
-  const override = process.env.PLANLOOM_HOME;
-  const home = override ?? join(homedir(), "Library", "Application Support", "Planloom");
-  if (override !== undefined) {
-    try {
-      if (!isAbsolute(home) || !(await stat(home)).isDirectory()) {
-        throw new Error();
-      }
-      await access(home, constants.R_OK | constants.X_OK);
-    } catch {
-      throw configurationError("PLANLOOM_HOME 必须为可访问且已存在的绝对目录。");
-    }
+function localOrigin(): URL {
+  const port = process.env.SERVER_PORT ?? String(defaultPort);
+  if (!/^[0-9]+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+    throw configurationError("SERVER_PORT 必须是 1 到 65535 之间的端口号。");
   }
-
-  let port: number;
-  let workspace: string | undefined | null;
-  try {
-    const config = localConfig.parse(JSON.parse(await readFile(join(home, "config.json"), "utf8")));
-    port = config.port;
-    workspace = config.workspace;
-  } catch (error) {
-    if (override !== undefined || errorCode(error) !== "ENOENT") {
-      throw configurationError("无法读取有效的 Planloom config.json。");
-    }
-    port = 18080;
-  }
-
-  let token: string;
-  try {
-    token = (await readFile(join(home, "mcp-token"), "utf8")).trim();
-  } catch (error) {
-    if (errorCode(error) === "ENOENT") {
-      throw unavailable();
-    }
-    throw configurationError("无法读取 Planloom MCP 令牌。");
-  }
-  if (!/^[\w-]+$/.test(token)) {
-    throw configurationError("Planloom MCP 令牌文件无效。");
-  }
-  return { origin: `http://127.0.0.1:${port}`, token, workspace: workspace ?? null };
+  return new URL(`http://127.0.0.1:${port}`);
 }
 
 export type PlanloomRequest<Schemas extends Readonly<Record<number, z.ZodType>>> = {
@@ -122,16 +84,16 @@ export type PlanloomRequest<Schemas extends Readonly<Record<number, z.ZodType>>>
 async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>(
   request: PlanloomRequest<Schemas>,
   body: string | undefined,
-  { origin, token }: Awaited<ReturnType<typeof connection>>,
+  origin: URL,
 ): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]>; headers: Headers }> {
   request.signal?.throwIfAborted();
   const url = new URL(request.path, origin);
-  if (url.origin !== new URL(origin).origin || !url.pathname.startsWith("/api/")) {
+  if (url.origin !== origin.origin || !url.pathname.startsWith("/api/")) {
     throw new Error("Planloom 请求必须使用本机 API 路径。");
   }
 
   const headers = new Headers();
-  headers.set("Authorization", `Bearer ${token}`);
+  headers.set("X-Planloom-Request", "1");
   headers.set("Accept", "application/json, application/problem+json");
   if (body !== undefined) {
     headers.set("Content-Type", "application/json");
@@ -175,94 +137,16 @@ async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>
   return { status: response.status, data: result.data.data as z.output<Schemas[keyof Schemas]>, headers: response.headers };
 }
 
-
 export async function requestPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>(
   request: PlanloomRequest<Schemas>,
 ): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]>; headers: Headers }> {
   request.signal?.throwIfAborted();
-  const target = await connection();
+  const origin = localOrigin();
   const body = request.body === undefined ? undefined : JSON.stringify(request.body);
   try {
-    return await sendPlanloom(request, body, target);
+    return await sendPlanloom(request, body, origin);
   } catch (error) {
     if (!request.readOnly || !(error instanceof PlanloomError) || error.kind !== "uncertain") throw error;
-    request.signal?.throwIfAborted();
-    const current = await connection();
-    if (!sameConnection(target, current)) throw error;
-    const result = await sendPlanloom(request, body, target);
-    if (!sameConnection(target, await connection())) throw error;
-    return result;
-  }
-}
-
-type Connection = Awaited<ReturnType<typeof connection>>;
-
-function sameConnection(first: Connection, second: Connection) {
-  return first.origin === second.origin && first.token === second.token && first.workspace === second.workspace;
-}
-
-export type WriteReadBack = (read: typeof requestPlanloom) => Promise<{
-  goalReached: boolean;
-  fields: Record<string, unknown>;
-  version?: number;
-} | undefined>;
-
-function writeOutcome(error: PlanloomError, outcome: "NOT_EXECUTED" | "REJECTED") {
-  return new PlanloomError(error.kind, { ...error.problem, writeOutcome: outcome });
-}
-
-export function unverifiedWrite(cause: PlanloomError, readBack?: Awaited<ReturnType<WriteReadBack>>) {
-  return new PlanloomError("uncertain", {
-    type: "urn:planloom:problem:result-unverified",
-    title: "写入结果待核实",
-    status: 503,
-    code: "RESULT_UNVERIFIED",
-    causeCode: cause.problem.code,
-    ...(readBack ? { readBack } : {}),
-    detail: readBack?.goalReached
-      ? "当前字段已符合本次修改。仅凭当前值无法确认原请求。请停止写入。"
-      : "原请求可能已执行。请读取当前业务事实并说明重复或覆盖后续修改的风险。只有用户明确授权时，才按最新状态发起一次独立写入。",
-  });
-}
-
-export async function requestPlanloomWrite<Schemas extends Readonly<Record<number, z.ZodType>>>(
-  request: PlanloomRequest<Schemas>,
-  readBack?: WriteReadBack,
-): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]>; headers: Headers }> {
-  request.signal?.throwIfAborted();
-  const initial = await connection().catch(error => {
-    if (error instanceof PlanloomError) throw writeOutcome(error, "NOT_EXECUTED");
-    throw error;
-  });
-  const body = request.body === undefined ? undefined : JSON.stringify(request.body);
-  try {
-    return await sendPlanloom(request, body, initial);
-  } catch (error) {
-    if (!(error instanceof PlanloomError)) throw error;
-    if (error.kind === "unavailable" || (error.kind === "business"
-      && ["SERVICE_PROCESS_CHANGED", "MCP_TOKEN_INVALID", "REQUEST_REJECTED"].includes(error.problem.code))) {
-      throw writeOutcome(error, "NOT_EXECUTED");
-    }
-    const status = error.problem.status;
-    if (error.kind === "business" && status >= 400 && status < 500 && status !== 408 && status !== 429) {
-      throw writeOutcome(error, "REJECTED");
-    }
-    let seen: Awaited<ReturnType<WriteReadBack>> = undefined;
-    if (readBack && !request.signal?.aborted) {
-      try {
-        const current = await connection();
-        // 规划空间可能在服务重启后切换，只在原连接身份下读回。
-        if (sameConnection(initial, current)) {
-          const read: typeof requestPlanloom = query => sendPlanloom({
-            ...query, method: "GET", signal: request.signal,
-          }, undefined, initial);
-          const candidate = await readBack(read);
-          if (sameConnection(initial, await connection())) seen = candidate;
-        }
-      } catch {
-        // 无法读回时保留原错误及写入结果待核实。
-      }
-    }
-    throw unverifiedWrite(error, seen);
+    return sendPlanloom(request, body, origin);
   }
 }

@@ -53,12 +53,6 @@ export function registerCreateRuleTool(server: McpServer) {
     }),
     outcome: "wrapped",
     appliedField: "rule",
-    readBack: async (args, read) => {
-      const { data } = await read({ path: "/api/rules?includeDisabled=true", responses: { 200: ruleList } });
-      const candidates = data.items.filter(item => item.body === args.body).slice(0, 10);
-      const proposals = data.newRuleProposals.filter(item => item.ruleCreate?.body === args.body).slice(0, 10);
-      return { goalReached: false, fields: { candidates, proposals } };
-    },
     request: (args) => ({
       path: "/api/rules",
       method: "POST",

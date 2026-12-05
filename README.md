@@ -1,67 +1,65 @@
 # Planloom
 
-Planloom 是一个在 macOS 上运行的个人规划工具。你可以记录目标和任务，设置每周作息，把任务排进日计划，再用实际投入和复盘结果调整后续安排。日常操作在浏览器里完成，也可以连接 Codex 或 Claude Code，让 AI 协助配置作息、拆解目标和安排下一业务日。
+Planloom 是在 macOS 上运行的个人规划工具。你可以在浏览器中管理目标、任务和作息，记录执行时段并查看复盘，也可以通过 MCP 和 Skill 让 Codex 或 Claude Code 协助规划。
 
 ## 从源码运行
 
-在 macOS 上准备 Git、JDK 25、Node.js 24（最低 `24.22.1`）和 Maven，在仓库根目录执行：
+在 macOS 上准备 Git、JDK 25、Node.js 24（最低 `24.22.1`）和 Maven，在仓库根目录执行以下命令。
 
 ```sh
 export JAVA_HOME="$(/usr/libexec/java_home -v 25)"
 export PATH="$JAVA_HOME/bin:$PATH"
 npm ci
 npm run build -w web
-npm run build -w local
 mvn -f server/pom.xml -DskipTests package
 java --enable-native-access=ALL-UNNAMED -jar server/target/planloom-0.1.0.jar
 ```
 
-在浏览器打开 `http://127.0.0.1:18080`。首次启动会自动建立规划空间，首页打开当前业务日期的「日计划」。在启动服务的终端按 `Ctrl+C` 停止服务。
+在浏览器打开 `http://127.0.0.1:18080`，首页显示当前业务日期的日计划。默认数据库为 `~/Planloom/planloom.db`。在运行服务的终端按 `Ctrl+C` 停止服务。更新时先停服并备份数据库，再用 Git 更新源码，重新执行构建和启动命令。
 
-### 系统通知
-
-需要原定结束提醒时，安装 Xcode 命令行工具，在仓库根目录编译通知助手并打开它，允许「Planloom」发送通知。
+需要 macOS 系统通知时，安装 Xcode 命令行工具，在仓库根目录执行下面的命令，并允许「Planloom」发送通知。从仓库根目录启动服务时，服务会自动调用构建好的助手。
 
 ```sh
 ./local/notification/build.sh
 open "local/notification/build/Planloom Notifications.app"
 ```
 
-从仓库根目录启动服务时会自动调用构建后的助手。也可通过 `PLANLOOM_NOTIFICATION_EXECUTABLE` 指定助手可执行文件的绝对路径。Mac 保持唤醒且服务仍在运行时，退出浏览器仍可收到原定结束提醒。
+## 接入 MCP
 
-## 第一次使用
+保持 Planloom 服务运行，在仓库根目录构建并取得命令的绝对路径。
 
-以「阅读项目文档并写下三个问题」为例，可以先走一遍记录、计时和复盘。
+```sh
+npm run build -w local
+planloom_node="$(node -p 'process.execPath')"
+planloom_mcp="$(pwd -P)/local/dist/planloom-mcp.js"
+```
 
-1. **设置作息。** 打开「作息」，在基础模板中选一个通常有空的时间格，例如 `19:00–20:00`，将活动标签设为「学习」，保持「固定占用」关闭。点「完成编辑」，这次编辑会自动保存并生效。仅打开作息页时仍显示「未配置」。要启用可分配预算为零的空白作息，点「启用空白作息」。状态为「待核实」时，点「读回作息」核对模板版本及当前配置。每周某一天的固定差异可以用星期覆盖处理。只有某一天的临时变化，可以在对应日计划点「调整当日作息」。
-2. **新建任务。** 在已配置的 AI 对话中使用 Planloom MCP 建立目标，例如「熟悉项目」。打开「任务」，点「新建任务」，填写「阅读项目文档并写下三个问题」，选择目标和「学习」活动标签。随后可从「目标」回看关联任务、阶段和里程碑。
-3. **记录今天的投入。** 回到今天的「日计划」，点「记录计划外活动」，填写名称和活动标签，关联刚建的任务。将开始和结束时间留空，保存后点活动右侧的 ▶ 开始计时。中途离开可点 Ⅱ 暂停，返回后点 ▶ 继续。做完时点 ■ 结束，并确认本次结果。已经做完的活动可以用「补录时段」填写实际开始和结束时间。
-4. **复盘。** 在日计划点「查看复盘」，核对正式计划、实际起止、计划外活动和总投入，并在「每日备注」记下需要接续的信息。复盘随执行事实更新。若整个任务已经做完，可在任务列表点击任务名左侧的空心标记，核对原定完成标准后确认。之后可以在「统计」查看投入趋势和分布。
+按客户端选用一组注册命令。Codex 和 Claude Code 都会按用户配置启动本地 stdio MCP。
 
-「日计划」里的今天和明天按业务时区和日界点计算。首次建库使用设备时区，日界点为 `00:00`。如果你常在午夜后结束一天的活动，可以在「设置 → 业务日期」查看和调整。
-
-## 用 AI 配置作息、规划目标和明天
-
-1. 保持 Planloom 服务运行，使用客户端的 MCP 配置把 `planloom` 注册为 stdio 服务。命令为 Node.js 24 的绝对路径，唯一参数为本仓库 `local/dist/planloom-mcp.js` 的绝对路径。
-2. 将仓库 `skills/` 中的 `goal-planning`、`routine-setup` 和 `plan-tomorrow` 添加到客户端的 Skill 目录。例如 Codex 项目使用 `.agents/skills/`。
-3. 在已配置的项目目录打开新的 AI 会话，用 Planloom 的 `get_health` 检查连接。看到 `UP` 后即可开始规划。客户端弹出工具审批时，核对操作内容。
-
-可以直接使用下面的示例。
-
-| 你想做什么 | 发给 Codex | 在 Planloom 查看 |
+| 客户端 | 注册 | 查看配置 |
 | --- | --- | --- |
-| 首次配置或调整作息 | 请用 Routine Setup 帮我梳理一周的可用时段、专注与休息偏好，以及复习间隔。 | 在「作息」和「时长与偏好」应用确认后的设置。 |
-| 拆解长期目标 | 我想在四周内独立完成一个小型项目，并写一份部署说明。请用 Goal Planning 帮我确认验收标准、阶段和任务，先给方案，等我确认后再保存。 | 保存后到「目标」查看阶段、里程碑和关联任务。若详情显示「待确认变更」，打开它核对提议。 |
-| 安排明天 | 请用 Plan Tomorrow 根据今天的执行、明天的作息和待办任务预览明天的安排，并说明未排入的事项及原因。 | 核对对话中的方案后回复「按这版保存」，再打开下一业务日期的「日计划」查看正式计划第 1 版。 |
+| Codex | `codex mcp add planloom -- "$planloom_node" "$planloom_mcp"` | `codex mcp list` |
+| Claude Code | `claude mcp add --transport stdio --scope user planloom -- "$planloom_node" "$planloom_mcp"` | `claude mcp list` |
 
-日期已有正式计划时，可以在 Web 调整，也可以请 Plan Tomorrow 移动、排入或移出下一业务日期的指定项。要重排整天，先在对话中查看新增、移动和移出的项目，确认后一次保存。在 Web 日计划的版本历史可追溯保存结果。「规则与决策」中生效的规则会参与 AI 排程。每次安排前，先确认目标日期有可分配的作息时段。
+MCP 默认通过 `http://127.0.0.1:18080` 连接服务，并自动附带 `X-Planloom-Request: 1`。如果通过 `SERVER_PORT` 修改了服务端口，在注册时也为 MCP 子进程传入相同的端口。Codex 在服务器名后使用 `--env SERVER_PORT=18081`，Claude Code 在 `--transport` 前使用 `--env SERVER_PORT=18081`。开启新会话后调用 `get_health`，看到 `UP` 即可开始使用。
 
-## 服务与数据
+如需通过客户端界面或配置文件注册，使用 stdio 类型，将上面得到的 Node.js 路径作为命令，将 `planloom-mcp.js` 路径作为唯一参数。[Codex MCP 文档](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) · [Claude Code MCP 文档](https://code.claude.com/docs/en/mcp)
 
-首次启动默认使用 `~/Planloom/planloom.db`。可在「设置 → 数据存储」查看当前数据位置。更新前先停服并备份当前规划空间目录，再用 Git 更新源码并重新构建运行。
+## 接入 Skill
 
-浏览器打不开时，查看服务终端输出，并核对监听地址和端口。若页面提示数据库不可用，在「设置 → 数据存储」查看具体原因。
+将仓库的三个 Skill 目录链接到客户端的用户级 Skill 目录。从仓库根目录执行，并按客户端选用 `$HOME/.agents/skills`（Codex）或 `$HOME/.claude/skills`（Claude Code）。
 
-如果设置页提示「数据库包含 V1 旧周模板」，升级已暂停，原来的固定作息仍在旧库中。可继续用原版本打开旧库，也可在设置中选另一个空目录新建规划空间。新版暂不支持将这类旧作息导入新空间。其他受支持的旧库会在启动时自动升级。需回退时，先停止新版服务并另存升级后的规划空间，再恢复旧程序及与它兼容的升级前备份。写入结果显示「待核实」时，先读回当前状态和历史。仍需操作时，核对重复风险和当前状态后再明确确认一次新写入。
+```sh
+planloom_repo="$(pwd -P)"
+planloom_skills="$HOME/.agents/skills"
+mkdir -p "$planloom_skills"
+for planloom_skill in goal-planning routine-setup plan-tomorrow; do
+  ln -sh "$planloom_repo/skills/$planloom_skill" "$planloom_skills/$planloom_skill"
+done
+```
 
-业务范围与规则见 [Planloom 产品需求](https://github.com/coco2listen/planloom/blob/main/docs/product/requirements.md)。
+只在某个项目使用时，可以将 `planloom_skills` 设为该项目下的 `.agents/skills`（Codex）或 `.claude/skills`（Claude Code）。两种方式都链接整个 Skill 目录，保留其中的参考文件。[Codex Skill 文档](https://learn.chatgpt.com/docs/build-skills) · [Claude Code Skill 文档](https://code.claude.com/docs/en/skills)
+
+在新会话中，可以请客户端使用 `routine-setup` 梳理一周作息、用 `goal-planning` 拆解目标，或用 `plan-tomorrow` 预览下一业务日的安排。
+
+业务范围与规则见 [Planloom 产品需求](docs/product/requirements.md)。
