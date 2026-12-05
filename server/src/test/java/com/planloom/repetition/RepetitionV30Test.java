@@ -127,6 +127,17 @@ class RepetitionV30Test {
             INSERT INTO execution_segment (id, unplanned_activity_id, business_date, started_at, ended_at,
                 created_at, updated_at) VALUES (150, 140, ?, ?, ?, ?, ?)
             """, YESTERDAY, NOW - DAY_MILLIS, NOW - 60_000, NOW, NOW);
+        db.update("UPDATE business_day SET published_at = ? WHERE business_date = ?", NOW, TODAY);
+        db.update("""
+            INSERT INTO plan_item (id, business_date, kind, task_id, activity_tag_id, review_sequence_id,
+                review_round, start_at, end_at, created_at, updated_at)
+            SELECT 142, ?, 'REVIEW', 120, id, ?, 3, ?, ?, ?, ? FROM activity_tag WHERE builtin_code = 'STUDY'
+            """, TODAY, Long.parseLong(whole), NOW, NOW + 3_600_000, NOW, NOW);
+        long crossDayStart = NOW - DAY_MILLIS - 60_000;
+        db.update("""
+            INSERT INTO execution_segment (id, plan_item_id, business_date, started_at, ended_at,
+                created_at, updated_at) VALUES (152, 142, ?, ?, ?, ?, ?)
+            """, YESTERDAY, crossDayStart, crossDayStart + 30_000, NOW, NOW);
         String request = """
             {"carrier":{"unplannedActivityId":"140"},"execution":{},
              "additionalCoverage":[{"reviewSequenceId":"%s","round":1}]}
@@ -142,8 +153,15 @@ class RepetitionV30Test {
         assertThat(integer("SELECT COUNT(*) FROM review_pass WHERE actual_completion_business_date = '" + TODAY + "'"))
             .isEqualTo(2);
         JsonNode earlierReview = data(get("/api/days/" + YESTERDAY + "/review"), null, 200);
-        assertThat(earlierReview.path("summary").path("reviewActualSeconds").asLong()).isEqualTo(86_340);
-        assertThat(earlierReview.path("actualSegments")).hasSize(1);
+        assertThat(earlierReview.path("summary").path("reviewActualSeconds").asLong()).isEqualTo(86_370);
+        assertThat(earlierReview.path("summary").path("totalActualSeconds").asLong()).isEqualTo(86_370);
+        assertThat(earlierReview.path("actualSegments")).hasSize(2);
+        JsonNode crossDay = earlierReview.path("actualSegments").path(0);
+        JsonNode sameDay = earlierReview.path("actualSegments").path(1);
+        assertThat(crossDay.path("segmentId").asString()).isEqualTo("152");
+        assertThat(crossDay.path("ownerBusinessDate").asString()).isEqualTo(TODAY);
+        assertThat(sameDay.path("segmentId").asString()).isEqualTo("150");
+        assertThat(sameDay.has("ownerBusinessDate")).isFalse();
         JsonNode completionDay = data(get("/api/days/" + TODAY + "/review"), null, 200);
         assertThat(completionDay.path("summary").path("reviewActualSeconds").isNull()).isTrue();
         JsonNode scopes = data(get(TASK), null, 200).path("review").path("sequences");

@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -52,11 +53,17 @@ public class DayReviewServiceImpl implements DayReviewService {
                 new DayReviewSummaryVO(null, 0, 0, 0, null, 0, 0, 0, null),
                 List.of(), List.of(), null, List.of(), notes.read(date).items());
         }
-        List<ReviewRow> rows = reviews.review(date.toString());
+        List<ReviewRow> rows = reviews.review(date.toString(), plan.formalPlan() != null);
         ReviewRow totals = rows.getFirst();
-        List<ExecutionSegmentVO> segments = rows.stream().filter(row -> row.segmentId() != null)
-            .map(row -> segment(date, row)).toList();
-        ExecutionSegmentVO timer = Stream.concat(segments.stream(), ownedSegments(plan))
+        List<ExecutionSegmentVO> owned = ownedSegments(plan);
+        Stream<ExecutionSegmentVO> additional = rows.stream().filter(row -> row.segmentId() != null)
+            .map(row -> segment(date, row));
+        List<ExecutionSegmentVO> segments = Stream.concat(
+            owned.stream().filter(segment -> segment.businessDate().equals(date)), additional)
+            .sorted(Comparator.comparing(ExecutionSegmentVO::startedAt)
+                .thenComparingLong(segment -> Long.parseLong(segment.segmentId())))
+            .toList();
+        ExecutionSegmentVO timer = Stream.concat(segments.stream(), owned.stream())
             .filter(DayReviewServiceImpl::isRunning).findFirst().orElse(null);
         DayReviewSummaryVO summary = new DayReviewSummaryVO(totals.plannedMinutes(), totals.plannedSeconds(),
             totals.unplannedSeconds(), totals.totalSeconds(), totals.reviewSeconds(), totals.itemsWithRecords(),
@@ -92,9 +99,9 @@ public class DayReviewServiceImpl implements DayReviewService {
             day.startAt(), day.zoneId());
     }
 
-    private static Stream<ExecutionSegmentVO> ownedSegments(DayPlanVO plan) {
+    private static List<ExecutionSegmentVO> ownedSegments(DayPlanVO plan) {
         return Stream.concat(plan.items().stream().flatMap(item -> item.execution().segments().stream()),
-            plan.unplannedActivities().stream().flatMap(activity -> activity.segments().stream()));
+            plan.unplannedActivities().stream().flatMap(activity -> activity.segments().stream())).toList();
     }
 
     private static boolean isRunning(ExecutionSegmentVO segment) {

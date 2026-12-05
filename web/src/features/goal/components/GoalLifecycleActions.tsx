@@ -1,9 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServiceUnavailable } from '../../../app/service-health';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '../../../components/ui/dialog';
-import { request } from '../../../lib/http';
+import { useGoalTransition } from '../api/goals';
 import type { GoalTransition } from '../types/goal';
 import type { GoalMenuDialog, GoalMenuEntry } from './GoalActionsMenu';
 
@@ -25,15 +24,10 @@ function GoalLifecycleAction({ goalId, name, action, menu, onApplied }: {
   menu: GoalMenuDialog;
   onApplied: (message: string) => void;
 }) {
-  const query = useQueryClient();
   const disconnected = useServiceUnavailable();
-  const mutation = useMutation({
-    mutationFn: () => request(`/api/goals/${goalId}/${action.toLowerCase()}`, { method: 'POST' }),
-    onSuccess: async () => {
-      menu.close();
-      onApplied('已' + labels[action] + '「' + name + '」');
-      await Promise.all(['goals', 'tasks'].map(key => query.invalidateQueries({ queryKey: [key] })));
-    },
+  const mutation = useGoalTransition(goalId, action, () => {
+    menu.close();
+    onApplied('已' + labels[action] + '「' + name + '」');
   });
   function close() {
     if (mutation.isPending) return;

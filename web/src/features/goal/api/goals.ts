@@ -1,11 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { z } from 'zod';
-import { goalNature } from '../../../../../local/src/protocol/goal.js';
+import { dueHint, goalNature, goalStatus, phaseStatus, priority } from '../../../../../local/src/protocol/goal.js';
 import { parseDeadlineRange } from '../../../lib/business-time-validation';
-import { request } from '../../../lib/http';
+import { ProblemError, request } from '../../../lib/http';
 import { taskUnmetPredecessorSchema } from '../../task/api/tasks';
-import { deadlines, goalSortDirections, goalStatuses, priorities, sorts, type GoalDetail, type GoalList, type GoalListItem, type GoalSearch, type GoalSort, type GoalHeader, type Phase } from '../types/goal';
+import { deadlines, goalSortDirections, goalStatuses, priorities, sorts, type GoalDetail, type GoalList, type GoalListItem, type GoalSearch, type GoalSort, type GoalTransition } from '../types/goal';
 
 function enumValue<T extends string>(value: unknown, values: Record<T, string>): T | undefined {
   return typeof value === 'string' && Object.hasOwn(values, value) ? value as T : undefined;
@@ -117,41 +117,106 @@ export function useGoalDetail(id: string, enabled = true) {
   });
 }
 
+const name = z.string().min(1).max(200).refine(value => value.trim().length > 0);
+const id = z.string().regex(/^\d{1,19}$/);
+const count = z.int().nonnegative();
 const infoFields = {
-  name: z.string().min(1).max(200).optional(),
-  description: z.string().max(4000).nullable().optional(),
+  name,
+  description: z.string().max(4000).nullable(),
 };
-const phasePatch = z.strictObject({ ...infoFields, expectedDate: z.iso.date().nullable().optional() });
-const goalPatch = z.strictObject({
+const phaseFields = { ...infoFields, expectedDate: z.iso.date().nullable() };
+const goalFields = {
   ...infoFields,
-  currentLevel: z.string().max(4000).nullable().optional(),
-  expectedOutcome: z.string().max(4000).nullable().optional(),
-  completionCriteria: z.string().max(4000).nullable().optional(),
-  deadlineDate: z.iso.date().nullable().optional(),
-  resourceLimits: z.string().max(4000).nullable().optional(),
-  priority: z.enum(['HIGH', 'MEDIUM', 'LOW']).optional(),
-  nature: goalNature.nullable().optional(),
-  recentFocus: z.boolean().optional(),
-  progressNote: z.string().max(4000).nullable().optional(),
+  currentLevel: z.string().max(4000).nullable(),
+  expectedOutcome: z.string().max(4000).nullable(),
+  completionCriteria: z.string().max(4000).nullable(),
+  deadlineDate: z.iso.date().nullable(),
+  resourceLimits: z.string().max(4000).nullable(),
+  priority,
+  nature: goalNature.nullable(),
+  recentFocus: z.boolean(),
+  progressNote: z.string().max(4000).nullable(),
+};
+const phasePatch = z.strictObject(phaseFields).partial();
+const goalPatch = z.strictObject(goalFields).partial();
+const goalActions = z.enum(['UPDATE', 'PAUSE', 'RESUME', 'CANCEL', 'ARCHIVE', 'UNARCHIVE', 'DELETE']);
+const goalHeader = z.object({
+  ...goalFields,
+  goalId: id,
+  status: goalStatus,
+  archivedAt: z.iso.datetime().nullable(),
+  deadlineHint: dueHint.optional(),
+  allowedActions: z.array(goalActions),
+  blockedActions: z.array(z.object({ action: z.literal('DELETE'), reason: z.literal('HAS_TASKS') })),
 });
+const goalUpdated = z.object({
+  goal: goalHeader,
+  impact: z.object({ todoTaskCount: count }).nullish(),
+});
+const phaseActions = z.enum(['UPDATE_INFO', 'DELETE']);
+const phaseResponse = z.object({
+  ...phaseFields,
+  phaseId: id,
+  status: phaseStatus,
+  displayOrder: count,
+  predecessorPhaseIds: z.array(id),
+  successorPhaseIds: z.array(id),
+  tasks: z.object({ done: count, total: count }),
+  allowedActions: z.array(phaseActions),
+  blockedActions: z.array(z.object({ action: phaseActions, reason: z.enum(['HAS_TASKS', 'GOAL_CANCELLED']) })),
+});
+
+function matchesSubmitted(response: Record<string, unknown>, submitted: Record<string, unknown>) {
+  return Object.entries(submitted).every(([field, value]) => value === undefined || response[field] === value);
+}
 
 export type GoalEditTarget = { kind: 'goal' | 'phase' | 'new-phase'; id: string };
 
 export async function saveGoalEdit(target: GoalEditTarget, values: Record<string, unknown>) {
-  const id = encodeURIComponent(target.id);
+  const targetId = encodeURIComponent(target.id);
   if (target.kind === 'goal') {
-    const { data } = await request<{ goal: GoalHeader }>(`/api/goals/${id}`, {
-      method: 'PATCH', json: goalPatch.parse(values), expectedStatus: 200,
-      validateData: value => value.goal?.goalId === target.id,
+    const json = goalPatch.parse(values);
+    const { data } = await request<z.infer<typeof goalUpdated>>(`/api/goals/${targetId}`, {
+      method: 'PATCH', json, expectedStatus: 200,
+      validateData: value => goalUpdated.safeParse(value).success
+        && value.goal.goalId === target.id && matchesSubmitted(value.goal, json),
     });
     return data.data.goal.name;
   }
   const creating = target.kind === 'new-phase';
-  const { data } = await request<Phase>(creating ? `/api/goals/${id}/phases` : `/api/phases/${id}`, {
-    method: creating ? 'POST' : 'PATCH',
-    json: phasePatch.parse(values),
-    expectedStatus: creating ? 201 : 200,
-    validateData: value => creating ? typeof value.phaseId === 'string' : value.phaseId === target.id,
-  });
+  const json = phasePatch.parse(values);
+  const { data } = await request<z.infer<typeof phaseResponse>>(
+    creating ? `/api/goals/${targetId}/phases` : `/api/phases/${targetId}`, {
+      method: creating ? 'POST' : 'PATCH', json, expectedStatus: creating ? 201 : 200,
+      validateData: value => phaseResponse.safeParse(value).success
+        && (creating || value.phaseId === target.id) && matchesSubmitted(value, json),
+    });
   return data.data.name;
+}
+
+const appliedGoalTransition = z.object({ outcome: z.literal('APPLIED'), goal: goalHeader });
+
+export function useGoalTransition(goalId: string, action: GoalTransition, onApplied: () => void) {
+  const query = useQueryClient();
+  const refresh = () => Promise.all(['goals', 'tasks', 'rules'].map(key => query.invalidateQueries({ queryKey: [key] })));
+  return useMutation({
+    mutationFn: () => request<unknown>(`/api/goals/${encodeURIComponent(goalId)}/${action.toLowerCase()}`, {
+      method: 'POST', expectedStatus: 200,
+      validateData: value => {
+        if (action === 'ARCHIVE' || action === 'UNARCHIVE') {
+          const parsed = goalHeader.safeParse(value);
+          return parsed.success && parsed.data.goalId === goalId && (parsed.data.archivedAt !== null) === (action === 'ARCHIVE');
+        }
+        const parsed = appliedGoalTransition.safeParse(value);
+        return parsed.success && parsed.data.goal.goalId === goalId;
+      },
+    }),
+    onSuccess: async () => {
+      onApplied();
+      await refresh();
+    },
+    onError: async error => {
+      if (error instanceof ProblemError && error.status === 409) await refresh();
+    },
+  });
 }

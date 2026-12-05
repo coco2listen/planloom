@@ -4,7 +4,6 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
@@ -19,6 +18,7 @@ import com.planloom.dayplan.model.enums.PlanItemKind;
 import com.planloom.dayplan.model.vo.TaskRefVO;
 import com.planloom.dayplan.service.DayPlanItemLookupService.CurrentItem;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
+import com.planloom.dayplan.service.PlanItemExecutionFactsService;
 import com.planloom.execution.converter.QuickFeedbackConverter;
 import com.planloom.execution.mapper.ExecutionSegmentMapper;
 import com.planloom.execution.mapper.UnplannedActivityMapper;
@@ -163,6 +163,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     private final ExecutionDeadlineNotification notifications;
     private final IdentifierGenerator ids;
     private final PlanItemMapper planItems;
+    private final PlanItemExecutionFactsService planFacts;
     private final ScheduleService schedule;
     private final UnplannedActivityMapper activities;
     private final TaskQueryService taskQueries;
@@ -610,11 +611,8 @@ public class ExecutionServiceImpl implements ExecutionService {
         DispositionVO proposed = dispositionSubmitted ? dispositionView(request.disposition().orElse(null)) : active;
         String note = request.note().orElse(record.getNote());
         if (!Objects.equals(active, proposed) || !Objects.equals(record.getNote(), note)) {
-            requireUpdated(planItems.update(Wrappers.<PlanItem>lambdaUpdate().eq(PlanItem::getId, id)
-                .set(PlanItem::getNote, note)
-                .set(PlanItem::getDispositionKind, proposed == null ? null : proposed.kind())
-                .set(PlanItem::getNotBeforeDate, proposed == null ? null : proposed.notBeforeDate())
-                .set(PlanItem::getUpdatedAt, now.toEpochMilli())));
+            requireUpdated(planFacts.updateNoteAndDisposition(id, note,
+                proposed == null ? null : proposed.kind(), proposed == null ? null : proposed.notBeforeDate(), now));
         }
         return id;
     }
@@ -667,7 +665,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         if (item.kind() == PlanItemKind.LIFE) {
             throw BusinessException.legacyUnprocessableContent(FIELD_NOT_APPLICABLE, "快捷反馈适用于任务和复习计划项");
         }
-        return createFeedback(planItems, id, true, QuickFeedbackConverter.fromPlanItem(planItem(id)), request, now);
+        return createFeedback(id, true, QuickFeedbackConverter.fromPlanItem(planItem(id)), request, now);
     }
 
     @Override
@@ -676,10 +674,10 @@ public class ExecutionServiceImpl implements ExecutionService {
         Instant now = now();
         UnplannedActivity record = activity(id);
         ensureOpen(LocalDate.parse(record.getBusinessDate()), days.currentDate(now));
-        return createFeedback(activities, id, false, activityFeedback(record), request, now);
+        return createFeedback(id, false, activityFeedback(record), request, now);
     }
 
-    private static <T> QuickFeedbackVO createFeedback(BaseMapper<T> mapper, long id, boolean planned,
+    private QuickFeedbackVO createFeedback(long id, boolean planned,
         List<QuickFeedbackVO> active,
         CreateQuickFeedbackDTO request, Instant now) {
         QuickFeedbackKind kind = request.kind();
@@ -693,7 +691,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             throw new BusinessException(CONFLICT, QUICK_FEEDBACK_EXCLUSIVE, "请确认替换互斥的快捷反馈",
                 problem -> problem.setConflictingQuickFeedback(previous));
         }
-        saveFeedback(mapper, id, kind, true, request.reasonableMinutes(), request.reconsiderDate(), now);
+        saveFeedback(id, planned, kind, true, request.reasonableMinutes(), request.reconsiderDate(), now);
         return QuickFeedbackConverter.view(kind, planned ? Long.toString(id) : null,
             planned ? null : Long.toString(id), request.reasonableMinutes(), request.reconsiderDate());
     }
@@ -702,7 +700,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     @Transactional(rollbackFor = RuntimeException.class)
     public QuickFeedbackVO updateQuickFeedback(long id, QuickFeedbackKind kind, UpdateQuickFeedbackDTO request) {
         QuickFeedbackVO record = requireFeedback(QuickFeedbackConverter.fromPlanItem(planItem(id)), kind);
-        return updateFeedback(planItems, id, record, request, now());
+        return updateFeedback(id, true, record, request, now());
     }
 
     @Override
@@ -710,10 +708,10 @@ public class ExecutionServiceImpl implements ExecutionService {
     public QuickFeedbackVO updateActivityQuickFeedback(long id, QuickFeedbackKind kind,
         UpdateQuickFeedbackDTO request) {
         QuickFeedbackVO record = requireFeedback(activityFeedback(activity(id)), kind);
-        return updateFeedback(activities, id, record, request, now());
+        return updateFeedback(id, false, record, request, now());
     }
 
-    private static <T> QuickFeedbackVO updateFeedback(BaseMapper<T> mapper, long id, QuickFeedbackVO record,
+    private QuickFeedbackVO updateFeedback(long id, boolean planned, QuickFeedbackVO record,
         UpdateQuickFeedbackDTO request, Instant now) {
         boolean minutes = request.reasonableMinutes().isPresent();
         boolean date = request.reconsiderDate().isPresent();
@@ -723,7 +721,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         validateFeedbackFields(record.kind(), minutes, date);
         Integer newMinutes = request.reasonableMinutes().orElse(record.reasonableMinutes());
         LocalDate newDate = request.reconsiderDate().orElse(record.reconsiderDate());
-        saveFeedback(mapper, id, record.kind(), true, newMinutes, newDate, now);
+        saveFeedback(id, planned, record.kind(), true, newMinutes, newDate, now);
         return QuickFeedbackConverter.view(record.kind(), record.planItemId(), record.unplannedActivityId(),
             newMinutes, newDate);
     }
@@ -732,7 +730,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     @Transactional(rollbackFor = RuntimeException.class)
     public QuickFeedbackVO clearQuickFeedback(long id, QuickFeedbackKind kind) {
         QuickFeedbackVO record = requireFeedback(QuickFeedbackConverter.fromPlanItem(planItem(id)), kind);
-        saveFeedback(planItems, id, kind, false, null, null, now());
+        saveFeedback(id, true, kind, false, null, null, now());
         return new QuickFeedbackVO(kind, record.planItemId(), record.quickFeedbackId(), null, null, 0L, true, null);
     }
 
@@ -740,7 +738,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     @Transactional(rollbackFor = RuntimeException.class)
     public void clearActivityQuickFeedback(long id, QuickFeedbackKind kind) {
         requireFeedback(activityFeedback(activity(id)), kind);
-        saveFeedback(activities, id, kind, false, null, null, now());
+        saveFeedback(id, false, kind, false, null, null, now());
     }
 
     private static List<QuickFeedbackVO> activityFeedback(UnplannedActivity record) {
@@ -767,17 +765,22 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
     }
 
-    private static <T> void saveFeedback(BaseMapper<T> mapper, long id, QuickFeedbackKind kind, boolean active,
+    private void saveFeedback(long id, boolean planned, QuickFeedbackKind kind, boolean active,
         Integer minutes, LocalDate date, Instant now) {
-        UpdateWrapper<T> update = Wrappers.<T>update().eq("id", id).set("updated_at", now.toEpochMilli());
-        UpdateWrapper<T> fields = switch (kind) {
+        if (planned) {
+            requireUpdated(planFacts.saveFeedback(id, kind, active, minutes, date, now));
+            return;
+        }
+        UpdateWrapper<UnplannedActivity> update = Wrappers.<UnplannedActivity>update()
+            .eq("id", id).set("updated_at", now.toEpochMilli());
+        UpdateWrapper<UnplannedActivity> fields = switch (kind) {
             case TIME_SHORT, TIME_LONG -> update
                 .set("time_short", active && kind == QuickFeedbackKind.TIME_SHORT)
                 .set("time_long", active && kind == QuickFeedbackKind.TIME_LONG)
                 .set("reasonable_minutes", minutes);
             case NOT_NOW -> update.set("not_now", active).set("reconsider_date", date);
         };
-        requireUpdated(mapper.update(fields));
+        requireUpdated(activities.update(fields));
     }
 
     private static QuickFeedbackVO requireFeedback(List<QuickFeedbackVO> feedback, QuickFeedbackKind kind) {
@@ -1040,9 +1043,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         Instant now = now();
         PlanItem record = planItem(id);
         requireNote(record.getNote());
-        requireUpdated(planItems.update(Wrappers.<PlanItem>lambdaUpdate().eq(PlanItem::getId, id)
-            .set(PlanItem::getNote, null)
-            .set(PlanItem::getUpdatedAt, now.toEpochMilli())));
+        requireUpdated(planFacts.clearNote(id, now));
     }
 
     @Override
@@ -1132,9 +1133,7 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     private void changeExecutionStatus(PlanItem record, ExecutionStatus status, Instant now) {
         if (record.getStatus() != status) {
-            requireUpdated(planItems.update(Wrappers.<PlanItem>lambdaUpdate().eq(PlanItem::getId, record.getId())
-                .set(PlanItem::getStatus, status)
-                .set(PlanItem::getUpdatedAt, now.toEpochMilli())));
+            requireUpdated(planFacts.updateStatus(record.getId(), status, now));
         }
     }
 
