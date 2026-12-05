@@ -153,6 +153,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     /**
      * 活动标签标识在字段修订与版本冲突中的字段名。
      */
+    private static final String SLEEP_CODE = "SLEEP";
     private static final String ACTIVITY_TAG_ID_FIELD = "activityTagId";
     /** 复习关联在活动字段修订及版本冲突中的字段名。 */
     private static final String REVIEW_FIELD = "review";
@@ -380,7 +381,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             Instant slotStart = slot.timeRange().startAt().toInstant();
             Instant slotEnd = slot.timeRange().endAt().toInstant();
             boolean coversNext = slotEnd.isAfter(coveredUntil) && !slotStart.isAfter(coveredUntil);
-            boolean sameTag = tag != null && tag.activityTagId().equals(tagId) && !"SLEEP".equals(tag.builtinCode());
+            boolean sameTag = tag != null && tag.activityTagId().equals(tagId) && !SLEEP_CODE.equals(tag.builtinCode());
             if (!coversNext || !sameTag) {
                 continue;
             }
@@ -1714,7 +1715,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     private Long enabledTag(String id) {
         try {
             ActivityTagVO tag = schedule.tag(id);
-            if (tag.disabledAt() == null) {
+            if (tag.disabledAt() == null && !SLEEP_CODE.equals(tag.builtinCode())) {
                 return Long.valueOf(tag.activityTagId());
             }
         } catch (NumberFormatException invalidId) {

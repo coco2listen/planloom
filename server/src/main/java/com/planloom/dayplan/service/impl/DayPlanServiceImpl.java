@@ -16,7 +16,6 @@ import com.planloom.dayplan.mapper.PlanVersionMapper;
 import com.planloom.dayplan.model.dto.DayPlanReplanDTO;
 import com.planloom.dayplan.model.dto.CreateDayPlanDTO;
 import com.planloom.dayplan.model.dto.CreateDayPlanItemDTO;
-import com.planloom.dayplan.model.dto.DelayedRestDTO;
 import com.planloom.dayplan.model.dto.CreatePlanItemDTO;
 import com.planloom.dayplan.model.dto.PlanItemChangeDTO;
 import com.planloom.dayplan.model.dto.PlanItemChangeDTO.AddPlanItemChangeDTO;
@@ -43,7 +42,6 @@ import com.planloom.dayplan.model.vo.DelayedRestVO;
 import com.planloom.dayplan.model.vo.DayPlanVO;
 import com.planloom.dayplan.model.vo.DependencyConflictDetailVO;
 import com.planloom.dayplan.model.vo.NotSchedulableConflictDetailVO;
-import com.planloom.dayplan.model.vo.MissingBreakConflictDetailVO;
 import com.planloom.dayplan.model.vo.TaskRefVO;
 import com.planloom.dayplan.model.vo.FormalPlanSummaryVO;
 import com.planloom.dayplan.model.vo.FreeSlotVO;
@@ -81,7 +79,6 @@ import com.planloom.repetition.service.ReviewRoundQueryService.PlanningRoundFact
 import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
 import com.planloom.schedule.model.enums.ActivityTagCategory;
 import com.planloom.schedule.model.enums.ColorKey;
-import com.planloom.schedule.model.vo.ScheduleSettingsVO;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
 import com.planloom.schedule.model.vo.ActivityTagVO;
 import com.planloom.schedule.model.vo.EffectiveScheduleDayVO;
@@ -135,7 +132,6 @@ import static com.planloom.common.exception.ProblemCode.PLAN_ITEM_TIME_RANGE_LOC
 import static com.planloom.common.exception.ProblemCode.PLAN_ITEM_NOT_IN_CURRENT_PLAN;
 import static com.planloom.common.exception.ProblemCode.PLAN_LAYER_FROZEN;
 import static com.planloom.common.exception.ProblemCode.REFERENCE_INVALID;
-import static com.planloom.common.exception.ProblemCode.SCHEDULE_NOT_CONFIGURED;
 import static com.planloom.common.exception.ProblemCode.SCHEDULING_CONFLICTS;
 import static com.planloom.common.exception.ProblemCode.TASK_NOT_SCHEDULABLE;
 import static com.planloom.common.exception.ProblemCode.START_OUTSIDE_BUSINESS_DATE;
@@ -235,7 +231,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             dayActions.add(DayAction.CREATE_PLAN_ITEM);
             dayBlocked = dayBlocked.stream().filter(action -> action.action() != DayAction.CREATE_PLAN_ITEM).toList();
         }
-        if (day.relation() != DayRelation.PAST && effective.configured()) {
+        if (day.relation() != DayRelation.PAST) {
             dayActions.add(DayAction.ADJUST_SCHEDULE);
         }
         BusinessDayVO responseDay = new BusinessDayVO(dayActions, dayBlocked, day.businessDate(), day.endAt(),
@@ -296,9 +292,6 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
         Day day = days.fix(date);
         EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
-        if (!effective.configured()) {
-            throw error(HttpStatus.CONFLICT, SCHEDULE_NOT_CONFIGURED, "请先配置作息");
-        }
 
         List<Item> items = initialPlanItems(request.items(), day, now);
         List<SchedulingConflictVO> conflicts =
@@ -333,7 +326,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             ActivityTagVO tag = availableTag(tags.get(id(input.activityTagId())), input.kind());
             Item item = newItem(newIdentity(day.date(), now), tag, input.timeRange(), reason,
                 day, input.kind(), taskId, review);
-            items.add(withWorkArrangement(item, input.workIntent(), input.confirmedDelayedRest()));
+            items.add(withWorkArrangement(item, input.workIntent()));
         }
         return items;
     }
@@ -401,7 +394,7 @@ public class DayPlanServiceImpl implements DayPlanService {
                 Item item = placeItem(date, nextId(), input.kind(), input.activityTagId(),
                     input.taskId(), input.review(), input.timeRange(), arrangementReason(input));
                 yield new PlannedItemChange(null,
-                    withWorkArrangement(item, input.workIntent(), input.confirmedDelayedRest()));
+                    withWorkArrangement(item, input.workIntent()));
             }
             case MovePlanItemChangeDTO move -> {
                 long itemId = id(move.planItemId());
@@ -409,7 +402,7 @@ public class DayPlanServiceImpl implements DayPlanService {
                 Item moved = moveItem(old, requireItemIdentity(itemId), move.timeRange(), days.day(date));
                 if (!old.equals(moved)) {
                     requireActiveTaskReference(moved);
-                    moved = withWorkArrangement(moved, old.workIntent(), move.confirmedDelayedRest());
+                    moved = withWorkArrangement(moved, old.workIntent());
                 }
                 yield new PlannedItemChange(old, moved);
             }
@@ -497,7 +490,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         rejectUnmetDependencies(item);
         List<Item> items = new ArrayList<>(currentItems(plan));
         items.add(item);
-        rejectOccupiedConfirmedRest(items, effective, item);
+
         advancePlan(plan, items, now);
         execution.initialize(id, now);
         return item(id);
@@ -522,7 +515,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             }
             rejectUnmetDependencies(changed);
             updated = items.stream().map(item -> item.planItemId() == id ? changed : item).toList();
-            rejectOccupiedConfirmedRest(updated, effective, changed);
+
         }
         Instant now = clock.instant();
         if (applied) {
@@ -892,7 +885,6 @@ public class DayPlanServiceImpl implements DayPlanService {
         Map<ReviewRoundKey, PlanningRoundFacts> reviews, boolean automatic, boolean strictCapacity) {
         ArrayList<SchedulingConflictVO> result = new ArrayList<>();
         ArrayList<Item> active = new ArrayList<>();
-        ArrayList<Item> unconfiguredTasks = new ArrayList<>();
         List<Item> sorted = items.stream().sorted(Comparator.comparingLong(Item::startAt)).toList();
         for (Item item : sorted) {
             if (item.kind() == PlanItemKind.TASK) {
@@ -910,6 +902,9 @@ public class DayPlanServiceImpl implements DayPlanService {
                 }
             }
             active.add(item);
+            if (!scheduleDay.configured()) {
+                continue;
+            }
             List<EffectiveSlotVO> slots = scheduleSlotsUntil(scheduleDay, item.endAt());
             List<SchedulingConflictVO> fixedConflicts = fixedOverlaps(item, slots);
             if (!fixedConflicts.isEmpty()) {
@@ -918,10 +913,6 @@ public class DayPlanServiceImpl implements DayPlanService {
             }
             ActivityTagVO tag = tags.get(item.activityTagId());
             boolean task = taskCategory(item);
-            if (task && !scheduleDay.configured()) {
-                unconfiguredTasks.add(item);
-                continue;
-            }
             boolean tagEligible = tag != null && tag.disabledAt() == null && (task || tag.includeInPlan());
             long endOfDay = millis(scheduleDay.endAt());
             boolean crossesDay = item.kind() == PlanItemKind.TASK && item.endAt() > endOfDay;
@@ -949,15 +940,6 @@ public class DayPlanServiceImpl implements DayPlanService {
                 result.add(capacityConflict(item, slots, tagEligible, scheduleDay.configured()));
             }
         }
-        if (!unconfiguredTasks.isEmpty()) {
-            int totalMinutes = unconfiguredTasks.stream().mapToInt(DayPlanServiceImpl::minutes).sum();
-            List<String> ids = unconfiguredTasks.stream().map(item -> text(item.planItemId())).toList();
-            result.add(new SchedulingConflictVO(at(unconfiguredTasks.getFirst().startAt()),
-                new CapacityConflictDetailVO(null, true, totalMinutes), null, ids,
-                SchedulingConflictType.CAPACITY_EXCEEDED));
-        }
-        result.addAll(breakConflicts(sorted, scheduleDay, tags, automatic));
-        result.addAll(delayedRestConflicts(sorted, adjacent, scheduleDay, tags));
         return result;
     }
 
@@ -968,7 +950,7 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     private List<Item> adjacentItems(EffectiveScheduleDayVO day, List<Item> items) {
         long dayEnd = millis(day.endAt());
-        long end = items.stream().mapToLong(DayPlanServiceImpl::occupiedEnd).reduce(dayEnd, Math::max);
+        long end = items.stream().mapToLong(Item::endAt).reduce(dayEnd, Math::max);
         LocalDate latest = end == dayEnd ? day.businessDate() : days.currentDate(Instant.ofEpochMilli(end - 1));
         List<Long> currentVersions = mapper.currentVersionIds(day.businessDate().toString(), latest.toString());
         List<Item> adjacent = new ArrayList<>();
@@ -998,7 +980,7 @@ public class DayPlanServiceImpl implements DayPlanService {
                 if (item.startAt() >= end) {
                     break;
                 }
-                long occupiedEnd = occupiedEnd(item);
+                long occupiedEnd = item.endAt();
                 if (occupiedEnd > cursor) {
                     if (cursor < item.startAt()) {
                         free.add(new FreeSlotVO(at(cursor), at(item.startAt()), tag));
@@ -1090,188 +1072,11 @@ public class DayPlanServiceImpl implements DayPlanService {
             SchedulingConflictType.CAPACITY_EXCEEDED);
     }
 
-    private List<SchedulingConflictVO> breakConflicts(List<Item> sorted, EffectiveScheduleDayVO day,
-        Map<Long, ActivityTagVO> tags, boolean automatic) {
-        List<Item> taskItems = sorted.stream().filter(DayPlanServiceImpl::taskCategory).toList();
-        if (taskItems.isEmpty()) {
-            return List.of();
-        }
-        ScheduleSettingsVO settings = schedule.focusSettings();
-        int required = settings.restMinutes();
-        long restMillis = Duration.ofMinutes(required).toMillis();
-        long focusMillis = Duration.ofMinutes(settings.focusMinutes()).toMillis();
-        List<SchedulingConflictVO> conflicts = new ArrayList<>();
-        Item previous = null;
-        long usedMillis = 0;
-        List<String> cycle = new ArrayList<>();
-        for (Item item : taskItems) {
-            String itemId = text(item.planItemId());
-            long workMillis = item.endAt() - item.startAt();
-            boolean requiresFocusLimit =
-                automatic || settings.requireOnTimeRest() || required > 0 && item.workIntent() != null;
-            if (requiresFocusLimit && workMillis > focusMillis && item.delayedRest() == null) {
-                conflicts
-                    .add(breakConflict(item.startAt(), List.of(itemId), 0, required, settings.focusMinutes(), false));
-            }
-            if (previous != null && item.startAt() >= previous.endAt()) {
-                long gapStart = previous.endAt();
-                boolean dueImmediately = settings.requireOnTimeRest() && usedMillis == focusMillis;
-                long gapEnd = dueImmediately ? Math.min(item.startAt(), gapStart + restMillis) : item.startAt();
-                long available = availableRestMillis(gapStart, gapEnd, sorted, day, tags, required);
-                if (available >= restMillis) {
-                    cycle.clear();
-                    usedMillis = 0;
-                } else if (usedMillis + workMillis > focusMillis) {
-                    List<String> affected = new ArrayList<>(cycle);
-                    affected.add(itemId);
-                    restBlockingItems(sorted, gapStart, gapEnd, tags)
-                        .map(blocker -> text(blocker.planItemId())).forEach(affected::add);
-                    conflicts
-                        .add(breakConflict(item.startAt(), List.copyOf(affected), available, required, null, false));
-                    cycle.clear();
-                    usedMillis = 0;
-                }
-            }
-            cycle.add(itemId);
-            usedMillis += workMillis;
-            if (previous == null || item.endAt() > previous.endAt()) {
-                previous = item;
-            }
-        }
-        if (automatic && usedMillis == focusMillis && restMillis > 0) {
-            long start = previous.endAt();
-            long available = availableRestMillis(start, start + restMillis, sorted, day, tags, required);
-            if (available < restMillis) {
-                restBlockingItems(sorted, start, start + restMillis, tags)
-                    .map(blocker -> text(blocker.planItemId())).forEach(cycle::add);
-                conflicts.add(breakConflict(start, List.copyOf(cycle), available, required, null, false));
-            }
-        }
-        return conflicts;
-    }
-
-    private long availableRestMillis(long from, long to, List<Item> items, EffectiveScheduleDayVO day,
-        Map<Long, ActivityTagVO> tags, int required) {
-        if (from == to || required == 0) {
-            return 0;
-        }
-        Stream<TimeRange> fixed = scheduleSlotsUntil(day, to).stream()
-            .filter(DayPlanServiceImpl::blocksRest).map(EffectiveSlotVO::timeRange);
-        Stream<TimeRange> planned = restBlockingItems(items, from, to, tags).map(DayPlanServiceImpl::range);
-        List<TimeRange> occupied = Stream.concat(fixed, planned)
-            .filter(range -> millis(range.startAt()) < to && millis(range.endAt()) > from)
-            .sorted(Comparator.comparing(TimeRange::startAt)).toList();
-        long longest = 0;
-        long availableStart = from;
-        for (TimeRange range : occupied) {
-            longest = Math.max(longest, millis(range.startAt()) - availableStart);
-            availableStart = Math.max(availableStart, millis(range.endAt()));
-        }
-        return Math.max(longest, to - availableStart);
-    }
-
-    private static Stream<Item> restBlockingItems(List<Item> items, long from, long to, Map<Long, ActivityTagVO> tags) {
-        return items.stream().filter(item -> item.startAt() < to && item.endAt() > from)
-            .filter(item -> !isRest(tags.get(item.activityTagId())));
-    }
-
-    private static boolean blocksRest(EffectiveSlotVO slot) {
-        return slot.fixedOccupied() && (slot.activityTag() == null || !"REST".equals(slot.activityTag().builtinCode()));
-    }
-
-    private static boolean isRest(ActivityTagVO tag) {
-        return tag != null && "REST".equals(tag.builtinCode());
-    }
-
-    private Item withWorkArrangement(Item item, PlanWorkIntent intent, DelayedRestDTO confirmed) {
-        boolean hasWorkArrangement = intent != null || confirmed != null;
-        if (!taskCategory(item) && hasWorkArrangement) {
+    private static Item withWorkArrangement(Item item, PlanWorkIntent intent) {
+        if (!taskCategory(item) && intent != null) {
             throw error(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, "只有任务或复习计划项可设置工作安排");
         }
-        if (confirmed == null) {
-            return item.withWorkArrangement(intent, null);
-        }
-        ScheduleSettingsVO settings = schedule.focusSettings();
-        int delayedMinutes = minutes(item) - settings.focusMinutes();
-        boolean matchesSettings = confirmed.delayMinutes() == delayedMinutes
-            && confirmed.restMinutes().equals(settings.restMinutes());
-        if (settings.requireOnTimeRest() || !matchesSettings) {
-            SchedulingConflictVO conflict = breakConflict(item.startAt(), List.of(text(item.planItemId())), 0,
-                settings.restMinutes(), settings.focusMinutes(), false);
-            throw conflicts(HttpStatus.UNPROCESSABLE_CONTENT, SCHEDULING_CONFLICTS, List.of(conflict));
-        }
-        return item.withWorkArrangement(intent, new DelayedRestVO(confirmed.delayMinutes(), confirmed.restMinutes()));
-    }
-
-    private void rejectOccupiedConfirmedRest(List<Item> items, EffectiveScheduleDayVO day, Item changed) {
-        List<Item> adjacent = adjacentItems(day, List.of(changed));
-        String itemId = text(changed.planItemId());
-        List<SchedulingConflictVO> violations = delayedRestConflicts(items, adjacent, day, lookupTags(items)).stream()
-            .filter(conflict -> conflict.planItemIds().contains(itemId)).toList();
-        if (!violations.isEmpty()) {
-            throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, SCHEDULING_CONFLICTS,
-                "该时段已为确认的休息保留，请调整时间", problem -> problem.setSchedulingConflicts(violations));
-        }
-    }
-
-    private List<SchedulingConflictVO> delayedRestConflicts(List<Item> items, List<Item> adjacent,
-        EffectiveScheduleDayVO day,
-        Map<Long, ActivityTagVO> tags) {
-        Map<Long, ActivityTagVO> adjacentTags = adjacent.isEmpty() ? Map.of() : lookupTags(adjacent);
-        List<SchedulingConflictVO> result = new ArrayList<>();
-        for (Item item : items) {
-            if (item.delayedRest() == null) {
-                continue;
-            }
-            long restStart = item.endAt();
-            long restEnd = delayedRestEnd(item);
-            long availableEnd = restEnd;
-            for (EffectiveSlotVO slot : scheduleSlotsUntil(day, restEnd)) {
-                if (blocksRest(slot) && millis(slot.timeRange().endAt()) > restStart) {
-                    availableEnd = Math.min(availableEnd, millis(slot.timeRange().startAt()));
-                }
-            }
-            List<Item> occupied = Stream.concat(restBlockingItems(items, restStart, restEnd, tags),
-                restBlockingItems(adjacent, restStart, restEnd, adjacentTags)).toList();
-            addDelayedRestConflict(result, item, occupied, availableEnd);
-        }
-        for (Item item : adjacent) {
-            if (item.delayedRest() != null) {
-                long restEnd = delayedRestEnd(item);
-                addDelayedRestConflict(result, item, restBlockingItems(items, item.endAt(), restEnd, tags).toList(),
-                    restEnd);
-            }
-        }
-        return result;
-    }
-
-    private static void addDelayedRestConflict(List<SchedulingConflictVO> result, Item owner, List<Item> occupied,
-        long availableEnd) {
-        for (Item other : occupied) {
-            availableEnd = Math.min(availableEnd, other.startAt());
-        }
-        if (availableEnd < delayedRestEnd(owner)) {
-            List<String> affected = Stream.concat(Stream.of(owner), occupied.stream())
-                .map(item -> text(item.planItemId())).toList();
-            result.add(breakConflict(owner.endAt(), affected, Math.max(0, availableEnd - owner.endAt()),
-                owner.delayedRest().restMinutes(), null, true));
-        }
-    }
-
-    private static long occupiedEnd(Item item) {
-        return item.delayedRest() == null ? item.endAt() : delayedRestEnd(item);
-    }
-
-    private static long delayedRestEnd(Item item) {
-        return item.endAt() + Duration.ofMinutes(item.delayedRest().restMinutes()).toMillis();
-    }
-
-    private static SchedulingConflictVO breakConflict(long anchor, List<String> items, long availableMillis,
-        int required, Integer focusLimit, boolean unavailable) {
-        MissingBreakConflictDetailVO detail = new MissingBreakConflictDetailVO(
-            Duration.ofMillis(availableMillis).toMinutes(), required, focusLimit, unavailable);
-        return new SchedulingConflictVO(at(anchor), null, null, items, SchedulingConflictType.MISSING_BREAK,
-            null, null, detail);
+        return item.withWorkArrangement(intent, null);
     }
 
     private static boolean taskCategory(Item item) {

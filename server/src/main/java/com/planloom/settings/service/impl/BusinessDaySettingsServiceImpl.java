@@ -3,6 +3,7 @@ package com.planloom.settings.service.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.dayplan.service.PlanItemDateService;
+import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.mapper.BusinessDayMapper;
 import com.planloom.settings.mapper.DayBoundarySettingMapper;
 import com.planloom.settings.model.dto.UpdateBusinessDaySettingsDTO;
@@ -26,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static com.planloom.common.exception.ProblemCode.INVALID_INTERVAL;
+import static com.planloom.common.exception.ProblemCode.SCHEDULE_EXCEPTION_INVALID;
 import static com.planloom.common.exception.ProblemCode.VALIDATION_FAILED;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
@@ -41,6 +43,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
     private final DayBoundarySettingMapper settings;
     private final BusinessDayMapper days;
     private final PlanItemDateService planItems;
+    private final ScheduleService schedule;
 
     @Override
     public BusinessDaySettingsVO read() {
@@ -96,6 +99,11 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
             throw new BusinessException(CONFLICT, INVALID_INTERVAL, "新旧业务日区间无法连续衔接");
         }
         checkedDay(effective.plusDays(1), proposed);
+        List<LocalDate> affected = schedule.invalidExceptionDates(effective, date -> checkedDay(date, proposed));
+        if (!affected.isEmpty()) {
+            throw new BusinessException(CONFLICT, SCHEDULE_EXCEPTION_INVALID, "业务日设置会使作息例外无效",
+                problem -> problem.setAffectedDates(affected));
+        }
         refreshFutureDays(effective, proposed);
         settings.delete(Wrappers.<DayBoundarySetting>query().gt("effective_from_date", effective.toString()));
         reassignFuturePlans(effective, proposed);
