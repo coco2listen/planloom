@@ -1,7 +1,5 @@
 import type { TaskBase, TaskDetailBase, TaskListBase, TaskPlanningScope, TaskStatus as SharedTaskStatus } from '../../../../../local/src/protocol/task.js';
-import type { HistoryEntry } from '../../audit/types/history';
 import type { ReviewSequence } from '../../repetition/types/repetition';
-import type { TaskAttributionProposal } from './attribution-correction';
 import type { DueHint, Priority, GoalStatus, phaseStatuses, milestoneStatuses } from '../../goal/types/goal';
 import type { TimeRange } from '../../../types/business-time';
 import type { ExecutionSegmentVO, ExecutionStatus, QuickFeedbackVO, UnplannedActivityVO } from '../../execution/types/execution';
@@ -77,7 +75,6 @@ export interface TaskListItem extends TaskSummary {
   estimatedMinutes: number | null;
   notSchedulableReasons: (keyof typeof notSchedulableReasons)[];
   unmetPredecessors?: TaskUnmetPredecessor[];
-  hasPendingChange: boolean;
   lastExecutedAt: string | null;
   updatedAt: string;
 }
@@ -172,8 +169,6 @@ export interface TaskDetail extends Omit<TaskDetailBase, 'task' | 'attributions'
   };
   review: { needsReview: boolean; locked: boolean; sequences: ReviewSequence[] };
   recentExecutionDays: TaskExecutionDay[];
-  pendingChanges: TaskAttributionProposal[];
-  recentHistory: HistoryEntry[];
 }
 
 export interface TaskCompletionPreview {

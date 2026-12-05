@@ -1,11 +1,10 @@
-import { ChevronRight, CircleCheck, Clock3, CloudOff, Dot, LoaderCircle, LockKeyhole, TriangleAlert } from 'lucide-react';
+import { ChevronRight, CircleCheck, Clock3, Dot, LoaderCircle, LockKeyhole, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 const statuses = {
   saved: { label: '已保存', icon: CircleCheck },
   dirty: { label: '未保存', icon: Clock3 },
   saving: { label: '保存中', icon: LoaderCircle },
-  uncertain: { label: '待核实', icon: CloudOff },
   conflict: { label: '有冲突', icon: TriangleAlert },
   readonly: { label: '只读', icon: LockKeyhole },
   missing: { label: '未配置', icon: null },

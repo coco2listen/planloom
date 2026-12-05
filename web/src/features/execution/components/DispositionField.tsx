@@ -25,7 +25,7 @@ export function DispositionField({ value, source, zone, disabled, run, command }
   zone: string;
   disabled: boolean;
   run: (action: DayForm) => void;
-  command: (proposed: DispositionVO | null) => Pick<DayForm, 'prepare' | 'submit' | 'readResult'>;
+  command: (proposed: DispositionVO | null) => Pick<DayForm, 'prepare' | 'submit'>;
 }) {
   const group = useId();
   const [edit, setEdit] = useState<Edit>();

@@ -31,7 +31,7 @@ export function GoalTasks({ goalId }: { goalId: string }) {
     {tasks.isPending ? <GoalTasksLoading />
       : tasks.isError ? <div className="goal-task-message grid justify-items-start gap-2 text-sm" role="alert">
         <div className="grid gap-1">
-          <p className="font-medium">尚未核实关联任务</p>
+          <p className="font-medium">无法读取关联任务</p>
           <p className="text-muted-foreground">{tasks.error.message}</p>
         </div>
         <Button variant="outline" size="sm" type="button" disabled={tasks.isFetching}

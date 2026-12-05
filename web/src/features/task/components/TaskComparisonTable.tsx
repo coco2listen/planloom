@@ -243,7 +243,7 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
                     </span>
                     {item.status !== 'TODO' && item.status !== 'COMPLETED' && <span>{taskStatuses[item.status]}</span>}
                     {!!item.unmetPredecessors?.length && <span className="comparison-compact-state" role="img" aria-label="依赖阻塞" title="依赖阻塞"><LockKeyhole aria-hidden="true" /></span>}
-                    {item.archived && <span>已归档</span>}{item.hasPendingChange && <span>待确认</span>}
+                    {item.archived && <span>已归档</span>}
                     <TimingBadges item={item} />
                   </div>
                 </th>

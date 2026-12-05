@@ -150,7 +150,6 @@ export function TaskListPage({ search, change }: {
       queries.invalidateQueries({ queryKey: ['due-review-rounds'] }),
       queries.invalidateQueries({ queryKey: ['goals'] }),
       queries.invalidateQueries({ queryKey: ['app-shell'] }),
-      queries.invalidateQueries({ queryKey: ['pending-changes'] }),
       queries.invalidateQueries({ predicate: query => typeof query.queryKey[0] === 'string'
         && query.queryKey[0].startsWith('/api/days/') }),
     ]);
@@ -170,7 +169,7 @@ export function TaskListPage({ search, change }: {
       total={total} libraryEmpty={empty && allTasks.data?.total === 0}
       archivedOnly={empty && !isFiltered && !!allTasks.data?.total && allTasks.data.items.every(item => item.archived)}
       highlighted={createdVisibility ? created?.taskId : undefined} onOpen={selected}
-      createAction={<CreateRootTaskDialog trigger={createTrigger} readLatest={() => tasks.refetch({ throwOnError: true, cancelRefetch: false })}
+      createAction={<CreateRootTaskDialog trigger={createTrigger}
         disabled={tasks.isError || tasks.isPending} tags={tagOptions} goals={attributionOptions}
         goalsPending={goals.isPending} goalsError={goals.error} retryGoals={() => void goals.refetch()} onCreated={task => void revealCreated(task)} />}
       onComplete={(item, trigger) => {

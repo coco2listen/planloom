@@ -2,7 +2,7 @@ import type { SchedulingConflictVO } from '../features/dayplan/types/dayplan';
 import type { TaskPredecessor } from '../features/task/types/task';
 
 export interface Result<T> {
-  code: 'SUCCESS' | 'PENDING_CHANGE_CREATED';
+  code: 'SUCCESS';
   message: string;
   data: T;
 }
@@ -23,16 +23,6 @@ export interface Problem {
   detail?: string;
   affectedDates?: string[];
   fieldErrors?: { field: string; message: string }[];
-  versionConflict?: {
-    currentVersion: number;
-    operation: 'MODIFY' | 'DELETE';
-    fields: {
-      field: string;
-      currentValue: unknown;
-      proposedValue?: unknown;
-      lastChange?: LastChange;
-    }[];
-  };
   schedulingConflicts?: SchedulingConflictVO[];
   executionDependencies?: TaskPredecessor[];
   segmentConflicts?: {

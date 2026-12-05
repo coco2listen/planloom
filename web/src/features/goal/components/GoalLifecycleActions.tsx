@@ -10,7 +10,7 @@ import { useGoalLifecycle } from '../api/lifecycle';
 import { GoalImpactReferences, GoalImpactRow } from './GoalImpactRow';
 import { type GoalMenuDialog, type GoalMenuEntry } from './GoalActionsMenu';
 import { useGoalTransition } from './useGoalTransition';
-import { goalPendingChangeLabels, lifecycleActions, type LifecycleAction, type LifecycleImpact, type LifecycleTarget } from '../types/lifecycle';
+import { lifecycleActions, type LifecycleAction, type LifecycleImpact, type LifecycleTarget } from '../types/lifecycle';
 
 type Props = { goalId: string; target: LifecycleTarget; allowed: readonly string[]; onApplied?: (message: string) => void };
 const actions = ['PAUSE', 'RESUME', 'CANCEL'] as const;
@@ -37,9 +37,9 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
   const verb = lifecycleActions[action];
   const object = target.kind === 'goal' ? '目标' : '里程碑';
   const nameFor = (data?: LifecycleImpact) => data && ('goal' in data ? data.goal.name : data.milestone.name) || target.name;
-  const { open, toggle: onToggle, loading: refreshing, saving: busy, preview, stale: outdated, error, recovery,
-    disconnected, uncertain, observed, prepare, confirm } = useGoalTransition({
-      target, menu, readLatest: () => api.reviewCurrent(target),
+  const { open, toggle: onToggle, loading: refreshing, saving: busy, preview, stale: outdated, error,
+    disconnected, prepare, confirm } = useGoalTransition({
+      target, menu,
       previewAction: async latest => {
         let version = latest ? await api.currentVersion(target) : target.version;
         let data;
@@ -87,9 +87,7 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
         <Skeleton className="h-9 w-full" />
         <Skeleton className="h-9 w-full" />
       </div>}
-      {error !== undefined && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
-      <Feedback error={recovery.error} />
-        {observed && <p role="status">{observed}</p>}
+      {error !== undefined && <Feedback error={error} />}
       {preview && <LifecycleImpactContent data={preview} action={action} />}
     </div>
     <footer className="goal-lifecycle-footer">
@@ -101,7 +99,7 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
           {outdated ? '刷新预览' : '重新预览'}
         </Button>
         : <Button type="button" variant={destructive ? 'destructive' : 'default'}
-          disabled={disconnected || recovery.required || uncertain || busy || refreshing || !preview}
+          disabled={disconnected || busy || refreshing || !preview}
           onClick={() => void confirm()}>{'确认' + verb}</Button>}
     </footer>
   </>;
@@ -141,8 +139,6 @@ export function LifecycleImpactContent({ data, action }: { data: LifecycleImpact
   const cancellation = action === 'CANCEL';
   const shared = data.sharedTasksStillSchedulable;
   const sharedCount = shared?.length ?? (goal ? data.sharedTasksStillSchedulableCount : 0);
-  const invalidate = data.pendingChangeInvalidations;
-  const invalidationCount = invalidate?.length ?? data.pendingChangesToInvalidate.length;
   const groups = [
     { label: '不可排程的任务', items: data.tasksLosingSchedulability },
     { label: '恢复可排程的任务', items: data.tasksRegainingSchedulability },
@@ -154,7 +150,7 @@ export function LifecycleImpactContent({ data, action }: { data: LifecycleImpact
   ].filter(group => group.items.length > 0);
   const readOnly = goal && cancellation ? data.readOnlyObjects : undefined;
   const legacyReadOnly = goal && cancellation && !readOnly;
-  const hasRows = groups.length > 0 || sharedCount > 0 || invalidationCount > 0 || Boolean(readOnly?.length) || legacyReadOnly;
+  const hasRows = groups.length > 0 || sharedCount > 0 || Boolean(readOnly?.length) || legacyReadOnly;
 
   return <div className="flex min-w-0 flex-col gap-3 text-sm">
     <p className={cancellation ? 'text-destructive' : undefined}>{consequences[goal ? 'goal' : 'milestone'][action]}</p>
@@ -163,13 +159,6 @@ export function LifecycleImpactContent({ data, action }: { data: LifecycleImpact
         <GoalImpactRow label="阶段、里程碑与成果证明转为只读" count={readOnly?.length}>
           {readOnly && <GoalImpactReferences items={readOnly} />}
         </GoalImpactRow>}
-      {invalidationCount > 0 && <GoalImpactRow label="将失效的待确认变更" count={invalidationCount}>
-        {invalidate ? <ul role="list" className="flex flex-col gap-1">
-          {invalidate.map(change => <li key={change.pendingChangeId}>
-            {change.target.name ?? '已删除'} · {goalPendingChangeLabels[change.changeType]}
-          </li>)}
-        </ul> : <GoalImpactReferences items={data.pendingChangesToInvalidate} />}
-      </GoalImpactRow>}
       {groups.map(({ label, items }) => <GoalImpactRow key={label} label={label} count={items.length}>
         <GoalImpactReferences items={items} />
       </GoalImpactRow>)}
