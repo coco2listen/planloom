@@ -1,13 +1,13 @@
 package com.planloom.task;
 
+import com.planloom.config.FileClockTestConfig;
 import com.planloom.SqlObservation.Sample;
 import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
 import com.planloom.common.exception.BusinessException;
-import com.planloom.config.WorkspaceDataSource;
+
 import com.planloom.task.model.entity.TaskDependency;
 import com.planloom.task.service.TaskGraphService;
-import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -60,7 +60,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * @since 2026-11-20
  */
 @SpringBootTest
-@Import(SqlObservation.class)
+@Import({SqlObservation.class, FileClockTestConfig.class})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
@@ -69,7 +69,7 @@ class TaskTransactionTest {
     private static final String PARENT_REVISION_OBSERVATION = "修订 parent";
 
     /** 事务联验使用的本地服务地址。 */
-    private static final String HOST = "127.0.0.1:18103";
+    private static final String HOST = "localhost";
     /** 规划空间初始化端点。 */
     private static final String HEALTH = "/api/health";
     /** 目标 API 端点。 */
@@ -97,26 +97,23 @@ class TaskTransactionTest {
     @Autowired
     SqlObservation sql;
     @Autowired
-    WorkspaceDataSource workspaceDataSource;
+    DataSource workspaceDataSource;
     @Autowired
     PlatformTransactionManager transactions;
     @Autowired
     TaskGraphService graphs;
-    private String bearer;
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry properties) throws Exception {
         Path home = Files.createDirectory(root.resolve("app"));
-        Files.writeString(home.resolve("config.json"), "{\"port\":18103}");
         Files.writeString(home.resolve("test-clock.json"), clock("2026-11-19T03:59:59Z"));
-        properties.add("PLANLOOM_HOME", home::toString);
+        IsolatedWorkspace.configure(properties, home);
     }
 
     @BeforeEach
     void setup() throws Exception {
         Path home = Path.of(environment.getRequiredProperty("PLANLOOM_HOME"));
         IsolatedWorkspace.setInitialBoundary(home.resolve("Planloom"), "UTC", "04:00");
-        bearer = Files.readString(home.resolve("mcp-token")).strip();
     }
 
     @Test
@@ -432,13 +429,11 @@ class TaskTransactionTest {
     }
 
     private void backfillExecution(String task, String tag, int index) throws Exception {
-        Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
         String data = """
             {"name":"投入 %d","taskId":"%s","activityTagId":"%s","timeRange":{
               "start":{"local":"2026-11-18T10:%02d"},"end":{"local":"2026-11-18T10:%02d"}}}
             """.formatted(index, task, tag, index * 2, index * 2 + 1);
         MvcResult response = send(post("/api/days/2026-11-18/unplanned-activities")
-            .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
             .contentType(MediaType.APPLICATION_JSON).content(data));
         if (response.getResponse().getStatus() != HttpStatus.CREATED.value()) {
             throw new IllegalStateException(response.getResponse().getContentAsString());
@@ -526,17 +521,19 @@ class TaskTransactionTest {
     }
 
     private MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder request, String key, String body) {
-        return request.header("Authorization", "Bearer " + bearer)
+        return request
             .contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
     private MvcResult send(MockHttpServletRequestBuilder request)
         throws Exception {
-        return mvc.perform(request.header("Host", HOST).header("Origin", "http://" + HOST)
-            .with(servlet -> {
-                servlet.setServletPath(servlet.getRequestURI());
-                return servlet;
-            })).andReturn();
+        return mvc
+            .perform(request.header("Host", HOST).header("X-Planloom-Request", "1").header("Origin", "http://" + HOST)
+                .with(servlet -> {
+                    servlet.setServletPath(servlet.getRequestURI());
+                    return servlet;
+                }))
+            .andReturn();
     }
 
     private JsonNode data(MvcResult response) throws Exception {

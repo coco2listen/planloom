@@ -1,9 +1,10 @@
 package com.planloom.decision;
 
+import com.planloom.config.FileClockTestConfig;
 import com.planloom.SqlObservation.Sample;
 import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
-import com.planloom.config.WorkspaceDataSource;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -16,6 +17,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -48,13 +50,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * @since 2026-11-20
  */
 @SpringBootTest
-@Import(SqlObservation.class)
+@Import({SqlObservation.class, FileClockTestConfig.class})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class DecisionTransactionTest {
     /** 事务联验使用的本地服务地址。 */
-    private static final String HOST = "127.0.0.1:18117";
+    private static final String HOST = "localhost";
     /** 规划空间初始化端点。 */
     private static final String HEALTH = "/api/health";
     /** 决策 API 端点。 */
@@ -77,22 +79,19 @@ class DecisionTransactionTest {
     @Autowired
     SqlObservation sql;
     @Autowired
-    WorkspaceDataSource workspaceDataSource;
-    private String bearer;
+    DataSource workspaceDataSource;
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry properties) throws Exception {
         Path home = Files.createDirectory(root.resolve("app"));
-        Files.writeString(home.resolve("config.json"), "{\"port\":18117}");
         Files.writeString(home.resolve("test-clock.json"), clock("2026-11-19T03:59:59Z"));
-        properties.add("PLANLOOM_HOME", home::toString);
+        IsolatedWorkspace.configure(properties, home);
     }
 
     @BeforeEach
     void setup() throws Exception {
         Path home = Path.of(environment.getRequiredProperty("PLANLOOM_HOME"));
         IsolatedWorkspace.setInitialBoundary(home.resolve("Planloom"), "UTC", "04:00");
-        bearer = Files.readString(home.resolve("mcp-token")).strip();
     }
 
     @Test
@@ -179,17 +178,19 @@ class DecisionTransactionTest {
     }
 
     private MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder request, String key, String body) {
-        return request.header("Authorization", "Bearer " + bearer)
+        return request
             .contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
     private MvcResult send(MockHttpServletRequestBuilder request)
         throws Exception {
-        return mvc.perform(request.header("Host", HOST).header("Origin", "http://" + HOST)
-            .with(servlet -> {
-                servlet.setServletPath(servlet.getRequestURI());
-                return servlet;
-            })).andReturn();
+        return mvc
+            .perform(request.header("Host", HOST).header("X-Planloom-Request", "1").header("Origin", "http://" + HOST)
+                .with(servlet -> {
+                    servlet.setServletPath(servlet.getRequestURI());
+                    return servlet;
+                }))
+            .andReturn();
     }
 
     private JsonNode data(MvcResult response) throws Exception {

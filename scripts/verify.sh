@@ -39,6 +39,7 @@ verify_home=$(mktemp -d "${TMPDIR:-/tmp}/planloom-verify.XXXXXXXX")
 trap 'rm -rf -- "$verify_home"' EXIT
 # 夹具会设置各自的临时目录，此处为未显式覆盖的进程提供隔离默认值。
 export PLANLOOM_HOME="$verify_home"
+export SPRING_DATASOURCE_URL="jdbc:sqlite:$verify_home/planloom.db"
 
 stage '收集 Playwright 用例'
 npm run test:e2e:list -w web

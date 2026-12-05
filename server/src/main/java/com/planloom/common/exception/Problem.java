@@ -4,7 +4,6 @@ import com.planloom.dayplan.model.vo.SchedulingConflictVO;
 import com.planloom.execution.model.enums.ExecutionFact;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.schedule.model.vo.CoverageIssueVO;
-import com.planloom.settings.model.enums.LaunchMode;
 import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
 import java.net.URI;
 import java.time.LocalDate;
@@ -48,6 +47,4 @@ public final class Problem {
     private ProblemActivityTagReferences activityTagReferences;
     private Long currentVersion;
     private List<LocalDate> affectedDates;
-    private LaunchMode actualLaunchMode;
-    private LaunchModeFailure launchModeFailure;
 }

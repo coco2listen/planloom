@@ -1,9 +1,9 @@
 package com.planloom.dayplan;
 
+import com.planloom.config.FileClockTestConfig;
 import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
-import com.planloom.config.WorkspaceDataSource;
-import jakarta.servlet.http.Cookie;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -37,6 +37,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.stream.IntStream;
 import java.util.regex.Pattern;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.sqlite.SQLiteConnection;
 import org.junit.jupiter.api.Test;
@@ -74,7 +75,7 @@ import tools.jackson.databind.node.ObjectNode;
  * @since 2026-11-20
  */
 @SpringBootTest
-@Import(SqlObservation.class)
+@Import({SqlObservation.class, FileClockTestConfig.class})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
@@ -82,7 +83,7 @@ class DayPlanContractTest {
     /**
      * MockMvc 同源请求使用的 Host。
      */
-    private static final String HOST = "127.0.0.1:18095";
+    private static final String HOST = "localhost";
     /**
      * 获取 CSRF Cookie 的健康检查路径。
      */
@@ -132,28 +133,23 @@ class DayPlanContractTest {
     @Autowired
     Environment environment;
     @Autowired
-    WorkspaceDataSource workspaceDataSource;
-    private Cookie csrf;
-    private String bearer;
+    DataSource workspaceDataSource;
     private String taskGoalId;
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry properties) throws Exception {
         Path caseHome = Files.createTempDirectory(home, "dayplan-");
-        Files.writeString(caseHome.resolve("config.json"),
-            new JsonMapper()
-                .writeValueAsString(Map.of("port", 18095, "workspace", caseHome.resolve("space").toString())));
         clock(caseHome, "2026-11-19T12:00:00Z");
-        properties.add("PLANLOOM_HOME", caseHome::toString);
+        IsolatedWorkspace.configure(properties, caseHome, caseHome.resolve("space"));
     }
 
     @Test
     void allRetiredDraftOperationsReturnNotFound() throws Exception {
         String obsolete = "/api/drafts/1";
         List<Reply> replies = List.of(
-            read(get(DAY + "/draft").header("Authorization", "Bearer " + bearer)),
+            read(get(DAY + "/draft")),
             write(put(DAY + "/draft"), "retired-replace", "{}", true),
-            read(get(DAY + "/draft-revisions").header("Authorization", "Bearer " + bearer)),
+            read(get(DAY + "/draft-revisions")),
             write(post(obsolete + "/items"), "retired-add", "{}", false),
             write(patch(obsolete + "/items/1"), "retired-edit", "{}", false),
             write(delete(obsolete + "/items/1"), "retired-remove", "{}", false),
@@ -926,9 +922,7 @@ class DayPlanContractTest {
         Reply guard = write(post(planPath), "schedule-conflict", input, true);
         List<Long> initialFacts = planCreationFacts();
         String exceptionPath = "/api/schedule/exceptions/" + exception.path("exceptionId").asString();
-        send(delete(exceptionPath).param("baseVersion", exception.path("version").asString())
-            .cookie(csrf)
-            .header("X-XSRF-TOKEN", csrf.getValue()));
+        send(delete(exceptionPath).param("baseVersion", exception.path("version").asString()));
 
         Reply failed;
         try (Connection connection = workspaceConnection(); Statement statement = connection.createStatement()) {
@@ -1178,11 +1172,9 @@ class DayPlanContractTest {
 
         Reply note = write(patch(itemPath + "/execution"), "execution-note",
             "{\"baseVersion\":0,\"note\":\"保留原记录\"}", false);
-        Reply refused = send(delete(itemPath).param("basePlanVersion", "2")
-            .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()));
+        Reply refused = send(delete(itemPath).param("basePlanVersion", "2"));
         Reply voided = write(post(itemPath + "/execution/note/void"), "void-note", "{\"baseVersion\":1}", false);
-        Reply removed = send(delete(itemPath).param("basePlanVersion", "2")
-            .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()));
+        Reply removed = send(delete(itemPath).param("basePlanVersion", "2"));
         JsonNode history = read(get(DAY + "/plan-versions")).data();
         JsonNode latest = history.path(ITEMS).path(0);
         JsonNode removedChange = latest.path("changes").path(0);
@@ -1490,7 +1482,7 @@ class DayPlanContractTest {
         Reply created = write(post("/api/schedule/exceptions"), "create-day-exception", exception, false);
         String exceptionId = created.data().path("exceptionId").asString();
         Reply futureWeb = read(get(DAY));
-        Reply futureMcp = read(get(DAY).header("Authorization", "Bearer " + bearer));
+        Reply futureMcp = read(get(DAY));
         clock(caseHome(), "2026-11-20T12:00:00Z");
         Reply today = read(get(DAY));
         clock(caseHome(), "2026-11-21T12:00:00Z");
@@ -1550,7 +1542,7 @@ class DayPlanContractTest {
         Reply created = write(post(DAY + "/plan-items"), "manual-gap", """
             {"basePlanVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
             """.formatted(life, range("14:00", "15:00")), false);
-        Reply mcp = read(get(DAY).header("Authorization", "Bearer " + bearer));
+        Reply mcp = read(get(DAY));
         JsonNode plan = read(get(DAY)).data();
         assertThat(String.join("\n",
             "plan writes " + initial.status() + "/" + created.status(),
@@ -1633,11 +1625,6 @@ class DayPlanContractTest {
 
     @BeforeEach
     void initialize() throws Exception {
-        MvcResult result =
-            mvc.perform(get(HEALTH).servletPath(HEALTH).header("Host", HOST).header("Origin", "http://" + HOST))
-                .andReturn();
-        csrf = result.getResponse().getCookie("XSRF-TOKEN");
-        bearer = Files.readString(caseHome().resolve("mcp-token")).strip();
         Reply reply = saveBoundary("04:00", "boundary");
         if (reply.status() != HttpStatus.OK.value()) {
             throw new IllegalStateException("测试环境日界设置失败：" + reply.body());
@@ -1680,20 +1667,17 @@ class DayPlanContractTest {
 
     private Reply write(MockHttpServletRequestBuilder request, String key, String body, boolean mcp) throws Exception {
         request.contentType(MediaType.APPLICATION_JSON).content(body);
-        if (mcp) {
-            request.header("Authorization", "Bearer " + bearer);
-        } else {
-            request.cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue());
-        }
         return send(request);
     }
 
     private Reply send(MockHttpServletRequestBuilder request) throws Exception {
-        MvcResult result = mvc.perform(request.header("Host", HOST).header("Origin", "http://" + HOST)
-            .with(servlet -> {
-                servlet.setServletPath(servlet.getRequestURI());
-                return servlet;
-            })).andReturn();
+        MvcResult result = mvc
+            .perform(request.header("Host", HOST).header("X-Planloom-Request", "1").header("Origin", "http://" + HOST)
+                .with(servlet -> {
+                    servlet.setServletPath(servlet.getRequestURI());
+                    return servlet;
+                }))
+            .andReturn();
         return new Reply(result.getResponse().getStatus(), json.readTree(result.getResponse().getContentAsByteArray()),
             result.getResponse().getHeader("Operation-Id"));
     }
