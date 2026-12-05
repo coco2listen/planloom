@@ -2,15 +2,23 @@ package com.planloom.config;
 
 import com.planloom.IsolatedWorkspace;
 import com.planloom.PlanloomApplication;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.scheduling.TaskScheduler;
@@ -73,8 +81,53 @@ class DatabaseStartupTest {
         assertThat(Files.readString(protectedFile)).isEqualTo("keep");
     }
 
+    @ParameterizedTest
+    @ResourceLock(Resources.SYSTEM_PROPERTIES)
+    @ValueSource(booleans = {false, true})
+    void productionRejectsAlternateDatabaseBeforeTouchingIt(boolean hikariOverride, @TempDir Path temporary)
+        throws IOException {
+
+        Path alternate = temporary.resolve("alternate.db");
+        Files.writeString(alternate, "keep");
+        Path fixed = temporary.resolve("Planloom").resolve("planloom.db");
+        String applicationUrl = "jdbc:sqlite:" + (hikariOverride ? fixed : alternate);
+        List<String> arguments =
+            new ArrayList<>(List.of("--spring.datasource.url=" + applicationUrl, "--server.port=0"));
+        if (hikariOverride) {
+            arguments.add("--spring.datasource.hikari.jdbc-url=jdbc:sqlite:" + alternate);
+        }
+        String originalHome = System.setProperty("user.home", temporary.toString());
+        try {
+            assertThatThrownBy(() -> new SpringApplicationBuilder(PlanloomApplication.class)
+                .run(arguments.toArray(String[]::new))).hasStackTraceContaining(
+                    "Planloom requires the fixed SQLite path");
+        } finally {
+            System.setProperty("user.home", originalHome);
+        }
+        assertThat(Files.readString(alternate)).isEqualTo("keep");
+        try (Stream<Path> files = Files.list(temporary)) {
+            assertThat(files).containsExactly(alternate);
+        }
+    }
+
+    @Test
+    void rejectsFlywayUsingSeparateDatabaseBeforeOpeningEitherFile(@TempDir Path temporary) throws IOException {
+        Path database = temporary.resolve("main.db");
+        Path alternate = Files.writeString(temporary.resolve("alternate.db"), "keep");
+
+        assertThatThrownBy(() -> new SpringApplicationBuilder(PlanloomApplication.class).profiles("test").run(
+            "--spring.datasource.url=jdbc:sqlite:" + database, "--spring.flyway.url=jdbc:sqlite:" + alternate,
+            "--server.port=0"))
+            .hasStackTraceContaining("Planloom requires Flyway to use the application DataSource");
+        assertThat(database).doesNotExist();
+        assertThat(Files.readString(alternate)).isEqualTo("keep");
+        try (Stream<Path> files = Files.list(temporary)) {
+            assertThat(files).containsExactly(alternate);
+        }
+    }
+
     private static ConfigurableApplicationContext start(Path database) {
-        return new SpringApplicationBuilder(PlanloomApplication.class).run(
+        return new SpringApplicationBuilder(PlanloomApplication.class).profiles("test").run(
             "--spring.datasource.url=jdbc:sqlite:" + database, "--planloom.notification.executable=/dev/null",
             "--server.port=0");
     }

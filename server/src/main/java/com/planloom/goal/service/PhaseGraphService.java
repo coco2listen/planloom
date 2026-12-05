@@ -42,7 +42,7 @@ public class PhaseGraphService {
         added.forEach(mapper::insertPrecedence);
     }
 
-    static BusinessException cycleError(String cycle) {
+    public static BusinessException cycleError(String cycle) {
         GraphViolation violation = new GraphViolation(GraphViolation.Relation.PHASE_PRECEDENCE,
             GraphViolation.Kind.CYCLE, List.of(cycle.split(",")));
         return new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.GRAPH_INVALID,

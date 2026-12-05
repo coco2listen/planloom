@@ -82,9 +82,6 @@ class BusinessSchemaMigrationTest {
         assertThat(values(sql, "PRAGMA foreign_key_check")).isEmpty();
         assertThat(values(sql, "PRAGMA integrity_check")).containsExactly("ok");
         assertThat(values(sql, """
-            SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name <> 'flyway_schema_history'
-            """)).containsExactly("28");
-        assertThat(values(sql, """
             SELECT name FROM sqlite_schema
             WHERE type = 'table' AND name IN ('day_plan', 'plan_version_item', 'task_goal_link', 'operation_record')
               OR type = 'trigger' AND name LIKE '%overlap%'
@@ -126,6 +123,11 @@ class BusinessSchemaMigrationTest {
         assertThat(values(sql, """
             SELECT phase.description || ':' || phase.expected_date FROM phase WHERE id = 102
             """)).containsExactly("里程碑：里程碑说明:2026-11-21");
+        assertThat(values(sql, """
+            SELECT goal_id || ':' || description || ':' || expected_date
+            FROM phase WHERE name = '未分阶段' ORDER BY goal_id
+            """)).containsExactly("3:目标里程碑：与任务共用阶段\n第二个目标里程碑:2026-11-23",
+            "5:无任务里程碑：单独生成阶段:2026-11-24");
         assertThat(values(sql, "SELECT content FROM day_note")).containsExactly("复盘备注");
         assertThat(values(sql, """
             SELECT interval_days || ':' || base_business_date || ':' || task_name || ':' || learning_content

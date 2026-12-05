@@ -28,11 +28,18 @@ INSERT INTO schedule_exception_slot (
   (2, 1, 1, '2026-11-21T10:00', '2026-11-21T11:00', 4);
 INSERT INTO goal (id, name, deleted_at, created_at, updated_at) VALUES
   (1, '旧目标', NULL, 1, 1), (2, '新目标', NULL, 1, 1), (3, '仅有目标', NULL, 1, 1),
-  (4, '已删除目标', 5, 1, 1);
+  (4, '已删除目标', 5, 1, 1), (5, '无任务目标', NULL, 1, 1),
+  (6, '仅有取消里程碑', NULL, 1, 1);
 INSERT INTO phase (id, goal_id, name, created_at, updated_at) VALUES
   (1, 1, '旧阶段', 1, 1), (102, 2, '新阶段', 1, 1);
 INSERT INTO milestone (id, goal_id, phase_id, name, description, expected_date, created_at, updated_at)
-  VALUES (1, 2, 102, '里程碑', '里程碑说明', '2026-11-21', 1, 1);
+VALUES (1, 2, 102, '里程碑', '里程碑说明', '2026-11-21', 1, 1),
+  (2, 3, NULL, '目标里程碑', '与任务共用阶段', '2026-11-23', 1, 1),
+  (3, 3, NULL, '第二个目标里程碑', NULL, '2026-11-22', 1, 1),
+  (4, 5, NULL, '无任务里程碑', '单独生成阶段', '2026-11-24', 1, 1);
+INSERT INTO milestone (id, goal_id, name, description, expected_date, status, created_at, updated_at)
+VALUES (5, 6, '取消的里程碑', '不应迁入阶段', '2026-11-25', 'CANCELLED', 1, 1),
+  (6, 3, '更晚但取消的里程碑', NULL, '2026-11-26', 'CANCELLED', 1, 1);
 INSERT INTO task (id, parent_id, name, activity_tag_id, deleted_at, created_at, updated_at) VALUES
   (10, NULL, '父任务', 1, NULL, 1, 1), (11, 10, '子任务', 1, NULL, 1, 1),
   (12, NULL, '仅有目标的任务', 2, NULL, 1, 1), (13, NULL, '已删除任务', 2, 5, 1, 1);

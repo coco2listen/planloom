@@ -3,6 +3,8 @@ package com.planloom.goal.service;
 import com.planloom.goal.model.dto.ChangeGoalRouteDTO;
 import com.planloom.goal.model.dto.SwitchPhaseDTO;
 import com.planloom.goal.model.vo.GoalDetailVO;
+import com.planloom.goal.service.impl.GoalRouteServiceImpl;
+import com.planloom.goal.service.impl.PhaseSwitchServiceImpl;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashSet;
@@ -16,8 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class GoalChangeService {
     private final GoalService goals;
-    private final GoalRouteService routes;
-    private final PhaseSwitchService switches;
+    private final GoalRouteServiceImpl routes;
+    private final PhaseSwitchServiceImpl switches;
     private final Clock clock;
 
     @Transactional(rollbackFor = Exception.class)

@@ -589,17 +589,17 @@ SELECT id, name, description, current_level, expected_outcome, completion_criter
   recent_focus, created_at, updated_at
 FROM v29_goal WHERE deleted_at IS NULL;
 
+CREATE TEMP TABLE v30_milestone_content AS
+SELECT goal_id, phase_id, max(expected_date) AS expected_date,
+  group_concat(
+    CASE WHEN NULLIF(trim(description), '') IS NOT NULL THEN name || '：' || description ELSE name END,
+    char(10) ORDER BY id
+  ) AS details
+FROM v29_milestone
+WHERE status <> 'CANCELLED'
+GROUP BY goal_id, phase_id;
+
 INSERT INTO phase (id, goal_id, name, description, expected_date, status, display_order, created_at, updated_at)
-WITH milestone_content AS (
-  SELECT phase_id, max(expected_date) AS expected_date,
-    group_concat(
-      CASE WHEN NULLIF(trim(description), '') IS NOT NULL THEN name || '：' || description ELSE name END,
-      char(10) ORDER BY id
-    ) AS details
-  FROM v29_milestone
-  WHERE phase_id IS NOT NULL AND status <> 'CANCELLED'
-  GROUP BY phase_id
-)
 SELECT phase.id, phase.goal_id, phase.name,
   NULLIF(concat_ws(char(10), NULLIF(phase.description, ''), milestone.details), ''),
   milestone.expected_date,
@@ -607,7 +607,7 @@ SELECT phase.id, phase.goal_id, phase.name,
   phase.display_order, phase.created_at, phase.updated_at
 FROM v29_phase phase
 JOIN goal ON goal.id = phase.goal_id
-LEFT JOIN milestone_content milestone ON milestone.phase_id = phase.id;
+LEFT JOIN v30_milestone_content milestone ON milestone.goal_id = phase.goal_id AND milestone.phase_id = phase.id;
 
 CREATE TEMP TABLE v30_task_attribution (
   task_id INTEGER PRIMARY KEY,
@@ -647,7 +647,12 @@ CREATE TEMP TABLE v30_fallback_phase (
 );
 WITH RECURSIVE required_goals AS (
   SELECT goal_id, row_number() OVER (ORDER BY goal_id) AS allocation_rank
-  FROM (SELECT DISTINCT goal_id FROM v30_task_attribution WHERE phase_id IS NULL)
+  FROM (
+    SELECT goal_id FROM v30_task_attribution WHERE phase_id IS NULL
+    UNION
+    SELECT milestone.goal_id FROM v30_milestone_content milestone
+    JOIN goal ON goal.id = milestone.goal_id WHERE milestone.phase_id IS NULL
+  )
 ),
 candidates(id) AS (
   SELECT 1 WHERE EXISTS (SELECT 1 FROM required_goals)
@@ -663,12 +668,13 @@ INSERT INTO v30_fallback_phase (goal_id, phase_id)
 SELECT required_goals.goal_id, available_ids.id
 FROM required_goals JOIN available_ids USING (allocation_rank);
 
-INSERT INTO phase (id, goal_id, name, display_order, created_at, updated_at)
-SELECT fallback.phase_id, fallback.goal_id, '未分阶段',
+INSERT INTO phase (id, goal_id, name, description, expected_date, display_order, created_at, updated_at)
+SELECT fallback.phase_id, fallback.goal_id, '未分阶段', milestone.details, milestone.expected_date,
   COALESCE((SELECT max(display_order) FROM phase WHERE goal_id = fallback.goal_id), -1) + 1,
   goal.updated_at, goal.updated_at
 FROM v30_fallback_phase fallback
-JOIN goal ON goal.id = fallback.goal_id;
+JOIN goal ON goal.id = fallback.goal_id
+LEFT JOIN v30_milestone_content milestone ON milestone.goal_id = fallback.goal_id AND milestone.phase_id IS NULL;
 
 INSERT INTO phase_precedence (goal_id, predecessor_phase_id, successor_phase_id)
 SELECT old.goal_id, old.predecessor_phase_id, old.successor_phase_id
@@ -857,6 +863,7 @@ SELECT abs((SELECT count(*) FROM v29_item_processing_record) - (SELECT count(*) 
 DROP TABLE v30_migration_checks;
 DROP TABLE v30_plan_feedback;
 DROP TABLE v30_fallback_phase;
+DROP TABLE v30_milestone_content;
 DROP TABLE v30_task_attribution;
 DROP TABLE v30_plan_source;
 DROP TABLE v30_template_source;

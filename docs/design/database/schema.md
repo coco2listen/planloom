@@ -1,6 +1,6 @@
 # Planloom 数据库结构
 
-Planloom 业务数据库使用 SQLite，源码运行默认打开 `~/Planloom/planloom.db`。终态由 [V30 Flyway 迁移](../../../server/src/main/resources/db/migration/V30__simplify_business_schema.sql) 定义，共 28 张业务表。Flyway 独立维护 `flyway_schema_history`。结构来源见 [架构简化 #87](https://github.com/coco2listen/planloom/issues/87) 和 [终态 Schema #93](https://github.com/coco2listen/planloom/issues/93)。
+Planloom 业务数据库使用 SQLite，源码运行固定打开 `~/Planloom/planloom.db`。终态由 [V30 Flyway 迁移](../../../server/src/main/resources/db/migration/V30__simplify_business_schema.sql) 定义，共 28 张业务表。Flyway 独立维护 `flyway_schema_history`。结构来源见 [架构简化 #87](https://github.com/coco2listen/planloom/issues/87) 和 [终态 Schema #93](https://github.com/coco2listen/planloom/issues/93)。
 
 ## 初始化、升级与回退
 
@@ -43,7 +43,7 @@ Planloom 业务数据库使用 SQLite，源码运行默认打开 `~/Planloom/pla
 
 任务的当前目标经 `task.phase_id → phase.goal_id` 确定。旧任务的归属优先使用自身连接，其次将原根任务归属物化至后代。在可用连接中优先采用带阶段的连接，兼容原里程碑所属阶段。多个带阶段的连接按 `created_at`、`id` 降序选最近一条。仅有目标时采用最近建立的目标连接，每个目标按需建立专用「未分阶段」，分配从低位空闲正整数中选取的迁移 ID。无有效目标连接的任务仍可独立存在。
 
-关联统计按当前归属重算。保留任务实际完成业务日期。目标和阶段旧完成状态改由下属数据动态计算，旧完成状态分别转入可计算的 `ACTIVE`、`IN_PROGRESS`。迁移将未取消且已有阶段的旧里程碑名称及描述汇入阶段描述，并取最晚预计日期。已软删除的目标和任务作为已删除处理，任务历史载体保留事实及可读名称。
+关联统计按当前归属重算。保留任务实际完成业务日期。目标和阶段旧完成状态改由下属数据动态计算，旧完成状态分别转入可计算的 `ACTIVE`、`IN_PROGRESS`。迁移将未取消的旧里程碑名称和描述汇入所属阶段描述，并取最晚预计日期。只归属目标的里程碑汇入该目标的「未分阶段」，按需生成该阶段并与同目标的迁移任务共用。已软删除的目标和任务作为已删除处理，任务历史载体保留事实及可读名称。
 
 ## 计划、执行与复习
 
