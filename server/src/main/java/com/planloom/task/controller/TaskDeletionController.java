@@ -13,19 +13,19 @@ import org.springframework.web.bind.annotation.RestController;
 import static com.planloom.common.web.RecordIds.recordId;
 
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/api/tasks/{id}")
 @RequiredArgsConstructor
 public class TaskDeletionController {
     private final TaskDeletionService service;
 
-    @PostMapping("/tasks/{id}/deletion-preview")
+    @PostMapping("/deletion-preview")
     public Result<TaskDeletionPreviewVO> previewTaskDeletion(
         @PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id) {
 
         return Result.success(service.preview(recordId(id)));
     }
 
-    @DeleteMapping("/tasks/{id}")
+    @DeleteMapping
     public Result<Void> deleteTask(
         @PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id) {
 

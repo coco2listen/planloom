@@ -22,12 +22,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/api/review-sequences/{sequenceId}/rounds/{round}/pass")
 @RequiredArgsConstructor
 public class ReviewPassController {
     private final ReviewPassService passes;
 
-    @PostMapping("/review-sequences/{sequenceId}/rounds/{round}/pass")
+    @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ReviewSequenceVO> confirmReviewPass(
         @PathVariable @Pattern(regexp = "^[0-9]{1,19}$") String sequenceId,
@@ -37,7 +37,7 @@ public class ReviewPassController {
         return Result.success(passes.confirm(sequenceId(sequenceId), round, request));
     }
 
-    @PostMapping("/review-sequences/{sequenceId}/rounds/{round}/pass/preview")
+    @PostMapping("/preview")
     public Result<ReviewPassDateVO> previewReviewPassDate(
         @PathVariable @Pattern(regexp = "^[0-9]{1,19}$") String sequenceId,
         @PathVariable @Min(1) int round,
@@ -47,7 +47,7 @@ public class ReviewPassController {
         return Result.success(passes.previewDate(sequenceId(sequenceId), round, stopRunningSegmentId, carrier));
     }
 
-    @PostMapping("/review-sequences/{sequenceId}/rounds/{round}/pass/undo")
+    @PostMapping("/undo")
     public Result<ReviewSequenceVO> undoReviewPass(
         @PathVariable @Pattern(regexp = "^[0-9]{1,19}$") String sequenceId,
         @PathVariable @Min(1) int round) {

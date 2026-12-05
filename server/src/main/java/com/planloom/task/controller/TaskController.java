@@ -53,7 +53,7 @@ import static com.planloom.common.web.ListQueryParameters.enumList;
 import static com.planloom.common.web.ListQueryParameters.invalid;
 
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/api/tasks")
 @RequiredArgsConstructor
 public class TaskController {
     private static final int MAX_QUERY_LENGTH = 200;
@@ -65,7 +65,7 @@ public class TaskController {
     private final TaskQueryService queries;
     private final TaskCompletionService completion;
 
-    @PostMapping("/tasks")
+    @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Result<TaskVO> createTask(
         @Valid @RequestBody CreateTaskDTO request) {
@@ -73,7 +73,7 @@ public class TaskController {
         return Result.success(tasks.create(request));
     }
 
-    @PostMapping("/tasks/root")
+    @PostMapping("/root")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<TaskVO> createRootTask(
         @Valid @RequestBody CreateRootTaskDTO request) {
@@ -81,7 +81,7 @@ public class TaskController {
         return Result.success(tasks.createRoot(request));
     }
 
-    @GetMapping("/tasks")
+    @GetMapping
     public Result<TaskListVO> listTasks(
         @RequestParam MultiValueMap<String, String> query) {
 
@@ -109,13 +109,13 @@ public class TaskController {
         return Result.success(tasks.list(filters));
     }
 
-    @GetMapping("/tasks/{taskId}")
+    @GetMapping("/{taskId}")
     public Result<TaskDetailVO> getTaskDetail(@PathVariable String taskId) {
 
         return Result.success(queries.detail(taskId(taskId)));
     }
 
-    @GetMapping("/tasks/{taskId}/execution-facts")
+    @GetMapping("/{taskId}/execution-facts")
     public Result<TaskExecutionFactsPageVO> searchTaskExecutionFacts(
         @PathVariable String taskId,
         @Valid TaskExecutionFactSearchDTO query) {
@@ -123,7 +123,7 @@ public class TaskController {
         return Result.success(tasks.searchExecutionFacts(taskId(taskId), query));
     }
 
-    @GetMapping("/tasks/{taskId}/execution-history")
+    @GetMapping("/{taskId}/execution-history")
     public Result<TaskExecutionHistoryPageVO> listTaskExecutionHistory(
         @PathVariable String taskId,
         @RequestParam(required = false) String before,
@@ -132,7 +132,7 @@ public class TaskController {
         return Result.success(tasks.executionHistory(taskId(taskId), before, limit));
     }
 
-    @PatchMapping("/tasks/{taskId}")
+    @PatchMapping("/{taskId}")
     public Result<TaskVO> updateTask(
         @PathVariable String taskId,
         @Valid @RequestBody UpdateTaskDTO request) {
@@ -140,7 +140,7 @@ public class TaskController {
         return Result.success(tasks.update(taskId(taskId), request));
     }
 
-    @PatchMapping("/tasks/{taskId}/details")
+    @PatchMapping("/{taskId}/details")
     public Result<TaskVO> updateTaskDetails(
         @PathVariable String taskId,
         @Valid @RequestBody UpdateTaskDetailsDTO request) {
@@ -148,64 +148,64 @@ public class TaskController {
         return Result.success(tasks.updateDetails(taskId(taskId), request));
     }
 
-    @PostMapping("/tasks/{taskId}/pause")
+    @PostMapping("/{taskId}/pause")
     public Result<TaskVO> pauseTask(@PathVariable String taskId) {
 
         return Result.success(tasks.transition(taskId(taskId), TaskAction.PAUSE));
     }
 
-    @PostMapping("/tasks/{taskId}/resume")
+    @PostMapping("/{taskId}/resume")
     public Result<TaskVO> resumeTask(@PathVariable String taskId) {
 
         return Result
             .success(tasks.transition(taskId(taskId), TaskAction.RESUME));
     }
 
-    @PostMapping("/tasks/{taskId}/cancel")
+    @PostMapping("/{taskId}/cancel")
     public Result<TaskVO> cancelTask(@PathVariable String taskId) {
 
         return Result
             .success(tasks.transition(taskId(taskId), TaskAction.CANCEL));
     }
 
-    @PostMapping("/tasks/{taskId}/restore")
+    @PostMapping("/{taskId}/restore")
     public Result<TaskVO> restoreTask(@PathVariable String taskId) {
 
         return Result
             .success(tasks.transition(taskId(taskId), TaskAction.RESTORE));
     }
 
-    @PostMapping("/tasks/{taskId}/complete/preview")
+    @PostMapping("/{taskId}/complete/preview")
     public Result<TaskCompletionPreviewVO> previewTaskCompletion(@PathVariable String taskId) {
 
         return Result.success(completion.preview(taskId(taskId)));
     }
 
-    @PostMapping("/tasks/{taskId}/complete")
+    @PostMapping("/{taskId}/complete")
     public Result<TaskCompletionResultVO> completeTask(@PathVariable String taskId) {
 
         return Result.success(completion.complete(taskId(taskId)));
     }
 
-    @PostMapping("/tasks/{taskId}/undo-completion/preview")
+    @PostMapping("/{taskId}/undo-completion/preview")
     public Result<TaskCompletionUndoPreviewVO> previewTaskCompletionUndo(@PathVariable String taskId) {
 
         return Result.success(completion.previewUndo(taskId(taskId)));
     }
 
-    @PostMapping("/tasks/{taskId}/undo-completion")
+    @PostMapping("/{taskId}/undo-completion")
     public Result<TaskVO> undoTaskCompletion(@PathVariable String taskId) {
 
         return Result.success(completion.undo(taskId(taskId)));
     }
 
-    @PostMapping("/tasks/{taskId}/archive")
+    @PostMapping("/{taskId}/archive")
     public Result<TaskVO> archiveTask(@PathVariable String taskId) {
 
         return Result.success(completion.setArchived(taskId(taskId), true));
     }
 
-    @PostMapping("/tasks/{taskId}/unarchive")
+    @PostMapping("/{taskId}/unarchive")
     public Result<TaskVO> unarchiveTask(@PathVariable String taskId) {
 
         return Result.success(completion.setArchived(taskId(taskId), false));

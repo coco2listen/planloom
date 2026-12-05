@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/api/rules")
 @RequiredArgsConstructor
 public class RuleController {
     private static final String INCLUDE_DISABLED = "true";
@@ -38,7 +38,7 @@ public class RuleController {
         java.util.regex.Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
     private final RuleService rules;
 
-    @GetMapping("/rules")
+    @GetMapping
     public Result<RuleListVO> listRules(
         @RequestParam MultiValueMap<String, String> query) {
 
@@ -56,7 +56,7 @@ public class RuleController {
         return Result.success(rules.list(date, RuleCoreService.parseIds(goals), Boolean.parseBoolean(disabled)));
     }
 
-    @PostMapping("/rules")
+    @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Result<RuleWriteOutcomeVO> createRule(
         @Valid @RequestBody CreateRuleDTO input) {
@@ -64,7 +64,7 @@ public class RuleController {
         return Result.success(rules.create(input));
     }
 
-    @PatchMapping("/rules/{ruleId}")
+    @PatchMapping("/{ruleId}")
     public Result<RuleVO> updateRuleText(
         @PathVariable String ruleId,
         @Valid @RequestBody UpdateRuleTextDTO input) {
@@ -72,7 +72,7 @@ public class RuleController {
         return Result.success(rules.update(id(ruleId), input));
     }
 
-    @PutMapping("/rules/{ruleId}/scope")
+    @PutMapping("/{ruleId}/scope")
     public Result<RuleWriteOutcomeVO> changeRuleScope(
         @PathVariable String ruleId,
         @Valid @RequestBody ChangeRuleScopeDTO input) {
@@ -80,14 +80,14 @@ public class RuleController {
         return Result.success(rules.scope(id(ruleId), input));
     }
 
-    @PostMapping("/rules/{ruleId}/disable")
+    @PostMapping("/{ruleId}/disable")
     public Result<RuleWriteOutcomeVO> disableRule(
         @PathVariable String ruleId) {
 
         return Result.success(rules.disable(id(ruleId)));
     }
 
-    @PostMapping("/rules/{ruleId}/enable")
+    @PostMapping("/{ruleId}/enable")
     public Result<RuleWriteOutcomeVO> enableRule(
         @PathVariable String ruleId,
         @Valid @RequestBody EnableRuleDTO input) {
