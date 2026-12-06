@@ -7,7 +7,7 @@ import com.planloom.task.model.enums.TaskStatus;
 import java.time.LocalDate;
 
 public record Task(
-    @TableId(type = IdType.INPUT) long id, Long parentId, Long phaseId, String name, String description,
+    @TableId(type = IdType.INPUT) Long id, Long parentId, Long phaseId, String name, String description,
     Long activityTagId,
     Priority priority, LocalDate dueDate, Integer estimatedMinutes, String completionCriteria, String executionScope,
     String materials, String steps, boolean needsReview, TaskStatus status,

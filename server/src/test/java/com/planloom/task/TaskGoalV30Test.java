@@ -85,6 +85,11 @@ class TaskGoalV30Test {
         assertThat(task(child).path("phaseId").isNull()).isTrue();
         assertThat(tasks.referenceFacts(Set.of(Long.valueOf(child))).get(Long.valueOf(child)).goalPath()).isEmpty();
 
+        JsonNode preview = send(post("/api/tasks/" + parent + "/complete/preview"), 200).path("data");
+        assertThat(preview.at("/task/id").asString()).isEqualTo(parent);
+        assertThat(preview.path("incompleteDescendants").valueStream().map(row -> row.path("id").asString()).toList())
+            .containsExactly(child);
+
         JsonNode done = send(post("/api/tasks/" + parent + "/complete"), 200).path("data");
         assertThat(done.path("completedBusinessDate").asString()).isEqualTo(days.today().toString());
         assertThat(done.has("completedAt")).isFalse();

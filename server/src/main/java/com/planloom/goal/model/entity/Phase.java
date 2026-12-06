@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import com.baomidou.mybatisplus.annotation.TableId;
 
 public record Phase(
-    @TableId(type = IdType.INPUT) long id, long goalId, String name, String description, LocalDate expectedDate,
+    @TableId(type = IdType.INPUT) Long id, long goalId, String name, String description, LocalDate expectedDate,
     Status status,
     int displayOrder, long createdAt, long updatedAt) {
     public Status effectiveStatus(long completed, long total) {

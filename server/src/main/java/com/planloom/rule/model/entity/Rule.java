@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import java.time.LocalDate;
 
-public record Rule(@TableId(type = IdType.INPUT) long id, String body,
+public record Rule(@TableId(type = IdType.INPUT) Long id, String body,
     @TableField(updateStrategy = FieldStrategy.ALWAYS) LocalDate dateFrom,
     @TableField(updateStrategy = FieldStrategy.ALWAYS) LocalDate dateTo, Status status,
     @TableField(updateStrategy = FieldStrategy.ALWAYS) DisabledReason disabledReason,

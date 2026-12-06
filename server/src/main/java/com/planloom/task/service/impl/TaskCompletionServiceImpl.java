@@ -118,7 +118,7 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
 
     private Completion prepareCompletion(Task task, LocalDate today) {
         List<Descendant> facts = tasks.subtree(task.id()).stream()
-            .filter(row -> row.id() != task.id() && row.canComplete())
+            .filter(row -> !row.id().equals(task.id()) && row.canComplete())
             .map(row -> new Descendant(ref(row.id(), row.name()), row.status())).toList();
         List<Integer> intervals = task.needsReview() && !repetition.hasWholeLearningCompletion(task.id())
             ? repetition.currentIntervals() : List.of();

@@ -9,7 +9,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 public record ReviewSequence(
-    @TableId(type = IdType.INPUT) long id, Long taskId, String taskName, ReviewSequenceStatus status,
+    @TableId(type = IdType.INPUT) Long id, Long taskId, String taskName, ReviewSequenceStatus status,
     LocalDate baseBusinessDate, String intervalDays, String learningTopic, String learningContent,
     long createdAt, long updatedAt) {
 
