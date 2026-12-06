@@ -27,10 +27,10 @@ test('阶段任务确认完成后更新目标进度并可直接删除', async ({
   await expect(page.getByRole('button', { name: '撤销完成', exact: true })).toBeVisible()
 
   await page.getByRole('link', { name: '练习目标', exact: true }).click()
-  await expect(page.getByText('阶段完成 1 / 1 · 任务完成 1 / 1')).toBeVisible()
+  await expect(page.getByText('阶段 1/1 · 任务 1/1')).toBeVisible()
   await page.getByRole('button', { name: /第一阶段.*已完成/ }).click()
   await expect(page.getByText('阶段说明')).toBeVisible()
-  await expect(page.getByText('2030 年 2 月 12 日')).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '第一阶段' }).getByText('2030 年 2 月 12 日')).toBeVisible()
 
   await page.goto(taskUrl)
   await page.getByRole('button', { name: '更多操作' }).click()
@@ -75,7 +75,7 @@ test('目标和阶段编辑只在响应包含已提交字段时显示成功', as
   await goalDialog.getByRole('button', { name: '保存' }).click()
   await expect(page.getByRole('heading', { name: '进阶学习计划' })).toBeVisible()
 
-  await page.getByRole('button', { name: /第一阶段/ }).click()
+  await page.getByRole('button', { name: /^查看阶段：第一阶段/ }).click()
   await page.getByRole('button', { name: '编辑阶段' }).click()
   const phaseDialog = page.getByRole('dialog', { name: '编辑阶段' })
   await phaseDialog.getByRole('textbox', { name: '说明' }).clear()

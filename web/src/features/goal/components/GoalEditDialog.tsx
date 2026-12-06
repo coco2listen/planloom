@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useId, useImperativeHandle, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -32,15 +33,20 @@ const labels = {
 
 type Field = keyof typeof labels;
 
+const goalCoreFields: Field[] = ['name', 'priority', 'nature', 'recentFocus', 'deadlineDate'];
+const goalDetailFields: Field[] = ['description', 'expectedOutcome', 'completionCriteria', 'currentLevel', 'resourceLimits', 'progressNote'];
+
 type EditFeedback = { message: string };
 type Props = {
   target: GoalEditTarget;
   data: GoalHeader | Phase | undefined;
   title: string;
   triggerText: string;
+  triggerClassName?: string;
+  triggerAriaLabel?: string;
   onSaved?: (feedback: EditFeedback) => void;
 };
-type EditFormProps = Omit<Props, 'triggerText'> & {
+type EditFormProps = Omit<Props, 'triggerText' | 'triggerClassName' | 'triggerAriaLabel'> & {
   leaveRef: RefObject<GoalEditFormHandle | null>;
   onDismiss: () => void;
 };
@@ -64,11 +70,12 @@ function initialValues(data: Props['data']): Partial<Record<Field, string>> {
   };
 }
 
-export function GoalEditDialog({ triggerText, onSaved, ...editor }: Props) {
+export function GoalEditDialog({ triggerText, triggerClassName, triggerAriaLabel, onSaved, ...editor }: Props) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const form = useRef<GoalEditFormHandle>(null);
   const { toast, showToast, dismissToast } = useDesignToast();
+
   function dismiss() {
     setOpen(false);
   }
@@ -77,26 +84,45 @@ export function GoalEditDialog({ triggerText, onSaved, ...editor }: Props) {
     setOpen(true);
   }
 
-  return <>
-    <Dialog open={open} onOpenChange={next => {
-      if (next) openEditor();
-      else form.current?.requestLeave();
-    }}>
-      <DialogTrigger asChild><Button ref={trigger} type="button" variant="outline" className="goal-edit-trigger">{triggerText}</Button></DialogTrigger>
-      <DialogContent className="ui-theme ui-dialog goal-edit-dialog" overlayClassName="ui-dialog-scrim"
-        data-target={editor.target.kind} aria-describedby={undefined} showCloseButton={false}
-        onCloseAutoFocus={event => {
-          event.preventDefault();
-          trigger.current?.focus({ preventScroll: true });
-        }}>
-        <GoalEditForm {...editor} leaveRef={form} onDismiss={dismiss} onSaved={feedback => {
-          showToast({ kind: 'success', message: feedback.message });
-          onSaved?.(feedback);
-        }} />
-      </DialogContent>
-    </Dialog>
-    <DesignToast toast={toast} dismiss={dismissToast} />
-  </>;
+  return (
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={next => {
+          if (next) openEditor();
+          else form.current?.requestLeave();
+        }}
+      >
+        <DialogTrigger asChild>
+          <Button ref={trigger} type="button" variant="outline" className={triggerClassName ?? 'goal-edit-trigger'} aria-label={triggerAriaLabel}>
+            {triggerText}
+          </Button>
+        </DialogTrigger>
+        <DialogContent
+          className="ui-theme ui-dialog goal-edit-dialog"
+          overlayClassName="ui-dialog-scrim"
+          data-target={editor.target.kind}
+          aria-describedby={undefined}
+          showCloseButton={false}
+          onCloseAutoFocus={event => {
+            event.preventDefault();
+            trigger.current?.focus({ preventScroll: true });
+          }}
+        >
+          <GoalEditForm
+            {...editor}
+            leaveRef={form}
+            onDismiss={dismiss}
+            onSaved={feedback => {
+              showToast({ kind: 'success', message: feedback.message });
+              onSaved?.(feedback);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+      <DesignToast toast={toast} dismiss={dismissToast} />
+    </>
+  );
 }
 
 export function GoalEditForm({ target, data, title, onSaved, leaveRef, onDismiss }: EditFormProps) {
@@ -126,9 +152,9 @@ export function GoalEditForm({ target, data, title, onSaved, leaveRef, onDismiss
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!changed.length) return;
-    const payload = Object.fromEntries(changed.map(field => [
-      field, field === 'recentFocus' ? values[field] === 'true' : values[field] || null,
-    ]));
+    const payload = Object.fromEntries(
+      changed.map(field => [field, field === 'recentFocus' ? values[field] === 'true' : values[field] || null]),
+    );
     void saveEdit(payload);
   }
 
@@ -152,56 +178,137 @@ export function GoalEditForm({ target, data, title, onSaved, leaveRef, onDismiss
     }
   }
 
-  const leaveConfirmation = confirmLeave && <DesignAlert title="放弃未保存的修改？" action="放弃修改" confirm={onDismiss}
-    danger cancel="继续编辑" onCancel={() => setConfirmLeave(false)}
-    fallbackFocus={() => document.getElementById(formId + 'name')?.focus({ preventScroll: true })}>
-    {title}
-  </DesignAlert>;
+  function renderField(field: Field) {
+    const label = labels[field];
+    const id = formId + field;
+    const isRequired = field === 'name';
+    const shortField =
+      field === 'priority' || field === 'nature' || field === 'recentFocus' || field === 'deadlineDate' || field === 'expectedDate';
+    const value = values[field] ?? '';
 
-  return <>
-    <DialogTitle>{title}</DialogTitle>
-    <form className="goal-edit-form" onSubmit={submit} aria-busy={pending}>
-      <Feedback error={error} />
-      <div className="goal-edit-scroll">
-        <FieldSet disabled={pending}>
-          <FieldGroup className="goal-edit-fields" data-target={target.kind}>
-          {fields.map(field => {
-            const label = labels[field];
-            const id = formId + field;
-            const shortField = (field === 'deadlineDate' || field === 'expectedDate') || field === 'priority' || field === 'nature' || field === 'recentFocus';
-            const value = values[field] ?? '';
-            return <FormField className="goal-edit-field" key={field} data-half={shortField || undefined}>
-              <FieldLabel htmlFor={id}>{label}</FieldLabel>
-              {field === 'priority' ? <NativeSelect id={id} value={value} onChange={event => change(field, event.target.value)}>
-                {Object.entries(priorities).map(([value, name]) => <NativeSelectOption key={value} value={value}>{name}</NativeSelectOption>)}
-              </NativeSelect> : field === 'nature'
-                ? <NativeSelect id={id} value={value} onChange={event => change(field, event.target.value)}>
-                  <NativeSelectOption value="">未设置</NativeSelectOption>
-                  {Object.entries(goalNatures).map(([value, name]) => <NativeSelectOption key={value} value={value}>{name}</NativeSelectOption>)}
-                </NativeSelect> : field === 'recentFocus'
-                ? <NativeSelect id={id} value={value} onChange={event => change(field, event.target.value)}>
-                  <NativeSelectOption value="false">否</NativeSelectOption>
-                  <NativeSelectOption value="true">是</NativeSelectOption>
-                </NativeSelect> : (field === 'deadlineDate' || field === 'expectedDate')
-                ? <DateField id={id} editField={field} value={value ?? ''} onChange={next => change(field, next)} />
-                : field === 'name'
-                ? <Input id={id} data-edit-field={field} value={value} type="text" required
-                  autoFocus maxLength={200} onChange={event => change(field, event.target.value)} />
-                : <Textarea id={id} data-edit-field={field} value={value} rows={target.kind === 'goal' && field !== 'progressNote' ? 1 : 3}
-                  maxLength={4000} onChange={event => change(field, event.target.value)} />}
-            </FormField>;
-          })}
-          </FieldGroup>
-        </FieldSet>
-      </div>
-      <footer>
-        {changed.length > 0 && <small className="muted">
-          有未保存的修改
-        </small>}
-        <Button type="button" variant="outline" disabled={pending} onClick={requestLeave}>取消</Button>
-        <Button type="submit" disabled={disconnected || pending || !changed.length}>{pending ? '正在保存…' : '保存'}</Button>
-      </footer>
-    </form>
-    {leaveConfirmation}
-  </>;
+    return (
+      <FormField className="goal-edit-field" key={field} data-half={shortField || undefined} data-field={field}>
+        <FieldLabel htmlFor={id}>
+          {label}
+          {isRequired && <span className="goal-field-required" aria-hidden="true"> *</span>}
+        </FieldLabel>
+        {field === 'priority' ? (
+          <NativeSelect id={id} value={value} onChange={event => change(field, event.target.value)}>
+            {Object.entries(priorities).map(([val, name]) => (
+              <NativeSelectOption key={val} value={val}>
+                {name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        ) : field === 'nature' ? (
+          <NativeSelect id={id} value={value} onChange={event => change(field, event.target.value)}>
+            <NativeSelectOption value="">未设置</NativeSelectOption>
+            {Object.entries(goalNatures).map(([val, name]) => (
+              <NativeSelectOption key={val} value={val}>
+                {name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        ) : field === 'recentFocus' ? (
+          <NativeSelect id={id} value={value} onChange={event => change(field, event.target.value)}>
+            <NativeSelectOption value="false">否</NativeSelectOption>
+            <NativeSelectOption value="true">是</NativeSelectOption>
+          </NativeSelect>
+        ) : field === 'deadlineDate' || field === 'expectedDate' ? (
+          <DateField inline id={id} editField={field} ariaLabel={label} value={value ?? ''} onChange={next => change(field, next)} />
+        ) : field === 'name' ? (
+          <Input
+            id={id}
+            data-edit-field={field}
+            value={value}
+            type="text"
+            required
+            aria-required="true"
+            autoFocus
+            maxLength={200}
+            onChange={event => change(field, event.target.value)}
+          />
+        ) : (
+          <Textarea
+            id={id}
+            data-edit-field={field}
+            value={value}
+            rows={target.kind === 'goal' && field !== 'progressNote' ? 2 : 3}
+            maxLength={4000}
+            onChange={event => change(field, event.target.value)}
+          />
+        )}
+      </FormField>
+    );
+  }
+
+  const leaveConfirmation = confirmLeave && (
+    <DesignAlert
+      title="放弃未保存的修改？"
+      action="放弃修改"
+      confirm={onDismiss}
+      danger
+      cancel="继续编辑"
+      onCancel={() => setConfirmLeave(false)}
+      fallbackFocus={() => document.getElementById(formId + 'name')?.focus({ preventScroll: true })}
+    >
+      关闭「{title}」后，当前尚未保存的修改将会丢失。
+    </DesignAlert>
+  );
+
+  const isGoalTarget = target.kind === 'goal';
+
+  return (
+    <>
+      <header className="ui-dialog-header goal-edit-modal-head">
+        <DialogTitle>{title}</DialogTitle>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="关闭" disabled={pending} onClick={requestLeave}>
+          <X size={16} aria-hidden="true" />
+        </Button>
+      </header>
+
+      <form className="goal-edit-form" onSubmit={submit} aria-busy={pending}>
+        <Feedback error={error} />
+        <div className="goal-edit-scroll">
+          <FieldSet disabled={pending}>
+            {isGoalTarget ? (
+              <div className="goal-edit-sections">
+                <section className="goal-edit-section" aria-label="核心属性">
+                  <h3 className="goal-edit-section-title">核心属性</h3>
+                  <FieldGroup className="goal-edit-fields" data-target="goal">
+                    {goalCoreFields.filter(f => fields.includes(f)).map(renderField)}
+                  </FieldGroup>
+                </section>
+                <section className="goal-edit-section" aria-label="目标说明与进展">
+                  <h3 className="goal-edit-section-title">目标说明与进展</h3>
+                  <FieldGroup className="goal-edit-fields goal-edit-fields-single">
+                    {goalDetailFields.filter(f => fields.includes(f)).map(renderField)}
+                  </FieldGroup>
+                </section>
+              </div>
+            ) : (
+              <FieldGroup className="goal-edit-fields" data-target={target.kind}>
+                {fields.map(renderField)}
+              </FieldGroup>
+            )}
+          </FieldSet>
+        </div>
+
+        <footer className="goal-edit-footer">
+          <div className="goal-edit-dirty-slot">
+            {changed.length > 0 && <small className="goal-edit-dirty-note">有未保存的修改</small>}
+          </div>
+          <div className="goal-edit-footer-actions">
+            <Button type="button" variant="outline" disabled={pending} onClick={requestLeave}>
+              取消
+            </Button>
+            <Button type="submit" disabled={disconnected || pending || !changed.length}>
+              {pending ? '正在保存…' : '保存'}
+            </Button>
+          </div>
+        </footer>
+      </form>
+      {leaveConfirmation}
+    </>
+  );
 }

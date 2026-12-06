@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation, useRouter } from '@tanstack/react-router';
-import { CalendarClock, ChartSpline, CloudAlert, CloudCheck, CloudOff, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { CalendarClock, ChartSpline, CloudAlert, CloudOff, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGetDayPlan } from '../features/dayplan/api/dayplan';
 import { useGetHealth } from '../app/service-health';
 import { CurrentBusinessDateContext, useAppShell } from '../features/settings/api/app-shell';
@@ -8,13 +8,14 @@ import { queryClient } from '../app/providers';
 import { serviceUnavailable } from '../lib/http';
 import { Brand } from '../components/common/Brand';
 import { DeletionNoticeContext, DesignToast, useDesignToast } from '../components/common/DesignFeedback';
+import { LiquidGlassNav, type NavItemConfig } from './LiquidGlassNav';
 import './main-layout.css';
 
-const connectionStates = {
-  connected: { label: '已连接', Icon: CloudCheck },
-  degraded: { label: '服务异常', Icon: CloudAlert },
-  unavailable: { label: '服务不可用', Icon: CloudOff },
-};
+const connectionLabels = {
+  connected: '已连接',
+  degraded: '服务异常',
+  unavailable: '服务不可用',
+} as const;
 
 export function MainLayout() {
   const { pathname, hash } = useLocation();
@@ -39,6 +40,28 @@ export function MainLayout() {
   const lastBusinessDate = useRef<string>(undefined);
   const lastTimer = useRef<string>(undefined);
 
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false,
+  );
+  const [isCompactTablet, setIsCompactTablet] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1023px)').matches : false,
+  );
+
+  useEffect(() => {
+    const mqMobile = window.matchMedia('(max-width: 767px)');
+    const mqTablet = window.matchMedia('(max-width: 1023px)');
+    const update = () => {
+      setIsMobile(mqMobile.matches);
+      setIsCompactTablet(mqTablet.matches);
+    };
+    mqMobile.addEventListener('change', update);
+    mqTablet.addEventListener('change', update);
+    return () => {
+      mqMobile.removeEventListener('change', update);
+      mqTablet.removeEventListener('change', update);
+    };
+  }, []);
+
   useEffect(() => {
     if (!businessDate) return;
     const previous = lastBusinessDate.current;
@@ -60,11 +83,25 @@ export function MainLayout() {
     }
   }, [timerVersion]);
 
+  const rulesShort = hash === 'decisions' || hash.startsWith('decision-') ? '决策' : '规则';
+
+  const navItems: NavItemConfig[] = useMemo(
+    () => [
+      { key: 'day', to: '/day', label: '日计划', Icon: CalendarClock },
+      { key: 'goals', to: '/goals', label: '目标', search: {}, Icon: Goal },
+      { key: 'tasks', to: '/tasks', label: '任务', search: {}, Icon: ListTodo },
+      { key: 'schedule', to: '/schedule', label: '作息', search: {}, Icon: MoonStar },
+      { key: 'rules', to: '/rules', label: '规则与决策', shortLabel: rulesShort, Icon: Workflow },
+      { key: 'stats', to: '/stats', label: '统计', search: {}, Icon: ChartSpline },
+    ],
+    [rulesShort],
+  );
+
+  const activeKey = pathname === '/' ? 'day' : navItems.find(item => matchesSection(item.to))?.key ?? '';
+
   const connectionState = unavailable ? 'unavailable' : abnormal ? 'degraded' : 'connected';
-  const { label, Icon } = connectionStates[connectionState];
-  function navLabel(name: string) {
-    return { title: name, 'aria-label': name, activeOptions: { exact: false, includeSearch: false } };
-  }
+  const connLabel = connectionLabels[connectionState];
+
   function refresh() {
     void queryClient.refetchQueries({ type: 'active' });
     void router.invalidate();
@@ -72,28 +109,87 @@ export function MainLayout() {
 
   return (
     <>
-      <header className="topbar" data-schedule={inSchedule || undefined}>
-        <Link className="brand-link" to="/day" activeOptions={{ exact: true }} aria-label="Planloom 首页"><Brand /></Link>
-        <nav aria-label="主导航">
-          <Link to="/day" {...navLabel('日计划')}><CalendarClock size={16} aria-hidden="true" /><span className="topbar-nav-label">日计划</span></Link>
-          <Link to="/goals" {...navLabel('目标')} search={{}}><Goal size={16} aria-hidden="true" /><span className="topbar-nav-label">目标</span></Link>
-          <Link to="/tasks" {...navLabel('任务')} search={{}}><ListTodo size={16} aria-hidden="true" /><span className="topbar-nav-label">任务</span></Link>
-          <Link to="/schedule" {...navLabel('作息')} search={{}}><MoonStar size={16} aria-hidden="true" /><span className="topbar-nav-label">作息</span></Link>
-          <Link to="/rules" {...navLabel('规则与决策')}><Workflow size={16} aria-hidden="true" /><span className="topbar-nav-label"><span className="topbar-nav-full">规则与决策</span><span className="topbar-nav-short">{hash === 'decisions' || hash.startsWith('decision-') ? '决策' : '规则'}</span></span></Link>
-          <Link to="/stats" {...navLabel('统计')} search={{}}><ChartSpline size={16} aria-hidden="true" /><span className="topbar-nav-label">统计</span></Link>
-        </nav>
-        <div className="topbar-actions">
-          <button className="connection" data-status={connectionState} onClick={refresh} aria-label={label + '，刷新状态'}>
-            <Icon size={16} aria-hidden="true" />{label}
-          </button>
-          <Link to="/settings" activeOptions={{ includeSearch: false }} search={{}}><Settings2 size={16} aria-hidden="true" />设置</Link>
-        </div>
-      </header>
+      <div className="topbar-shell" data-schedule={inSchedule || undefined}>
+        <header className="topbar" data-schedule={inSchedule || undefined}>
+          <Link className="brand-link" to="/day" activeOptions={{ exact: true }} aria-label="Planloom 首页">
+            <Brand />
+          </Link>
+
+          {!isMobile && (
+            <div className="topbar-nav-slot">
+              <LiquidGlassNav items={navItems} activeKey={activeKey} compact={isCompactTablet} />
+            </div>
+          )}
+
+          <div className="topbar-actions">
+            <button
+              type="button"
+              className="connection"
+              data-status={connectionState}
+              onClick={refresh}
+              title={connectionState === 'connected' ? '已连接 · 点击刷新' : `${connLabel} · 点击重试`}
+              aria-label={`${connLabel}，刷新状态`}
+            >
+              {connectionState === 'connected' ? (
+                <span className="connection-dot" aria-hidden="true" />
+              ) : connectionState === 'degraded' ? (
+                <>
+                  <CloudAlert size={15} aria-hidden="true" />
+                  <span>{connLabel}</span>
+                </>
+              ) : (
+                <>
+                  <CloudOff size={15} aria-hidden="true" />
+                  <span>{connLabel}</span>
+                </>
+              )}
+            </button>
+
+            <Link
+              className="topbar-settings-link"
+              to="/settings"
+              activeOptions={{ includeSearch: false }}
+              search={{}}
+              aria-label="设置"
+            >
+              <Settings2 size={15} aria-hidden="true" />
+              <span>设置</span>
+            </Link>
+          </div>
+        </header>
+      </div>
+
       <CurrentBusinessDateContext.Provider value={businessDate}>
         <DeletionNoticeContext.Provider value={announceDeletion}>
           <Outlet />
         </DeletionNoticeContext.Provider>
       </CurrentBusinessDateContext.Provider>
+
+      {isMobile && (
+        <nav className="mobile-bottom-nav" aria-label="主导航">
+          {navItems.map((item) => {
+            const IconComp = item.Icon;
+            const isCurrent = item.key === activeKey;
+            return (
+              <Link
+                key={item.key}
+                to={item.to}
+                search={item.search ?? {}}
+                aria-label={item.label}
+                aria-current={isCurrent ? 'page' : undefined}
+                activeOptions={{ exact: false, includeSearch: false }}
+                className="mobile-bottom-tab"
+              >
+                <span className="mobile-bottom-tab-pill">
+                  <IconComp size={18} aria-hidden="true" />
+                </span>
+                <span className="mobile-bottom-tab-label">{item.shortLabel ?? item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+
       <DesignToast toast={deletion.toast} dismiss={deletion.dismissToast} />
     </>
   );

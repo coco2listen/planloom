@@ -290,7 +290,7 @@ type TimerProps = (Owner & { schedule?: never } | ScheduleTimerOwner) & {
   zone: string;
   running?: ExecutionSegmentVO;
   runningZone?: string;
-  elapsed?: number;
+  showProgress?: boolean;
   commandsDisabled: boolean;
   placement?: 'leading' | 'trailing';
   openForm: (form: DayForm) => void;
@@ -303,7 +303,7 @@ function executionDependencyMessage(predecessors: TaskPredecessor[] = []) {
     : undefined;
 }
 
-export function TimerButtons({ item, activity, schedule, date, dayRelation, zone, running, runningZone, elapsed, commandsDisabled, placement, openForm, run }: TimerProps) {
+export function TimerButtons({ item, activity, schedule, date, dayRelation, zone, running, runningZone, showProgress, commandsDisabled, placement, openForm, run }: TimerProps) {
   const primaryTimerButton = useRef<HTMLButtonElement>(null);
   const version = item?.execution.version ?? activity?.version;
   const ownerId = item?.planItemId ?? activity?.unplannedActivityId;
@@ -456,10 +456,33 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
   const accessibleLabel = schedule ? `${label}（${schedule.name}，${displayTimelineRange(schedule.range, zone)}）` : label;
   const tooltip = showingMarker ? label : restriction ?? label;
   const endingLabel = schedule ? `结束本次（${schedule.name}，${displayTimelineRange(schedule.range, zone)}）` : '结束本次';
+  const stopButton = (timelineEnd || (!placement && stopping)) && (
+    <div className={timelineEnd ? "day-timer-control day-timer-stop-pop" : "day-timer-control"}>
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>
+          <Button type="button" variant="outline" className="day-timer-button" disabled={commandsDisabled}
+            aria-label={timelineEnd ? endingLabel : '现在停止'} onClick={() => {
+              if (timelineEnd) recordResult(false);
+              else if (running) run({
+                ...stopTimerAction(running),
+                restoreFocus: () => primaryTimerButton.current?.focus({ preventScroll: true }),
+              });
+            }}>
+            <Square aria-hidden size={15} />
+          </Button>
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Content sideOffset={6} className="panel z-30 px-2 py-1 text-xs">{timelineEnd ? '结束本次' : '现在停止'}</Tooltip.Content>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    </div>
+  );
+
   return <div className="day-timer-actions">
     <Tooltip.Provider delayDuration={150} disableHoverableContent>
+      {timelineEnd && stopButton}
       <div className="day-timer-control" title={showingMarker ? tooltip : restriction}>
-        {!showingMarker && stopping && running && plannedSeconds > 0 && <TimerProgress plannedSeconds={plannedSeconds} elapsed={elapsed ?? 0} />}
+        {showProgress && stopping && plannedSeconds > 0 && <TimerProgress plannedSeconds={plannedSeconds} elapsed={0} />}
         <Tooltip.Root>
           <Tooltip.Trigger asChild>
             <Button ref={primaryTimerButton} type="button" variant="outline" className="day-timer-button" data-running={stopping && !showingMarker} data-result-marker={showingMarker || undefined}
@@ -475,25 +498,7 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
           </Tooltip.Portal>
         </Tooltip.Root>
       </div>
-      {(timelineEnd || (!placement && stopping)) && <div className="day-timer-control">
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <Button type="button" variant="outline" className="day-timer-button" disabled={commandsDisabled}
-              aria-label={timelineEnd ? endingLabel : '现在停止'} onClick={() => {
-                if (timelineEnd) recordResult(false);
-                else if (running) run({
-                  ...stopTimerAction(running),
-                  restoreFocus: () => primaryTimerButton.current?.focus({ preventScroll: true }),
-                });
-              }}>
-              <Square aria-hidden size={15} />
-            </Button>
-          </Tooltip.Trigger>
-          <Tooltip.Portal>
-            <Tooltip.Content sideOffset={6} className="panel z-30 px-2 py-1 text-xs">{timelineEnd ? '结束本次' : '现在停止'}</Tooltip.Content>
-          </Tooltip.Portal>
-        </Tooltip.Root>
-      </div>}
+      {!timelineEnd && stopButton}
     </Tooltip.Provider>
   </div>;
 }
@@ -518,7 +523,7 @@ type ScheduleDetailsProps = Omit<TimerProps, 'item' | 'activity' | 'schedule'> &
 };
 
 export function ScheduleActivityDetails({ schedule, activity, date, draftId, headingRef, close, timerDisabled,
-  zone, running, runningZone, elapsed, dayRelation, commandsDisabled, openForm, run }: ScheduleDetailsProps) {
+  zone, running, runningZone, showProgress = true, dayRelation, commandsDisabled, openForm, run }: ScheduleDetailsProps) {
   const draftKey = JSON.stringify(['SCHEDULE_ACTIVITY', date, draftId]);
   const noteId = useId();
   const editable = (!activity || activity.allowedActions.includes('EDIT')) && !activity?.note?.voided;
@@ -541,7 +546,7 @@ export function ScheduleActivityDetails({ schedule, activity, date, draftId, hea
       <div className="day-compact-time">
         <span>{displayTimelineRange(schedule.range, zone)}</span>
         <TimerButtons activity={activity} schedule={schedule} date={date} zone={zone} running={running}
-          runningZone={runningZone} elapsed={elapsed} dayRelation={dayRelation} commandsDisabled={timerDisabled} openForm={openForm} run={run} />
+          runningZone={runningZone} showProgress={showProgress} dayRelation={dayRelation} commandsDisabled={timerDisabled} openForm={openForm} run={run} />
       </div>
       {activeRunning && <div className="day-row">
         <span>计时中{runningZone && ' · ' + displayBusinessTime(activeRunning.startedAt, runningZone) + ' 开始'}</span>
