@@ -63,27 +63,32 @@ export function useExecutionCommands(
     }
   }
 
-  async function correctTimer(segmentId: string) {
+  async function correctTimer(segmentId: string, triggerEl?: HTMLElement | null) {
+    const trigger = triggerEl ?? (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null);
+    const restoreFocus = trigger ? () => {
+      if (trigger.isConnected) trigger.focus({ preventScroll: true });
+    } : undefined;
     const latest = await readTimer();
     const running = latest?.runningTimer;
     if (!running || running.segmentId !== segmentId) return false;
     if (latest.day.businessDate === running.businessDate) {
-      openForm(stopTimerForm(running, latest.day.zoneId));
+      openForm({ ...stopTimerForm(running, latest.day.zoneId, latest.businessNow), restoreFocus });
       return true;
     }
     const origin = (await getDayPlan(running.businessDate)).data.data;
     if (origin.runningTimer?.segmentId !== segmentId) return false;
-    openForm(stopTimerForm(origin.runningTimer, origin.day.zoneId));
+    openForm({ ...stopTimerForm(origin.runningTimer, origin.day.zoneId, origin.businessNow), restoreFocus });
     return true;
   }
 
   async function correctReminder(segmentId: string) {
     if (timerReading.current) return;
+    const trigger = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     timerReading.current = true;
     setTimerReadPending(true);
     setTimerReadError('');
     try {
-      if (!(await correctTimer(segmentId))) {
+      if (!(await correctTimer(segmentId, trigger))) {
         await refresh(true);
         setTimerReadError('该计时已结束，执行记录已刷新。');
       }

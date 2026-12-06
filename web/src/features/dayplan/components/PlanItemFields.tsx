@@ -7,13 +7,11 @@ import { describeTaskPredecessors } from '../../task/components/TaskDependencyLo
 import { taskStatuses } from '../../task/types/task';
 import type { FreeSlotVO } from '../types/dayplan';
 import { errorMessage, RangeFields, TagField, type DayFields } from './DayDialog';
-import { formatLocal } from '../../../lib/business-time';
 
-export function PlanItemFields({ date, freeSlot, tags, zone, taskDetail }: {
+export function PlanItemFields({ date, freeSlot, tags, taskDetail }: {
   date: string;
   freeSlot?: FreeSlotVO;
   tags: ActivityTagVO[];
-  zone: string;
   taskDetail: ReturnType<typeof useTaskDetail>;
 }) {
   const { register, control, setValue, formState } = useFormContext<DayFields>();
@@ -45,18 +43,17 @@ export function PlanItemFields({ date, freeSlot, tags, zone, taskDetail }: {
       <label><input type="radio" value="TASK" defaultChecked={initialKind === 'TASK'} {...register('kind')}
         onClick={() => { if (!taskMode) setValue('activityTagId', ''); }}
         disabled={!tags.some(tag => tag.category === 'TASK')} />
-        <span>已有任务<small>从任务中选择，不在这里新建任务</small></span></label>
+        <span>已有任务</span></label>
       {tags.some(tag => tag.category === 'TASK') && <label><input type="radio" value="REVIEW" defaultChecked={false} {...register('kind')}
         onClick={() => { if (!reviewMode) {
           setValue('taskId', '');
           setValue('activityTagId', tags.find(tag => tag.builtinCode === 'REVIEW')?.activityTagId ?? '');
         } }}
         disabled={!tags.some(tag => tag.category === 'TASK')} />
-        <span>复习<small>选择到期轮次，或按任务查找</small></span></label>}
-      <label><input type="radio" value="LIFE" defaultChecked={initialKind === 'LIFE'} {...register('kind')}
-        onClick={() => { if (kind !== 'LIFE') setValue('activityTagId', ''); }}
-        disabled={!tags.some(tag => tag.category === 'LIFE')} />
-        <span>活动标签<small>不关联任务，例如阅读或运动</small></span></label>
+        <span>复习</span></label>}
+      {tags.some(tag => tag.category === 'LIFE') && <label><input type="radio" value="LIFE" defaultChecked={initialKind === 'LIFE'} {...register('kind')}
+        onClick={() => { if (kind !== 'LIFE') setValue('activityTagId', ''); }} />
+        <span>活动标签</span></label>}
     </fieldset>
     <div className="plan-item-fields">
       {(taskMode || reviewMode) && <label>{reviewMode ? '按任务查找复习' : '任务'}
@@ -84,7 +81,7 @@ export function PlanItemFields({ date, freeSlot, tags, zone, taskDetail }: {
           {reviewOptions.map(option => <NativeSelectOption key={option.id} value={option.id}>{option.label}</NativeSelectOption>)}
         </NativeSelect>
       </label>}
-      <TagField tags={availableTags} value={freeSlot?.activityTag?.activityTagId} />
+      {!reviewMode && <TagField tags={availableTags} value={freeSlot?.activityTag?.activityTagId} />}
     </div>
     {taskMode && scope && <div className="text-sm">
       <p className="font-medium">工作范围与开工条件</p>
@@ -105,8 +102,7 @@ export function PlanItemFields({ date, freeSlot, tags, zone, taskDetail }: {
     {reviewMode && selectedTaskId && taskDetail.isError && <p role="alert">无法读取复习轮次。
       <button type="button" className="day-link" onClick={() => void taskDetail.refetch()}>重新读取轮次</button></p>}
     <div className="plan-item-fields">
-      <RangeFields start={freeSlot ? formatLocal(freeSlot.startAt, zone) : undefined}
-        end={freeSlot ? formatLocal(freeSlot.endAt, zone) : undefined} />
+      <RangeFields businessDate={date} />
     </div>
   </>;
 }

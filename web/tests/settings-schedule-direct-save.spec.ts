@@ -205,22 +205,38 @@ test('单日例外首次创建后续写同一例外，删除后恢复基础模�
     },
   })
   await page.goto(new URL(`/day/${businessDate}`, origin).href)
-  await page.getByRole('button', { name: '调整当日作息' }).click()
+  const trigger = page.getByRole('button', { name: '调整当日作息' })
   const editor = page.getByRole('dialog', { name: '调整当日作息' })
-  await editor.getByRole('combobox', { name: '例外时段 1 活动标签' }).selectOption('2')
+  const tag = editor.getByRole('combobox', { name: '时段 1 活动标签' })
+  await trigger.click()
+  await tag.selectOption('2')
+  await editor.getByRole('button', { name: '取消' }).click()
+  await expect(trigger).toBeFocused()
+  expect(writes).toEqual([])
+
+  await trigger.click()
+  await tag.selectOption('2')
+  await editor.getByRole('button', { name: '保存', exact: true }).click()
   try {
     await expect.poll(() => writes.length).toBe(1)
-    await editor.getByRole('checkbox', { name: '固定占用' }).check()
-    await expect(editor.getByRole('button', { name: '放弃未保存改动' })).toBeDisabled()
+    await expect(editor.getByRole('checkbox', { name: '固定占用' })).toBeDisabled()
+    await expect(editor.getByRole('button', { name: '取消' })).toBeDisabled()
   } finally {
     post.resolve()
   }
-  await expect(editor.getByText('已保存', { exact: true })).toBeVisible()
+  await expect(editor).toBeHidden()
+  await expect(trigger).toBeFocused()
+  await trigger.click()
+  await expect(tag).toHaveValue('2')
+  await editor.getByRole('checkbox', { name: '固定占用' }).check()
+  await editor.getByRole('button', { name: '保存', exact: true }).click()
+  await expect(editor).toBeHidden()
   await expect.poll(() => writes).toEqual([
     { method: 'POST', body: { businessDate, slots: [{ start: null, end: null, activityTagId: '2', fixedOccupied: false }] } },
     { method: 'PUT', body: { slots: [{ start: null, end: null, activityTagId: '2', fixedOccupied: true }] } },
   ])
-  await editor.getByRole('button', { name: '删除作息例外' }).click()
+  await trigger.click()
+  await editor.getByRole('button', { name: '恢复默认模板' }).click()
   await page.getByRole('button', { name: '确认删除' }).click()
   await expect.poll(() => writes.at(-1)).toEqual({ method: 'DELETE', body: null })
   await expect(page.getByRole('dialog')).toHaveCount(0)

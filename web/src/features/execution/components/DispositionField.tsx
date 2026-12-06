@@ -40,7 +40,7 @@ export function DispositionField({ value, disabled, run, command }: {
               const next = event.currentTarget.value as Edit['kind'];
               setEdit({ kind: next, date: next === 'DEFER' ? date : '' });
             }}>
-            <option value="">未填写</option>
+            <option value="">请选择</option>
             {(Object.keys(labels) as DispositionVO['kind'][]).map(entry => <option key={entry} value={entry}>{labels[entry]}</option>)}
           </select>
           <ChevronDown size={14} aria-hidden />

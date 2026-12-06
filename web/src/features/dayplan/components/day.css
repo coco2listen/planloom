@@ -1,4 +1,4 @@
-.day-page { max-width: 1600px; margin-inline: auto; display: grid; gap: 16px; }
+.day-page { max-width: 1600px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .day-caption, .day-summary { font-size: 13px; }
 .day-summary { min-height: 20px; }
 .day-row, .day-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -59,7 +59,8 @@
 .plan-item-choices label { display: flex; align-items: center; }
 .plan-item-choices label small { display: block; color: var(--color-muted-foreground); }
 .day-history-entry + .day-history-entry, .day-detail-section + .day-detail-section { border-top: 1px solid var(--color-divider); padding-top: 12px; margin-top: 12px; }
-.day-link { color: var(--color-primary); }
+.day-link { color: var(--color-primary); display: inline-flex; align-items: center; min-block-size: 28px; padding: 2px 6px; border-radius: 6px; }
+.day-task-link { display: inline-flex; align-items: center; min-block-size: 28px; }
 .day-inline-error { color: var(--color-destructive); }
 [data-tone=meal] { --day-tone: var(--color-label-meal); --day-accent: var(--color-label-meal-accent); }
 [data-tone=exercise] { --day-tone: var(--color-label-exercise); --day-accent: var(--color-label-exercise-accent); }
@@ -249,11 +250,13 @@ body:has(.day-plan-page) { background: var(--color-background); }
   border-color: transparent;
 }
 .day-status-options {
-  z-index: 5;
+  z-index: 60;
+  min-inline-size: 132px;
   padding: 4px;
-  background: var(--color-card);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
+  background: #ffffff;
+  border: 1px solid #dfd9cf;
+  border-radius: 10px;
+  box-shadow: 0 10px 24px -6px rgb(31 33 36 / 18%), 0 2px 6px -2px rgb(31 33 36 / 8%);
 }
 .day-status-options .day-item-status { display: flex; padding: 5px 8px; border-radius: var(--radius-sm); outline: none; cursor: pointer; }
 .day-status-options [data-highlighted] { background: var(--color-secondary); }
@@ -271,10 +274,10 @@ body:has(.day-plan-page) { background: var(--color-background); }
 .day-future-notice svg { flex: none; margin-top: 3px; }
 .day-actual-summary {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  min-height: 74px;
-  background: var(--color-secondary);
-  border-radius: var(--radius-md);
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 60px;
+  background: #f5f2eb;
+  border-radius: 10px;
   padding: 10px 12px;
 }
 .day-actual-summary > div + div { border-inline-start: 1px solid var(--color-divider); padding-inline-start: 12px; }

@@ -1,10 +1,11 @@
 import { useBlocker } from '@tanstack/react-router';
-import { CircleX, X } from 'lucide-react';
+import { CircleX } from 'lucide-react';
 import { localPointForInstant } from '../../../lib/business-time';
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { FormProvider, useForm, useFormContext, useWatch } from 'react-hook-form';
+import { FormProvider, useController, useForm, useFormContext, useWatch } from 'react-hook-form';
 import { ZodError } from 'zod';
 import { Dialog } from '../../../components/common/Dialog';
+import { ChineseBusinessTimeInput } from '../../../components/common/ChineseBusinessTimeInput';
 import { DesignAlert } from '../../../components/common/DesignFeedback';
 import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select';
 import type { LocalDateTimeDTO, TimeRange } from '../../../types/business-time';
@@ -76,12 +77,13 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const taskDetail = useTaskDetail(taskId ?? '', readTaskScope);
   const taskScopeReady = readTaskScope && taskDetail.isSuccess && !taskDetail.isFetching;
   const cancelButton = useRef<HTMLButtonElement>(null);
+  const firstTimeInput = useRef<HTMLFieldSetElement>(null);
   const busy = useRef(false);
   const resolvedEdits = useRef(false);
   const [saving, setSaving] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const openDialogsAtCancel = useRef<Set<Element> | null>(null);
-  const [dirty, setDirty] = useState(false);
+  const dirty = Object.keys(form.formState.dirtyFields).some(name => name !== 'kind');
   const [discard, setDiscard] = useState(false);
   const navigation = useBlocker({
     shouldBlockFn: ({ current, next }) => !busy.current && !resolvedEdits.current && current.pathname !== next.pathname,
@@ -179,15 +181,13 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
       action.restoreFocus();
       return false;
     }}
-    initialFocus={action.confirmationNote ? () => cancelButton.current : undefined}>
+    initialFocus={() => action.confirmationNote ? cancelButton.current
+      : firstTimeInput.current?.querySelector<HTMLInputElement>('input[data-edit-field="start"], input[data-edit-field="end"]') ?? null}>
     <FormProvider {...form}>
     <form className="day-dialog-form" data-variant={action.variant} data-correction-range={rangeError || undefined}
       data-draft-decision={action.confirmationNote != null || undefined} data-segment-overlap={segmentOverlap || undefined} onSubmit={form.handleSubmit(submit)}
-      onChange={() => {
-        setDirty(true);
-        setDiscard(false);
-      }}>
-      <fieldset className="contents" disabled={saving}>
+      onChange={() => setDiscard(false)}>
+      <fieldset ref={firstTimeInput} className="contents" disabled={saving}>
         {action.planItemContent ? action.planItemContent(taskDetail) : action.content}
       </fieldset>
       {discard && <div role="status" className="day-alert">有尚未保存的修改。再次取消将丢弃本次输入。</div>}
@@ -231,9 +231,6 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
           </button>
 
       </footer>
-      {(action.confirmationNote || temporalEditor) && <button type="button" className={temporalEditor ? 'day-temporal-close' : 'draft-decision-close'}
-        aria-label={temporalEditor ? '关闭' : '关闭确认'} onClick={cancel}
-        disabled={saving}><X aria-hidden size={16} /></button>}
     </form>
     </FormProvider>
   </Dialog>
@@ -270,23 +267,20 @@ export function DayInput({ label, displayLabel = label, name, ...props }: Omit<C
   return <label>{displayLabel}<input {...props} data-edit-field={name} aria-label={label} aria-invalid={!!formState.errors[name]} {...register(name)} /></label>;
 }
 
-export function TemporalInput({ name, label, defaultValue, required }: {
+export function TemporalInput({ name, label, required, businessDate, latestDate }: {
   name: 'start' | 'end';
   label: string;
-  defaultValue?: string;
   required?: boolean;
+  businessDate: string;
+  latestDate?: string;
 }) {
-  const { control, register, formState } = useFormContext<DayFields>();
-  const value = useWatch({ control, name, defaultValue });
-  const [date, time] = value?.split('T') ?? [];
-  const [, month, day] = date?.split('-').map(Number) ?? [];
-  return <label>{label}
-    <span className="day-local-time">
-      <input type="datetime-local" data-edit-field={name} required={required} defaultValue={defaultValue} aria-label={label + '时刻'}
-        aria-invalid={!!formState.errors[name]} {...register(name)} />
-      {date && time && <span aria-hidden>{month}月{day}日 {time}</span>}
-    </span>
-  </label>;
+  const { field, fieldState } = useController<DayFields>({ name, defaultValue: '' });
+  return <div className="field flex flex-col gap-1.5">
+    <span className="text-sm font-medium">{label}</span>
+    <ChineseBusinessTimeInput name={name} inputRef={field.ref} label={label}
+      businessDate={businessDate} latestDate={latestDate} value={field.value} required={required}
+      invalid={fieldState.invalid} showQuickPicks onChange={field.onChange} />
+  </div>;
 }
 
 export function DayTextarea({ label, name, ...props }: Omit<ComponentProps<'textarea'>, 'name'> & {
@@ -297,10 +291,10 @@ export function DayTextarea({ label, name, ...props }: Omit<ComponentProps<'text
   return <label>{label}<textarea {...props} data-edit-field={name} aria-label={label} aria-invalid={!!formState.errors[name]} {...register(name)} /></label>;
 }
 
-export function RangeFields({ start, end, required = true }: { start?: string; end?: string; required?: boolean }) {
+export function RangeFields({ required = true, businessDate }: { required?: boolean; businessDate: string }) {
   return <>
-    <DayInput label="开始时刻" name="start" type="datetime-local" required={required} defaultValue={start} />
-    <DayInput label="结束时刻" name="end" type="datetime-local" required={required} defaultValue={end} />
+    <TemporalInput label="开始" name="start" required={required} businessDate={businessDate} />
+    <TemporalInput label="结束" name="end" required={required} businessDate={businessDate} />
   </>;
 }
 

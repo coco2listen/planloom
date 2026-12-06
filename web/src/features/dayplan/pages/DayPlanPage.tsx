@@ -1,10 +1,9 @@
 import { DayNotesSection } from '../../dayreview/components/DayNotesSection';
-import { DeletionNoticeContext } from '../../../components/common/DesignFeedback';
 import { useServiceUnavailable } from '../../../app/service-health';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
-import { Calendar, Circle, Clock3, Hourglass, PanelRightClose, PanelRightOpen, Pause, Play, TimerOff, TriangleAlert, X } from 'lucide-react';
-import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Calendar, Hourglass, Lock, PanelRightClose, PanelRightOpen, Pause, Play, TimerOff, TriangleAlert, X } from 'lucide-react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { TimeRange } from '../../../types/business-time';
 import { ignoreTriggerPointerOutside } from '../../../components/common/keep-trigger-pointer';
 import { Button } from '../../../components/ui/button';
@@ -13,8 +12,8 @@ import * as api from '../api/dayplan';
 import { createPlanItemSchema, updatePlanItemSchema } from '../api/validation';
 import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetails';
 import type { CreatePlanItemDTO, DayPlanItemVO, FreeSlotVO, UpdatePlanItemDTO } from '../types/dayplan';
-import type { ExecutionSegmentVO, UnplannedActivityVO } from '../../execution/types/execution';
-import { createUnplannedForm, ExecutionDetails, ScheduleActivityDetails, stopTimerAction, TimerButtons } from '../../execution/components/ExecutionDetails';
+import type { ExecutionSegmentVO } from '../../execution/types/execution';
+import { ExecutionDetails, ScheduleActivityDetails, stopTimerAction, TimerButtons } from '../../execution/components/ExecutionDetails';
 import { DayDialog, errorMessage, RangeFields, readRange, type DayFields } from '../components/DayDialog';
 import { ExceptionEditor } from '../components/ExceptionEditor';
 import { BreakTimer } from '../components/BreakTimer';
@@ -34,7 +33,7 @@ declare module '@tanstack/react-router' {
   }
 }
 
-type Selection = { kind: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY' | 'SCHEDULE_ACTIVITY'; id: string };
+type Selection = { kind: 'PLAN_ITEM' | 'SCHEDULE_ACTIVITY'; id: string };
 type DayDrawer = 'timeline' | 'details';
 type PlanView = { itemId: string; scroll: number; neighborIds?: string[] };
 type PlanItemWrite = { itemId: string; body: UpdatePlanItemDTO } | { itemId?: undefined; body: CreatePlanItemDTO };
@@ -89,14 +88,6 @@ function useViewportAtLeast(width: number) {
   return matches;
 }
 
-function activityTime(activity: UnplannedActivityVO, zone: string) {
-  const ended = activity.segments.filter(segment => segment.endedAt && !segment.voidSource);
-  const single = ended.length === 1 ? ended[0] : undefined;
-  return single?.endedAt
-    ? displayRange({ startAt: single.startedAt, endAt: single.endedAt }, zone)
-    : ended.length ? `${ended.length} 个时段` : '—';
-}
-
 function elapsedSeconds(segments: ExecutionSegmentVO[], now: number) {
   const valid = segments.filter(segment => !segment.voided);
   if (!valid.length) return null;
@@ -105,23 +96,50 @@ function elapsedSeconds(segments: ExecutionSegmentVO[], now: number) {
   return Math.floor(milliseconds / 1000);
 }
 
-function LiveReading({ seconds, running, paused, notStarted, timeUsed, timePassed }: {
+function LiveReading({ seconds, running, paused, timeUsed, timePassed, completed, isScheduleRunning }: {
   seconds: number | null;
   running?: boolean;
   paused?: boolean;
   notStarted?: boolean;
   timeUsed?: boolean;
   timePassed?: boolean;
+  completed?: boolean;
+  isScheduleRunning?: boolean;
 }) {
   const remainder = seconds != null && seconds >= 60 ? seconds % 60 : 0;
+  const elapsedNode = seconds != null ? (
+    <span className="day-meta-chip" title={`已用 ${displayDuration(seconds)}${remainder ? ` ${remainder} 秒` : ''}`}>
+      {displayDuration(seconds)}{!!remainder && ' ' + remainder + ' 秒'}
+    </span>
+  ) : null;
+  const stateNode = running ? (
+    <span
+      className="day-meta-icon day-meta-running"
+      role="img"
+      aria-label={isScheduleRunning ? '计时中 · 计入计划外投入' : '计时中'}
+      title={isScheduleRunning ? '计时中 · 计入计划外投入' : '计时中'}
+    >
+      <Play aria-hidden size={14} />
+    </span>
+  ) : !completed && timePassed ? (
+    <span className="day-meta-icon day-meta-warn" role="img" aria-label="计划时段已过" title="计划时段已过">
+      <TimerOff aria-hidden size={14} />
+    </span>
+  ) : paused ? (
+    <span className="day-meta-icon" role="img" aria-label="已暂停" title="已暂停">
+      <Pause aria-hidden size={14} />
+    </span>
+  ) : null;
+  const extraNode = !completed && timeUsed ? (
+    <span className="day-meta-icon" role="img" aria-label="本项时长已用完" title="本项时长已用完">
+      <Hourglass aria-hidden size={14} />
+    </span>
+  ) : null;
+
   return <div className="day-live-reading">
-    <span>{seconds == null ? '未记录耗时' : '已用 ' + displayDuration(seconds)}
-      {!!remainder && ' ' + remainder + ' 秒'}</span>
-    {running && <span><Play aria-hidden />计时中</span>}
-    {paused && <span><Pause aria-hidden />已暂停</span>}
-    {notStarted && <span><Circle aria-hidden />未开始</span>}
-    {timePassed && <span><TimerOff aria-hidden />计划时段已过</span>}
-    {timeUsed && <span><Hourglass aria-hidden />本项时长已用完</span>}
+    <span className="day-meta-slot day-meta-slot-elapsed" data-empty={!elapsedNode || undefined}>{elapsedNode}</span>
+    <span className="day-meta-slot day-meta-slot-state" data-empty={!stateNode || undefined}>{stateNode}</span>
+    <span className="day-meta-slot day-meta-slot-extra" data-empty={!extraNode || undefined}>{extraNode}</span>
   </div>;
 }
 
@@ -141,8 +159,6 @@ export function DayPlanPage({ date }: { date: string }) {
   const drawerContent = useRef<HTMLDivElement>(null);
   const inlineDetailBody = useRef<HTMLDivElement>(null);
   const inlineDetailScroll = useRef<{ body: Element; top: number } | null>(null);
-  const announceDeletion = useContext(DeletionNoticeContext);
-  const activityHeading = useRef<HTMLHeadingElement>(null);
   const { plan, tags, refresh } = useDay(date);
   const timerDate = plan.data?.runningTimer?.businessDate ?? date;
   const timerOrigin = api.useGetDayPlan(timerDate, { enabled: timerDate !== date });
@@ -222,7 +238,7 @@ export function DayPlanPage({ date }: { date: string }) {
       : <p role="status">正在读取日计划…</p>}
   </main>;
 
-  const { day, items, formalPlan, runningTimer, scheduleTrack, freeSlots, unplannedActivities, scheduleActivities } = data;
+  const { day, items, formalPlan, runningTimer, scheduleTrack, freeSlots, scheduleActivities } = data;
   const zone = day.zoneId;
   const now = Date.parse(data.businessNow ?? day.startAt);
   const timerZone = timerDate === date ? zone : timerOrigin.data?.day.zoneId;
@@ -236,8 +252,6 @@ export function DayPlanPage({ date }: { date: string }) {
     ? items.find((item) => item.planItemId === selection.id)
       ?? (selection.id === returnView?.itemId ? nearbyItem : undefined) ?? items[0]
     : selection ? undefined : items[0];
-  const selectedActivity = selection?.kind === 'UNPLANNED_ACTIVITY'
-    ? unplannedActivities.find((activity) => activity.unplannedActivityId === selection.id) : undefined;
   const timeline = dayTimelineEntries(items, scheduleTrack, freeSlots, scheduleActivities);
   const selectedScheduleId = selection?.kind === 'SCHEDULE_ACTIVITY' ? selection.id : undefined;
   const selectedSchedule = timeline.find((entry): entry is ScheduleEntry => entry.kind === 'fixed' && isScheduleCard(entry)
@@ -291,6 +305,7 @@ export function DayPlanPage({ date }: { date: string }) {
   function planEdit(item?: DayPlanItemVO, freeSlot?: FreeSlotVO) {
     if (!formalPlan || planCommandsDisabled) return;
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const initialRange = item?.timeRange ?? freeSlot;
     const neighbors = item ? neighboringItemIds(items, item) : [];
     let savedItemId: string | undefined;
     let committed = false;
@@ -323,12 +338,14 @@ export function DayPlanPage({ date }: { date: string }) {
 
     openForm({
       title: item ? '修改计划时段' : '新增计划项', submitLabel: item ? '保存' : '新增',
-      content: item
-        ? <RangeFields start={formatLocal(item.timeRange.startAt, zone)} end={formatLocal(item.timeRange.endAt, zone)} />
-        : undefined,
-      defaultValues: item ? undefined : { kind: planTags.some(tag => tag.category === 'TASK') ? 'TASK' : 'LIFE' },
+      content: item ? <RangeFields businessDate={date} /> : undefined,
+      defaultValues: {
+        kind: item ? undefined : planTags.some(tag => tag.category === 'TASK') ? 'TASK' : 'LIFE',
+        start: initialRange ? formatLocal(initialRange.startAt, zone) : '',
+        end: initialRange ? formatLocal(initialRange.endAt, zone) : '',
+      },
       planItemContent: item ? undefined : taskDetail =>
-        <PlanItemFields date={date} freeSlot={freeSlot} tags={planTags} zone={zone} taskDetail={taskDetail} />,
+        <PlanItemFields date={date} freeSlot={freeSlot} tags={planTags} taskDetail={taskDetail} />,
       prepare,
       submit: (_, attempt) => send(attempt),
       afterSave: () => { committed = true; },
@@ -371,17 +388,15 @@ export function DayPlanPage({ date }: { date: string }) {
     });
   }
 
-  const hasUnplannedCreate = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
   const canAdjustSchedule = day.allowedActions.includes('ADJUST_SCHEDULE');
   const canAddPlanItem = day.allowedActions.includes('CREATE_PLAN_ITEM');
   const empty = !formalPlan || !items.length;
   const emptyLabel = day.relation === 'TODAY' ? '今天没有正式计划' : '此业务日期没有正式计划';
-  const showUnplanned = day.relation !== 'FUTURE';
   const selectedId = selectedItem?.planItemId;
   const createInSlot = canAddPlanItem && !planCommandsDisabled && planTags.length > 0
     ? (slot: FreeSlotVO) => planEdit(undefined, slot) : undefined;
   const hasTimeline = timeline.length > 0;
-  const detailTitle = selectedSchedule ? '作息活动详情' : selectedActivity ? '计划外活动详情' : '计划详情';
+  const detailTitle = selectedSchedule ? '作息活动详情' : '计划详情';
   const detail = selectedItem ? <ExecutionDetails key={selectedItem.planItemId} dayPlan
     item={selectedItem} tags={enabledTags} zone={zone} running={runningTimer}
     commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refresh}
@@ -401,18 +416,7 @@ export function DayPlanPage({ date }: { date: string }) {
     elapsed={elapsedSeconds(selectedSchedule.activity?.segments ?? [], now) ?? undefined}
     headingRef={detailHeading} close={inlineDetails ? undefined : closeDrawer}
     commandsDisabled={commandsDisabled} timerDisabled={timerCommandsDisabled} openForm={openForm} run={(action) => void run(action)} />
-    : selectedActivity && <ExecutionDetails key={selectedActivity.unplannedActivityId} dayPlan
-    activity={selectedActivity} tags={enabledTags} zone={zone} running={runningTimer} headingRef={detailHeading}
-    close={inlineDetails ? undefined : closeDrawer}
-    commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refresh}
-    reportActivityDeletion={announceDeletion} restoreActivityListFocus={() => {
-      if (drawer === 'details') {
-        drawerReturn.current = activityHeading.current;
-        closeDrawer();
-      } else {
-        activityHeading.current?.focus();
-      }
-    }} />;
+    : null;
 
   function movePlanSelection(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
@@ -449,14 +453,20 @@ export function DayPlanPage({ date }: { date: string }) {
           <TimerButtons placement="leading" date={date} dayRelation={day.relation} zone={zone} item={item} running={runningTimer} runningZone={timerZone}
             commandsDisabled={timerCommandsDisabled} openForm={openForm} run={(action) => void run(action)} />
           <button type="button" className="day-item-title" aria-pressed={selected} data-day-select
-            aria-haspopup={!inlineDetails ? 'dialog' : undefined} onClick={() => selectItem(item.planItemId)}>{item.title}</button>
+            aria-haspopup={!inlineDetails ? 'dialog' : undefined} onClick={() => selectItem(item.planItemId)}>
+            <span>{item.title}</span>
+            {isFixedPlanItem(item, scheduleTrack) && (
+              <span className="day-fixed-lock" role="img" aria-label="固定安排" title="固定安排"><Lock size={13} aria-hidden /></span>
+            )}
+          </button>
         </div>
-        {isFixedPlanItem(item, scheduleTrack) && <span className="day-plan-fixed">固定安排</span>}
+        <SchedulingConflicts conflicts={item.schedulingConflicts} zone={zone} />
+      </div>
+      <div className="day-plan-trailing-meta">
         <LiveReading seconds={seconds} running={!!activeTimer} paused={item.execution.timerPaused}
+          completed={item.execution.status === 'COMPLETED'}
           notStarted={!started && item.execution.status === 'NOT_STARTED'} timePassed={started && now >= Date.parse(item.timeRange.endAt)}
           timeUsed={seconds != null && seconds >= rangeSeconds} />
-        {item.execution.status === 'INCOMPLETE' && <span className="day-plan-status">本次未完成</span>}
-        <SchedulingConflicts conflicts={item.schedulingConflicts} zone={zone} />
       </div>
       <div className="day-plan-timing">
         <TimerButtons placement="trailing" date={date} dayRelation={day.relation} zone={zone} item={item}
@@ -479,7 +489,8 @@ export function DayPlanPage({ date }: { date: string }) {
     const seconds = elapsedSeconds(activity?.segments ?? [], now);
     const started = !!activity?.segments.length;
     return <article key={id} id={`schedule-item-${id}`} className="day-item day-formal-plan-item day-schedule-card"
-      data-schedule-item={id} data-selected={selected} data-tone={(tag.colorKey ?? tag.builtinCode)?.toLowerCase()}
+      data-schedule-item={id} data-selected={selected} data-running={Boolean(activeTimer) || undefined}
+      data-tone={(tag.colorKey ?? tag.builtinCode)?.toLowerCase()}
       onClick={event => {
         if (!(event.target instanceof Element) || event.target.closest('button, a, input, textarea, select, summary, .day-timer-control')) return;
         selectSchedule(id);
@@ -491,14 +502,24 @@ export function DayPlanPage({ date }: { date: string }) {
             runningZone={timerZone} commandsDisabled={timerCommandsDisabled} openForm={openForm} run={(action) => void run(action)} />
           <button type="button" className="day-item-title day-timeline-fixed-title" data-day-select aria-pressed={selected}
             aria-haspopup={!inlineDetails ? 'dialog' : undefined} onClick={event => selectSchedule(id, event.currentTarget)}>
-            {schedule.name}
+            <span>{schedule.name}</span>
+            {!previousSchedule && slot.fixedOccupation && (
+              <span className="day-fixed-lock" role="img" aria-label="固定占用" title="固定占用"><Lock size={13} aria-hidden /></span>
+            )}
           </button>
         </div>
-        {activity?.executionResult === 'INCOMPLETE' && <span className="day-plan-status">本次未完成</span>}
-        <span className="day-plan-fixed">{previousSchedule ? '原作息时段' : slot.fixedOccupation ? '固定占用' : '作息安排'}</span>
-        {slot.continuedFrom && <span className="day-plan-fixed">自前一天 {slot.continuedFrom}</span>}
-        {continuedUntil && <span className="day-plan-fixed">延续至次日 {continuedUntil}</span>}
+        {(previousSchedule || slot.continuedFrom || continuedUntil) && (
+          <div className="day-schedule-tags">
+            {previousSchedule && <span className="day-plan-fixed">原作息时段</span>}
+            {slot.continuedFrom && <span className="day-plan-fixed">自前一天 {slot.continuedFrom}</span>}
+            {continuedUntil && <span className="day-plan-fixed">延续至次日 {continuedUntil}</span>}
+          </div>
+        )}
+      </div>
+      <div className="day-plan-trailing-meta">
         {(!activity?.executionResult || started) && <LiveReading seconds={seconds} running={!!activeTimer}
+          isScheduleRunning={!!activeTimer}
+          completed={activity?.executionResult === 'COMPLETED'}
           paused={activity?.timerPaused} notStarted={!started && !activity?.executionResult}
           timePassed={started && now >= Date.parse(range.endAt)} timeUsed={seconds != null && seconds >= rangeSeconds} />}
       </div>
@@ -512,28 +533,49 @@ export function DayPlanPage({ date }: { date: string }) {
 
   function renderTimeline(withItems = false) {
     return <OrderedDayTimeline entries={timeline} zone={zone}
-      selectedId={selectedId} selectedScheduleId={selectedScheduleId} createInSlot={createInSlot}
+      selectedId={selectedId} selectedScheduleId={selectedScheduleId}
+      runningOwnerId={runningTimer?.ownerId}
+      createInSlot={createInSlot}
       select={selectItem} selectSchedule={selectSchedule} renderItem={withItems ? renderPlanItem : undefined}
       renderSchedule={withItems ? renderScheduleCard : undefined}
       onKeyDown={withItems ? movePlanSelection : undefined} />;
   }
 
   const drawerView = drawer ?? lastDrawer.current;
+  const sameDayRunning = runningTimer && (!runningOwnerDate || runningOwnerDate === date) ? runningTimer : undefined;
+  const activeEntry = timeline.find((entry) => Date.parse(entry.range.startAt) <= now && now < Date.parse(entry.range.endAt));
+  const currentStageName = sameDayRunning?.ownerName
+    ?? (activeEntry?.kind === 'task' ? activeEntry.item.title
+      : activeEntry?.kind === 'fixed' ? activeEntry.slot.activityTag.name
+      : activeEntry?.kind === 'free' ? '当前空闲时段' : undefined);
+  const currentStageRange = activeEntry ? displayRange(activeEntry.range, zone) : undefined;
+  const sameDayRunningSeconds = sameDayRunning
+    ? Math.max(0, Math.floor((now - Date.parse(sameDayRunning.startedAt)) / 1000)) : null;
 
   return <main className="day-page day-formal-page page-frame">
-    <DateBar day={day} headingRef={heading} controls={<BreakTimer date={date} disabled={timerCommandsDisabled} openForm={openForm} />}
-      planActions={{
-        schedule: canAdjustSchedule ? { disabled: commandsDisabled, onClick: () => setAdjustSchedule(current => ({
-          id: current && current.phase !== 'saved' ? current.id : crypto.randomUUID(), phase: 'open',
-        })) } : undefined,
-        review: day.relation !== 'FUTURE',
-        create: formalPlan ? (canAddPlanItem ? {
-          label: '新增计划项', disabled: planCommandsDisabled || !planTags.length, onClick: () => planEdit(),
-        } : undefined) : day.relation !== 'PAST' ? {
-          label: '创建正式计划', disabled: planCommandsDisabled,
-          onClick: () => run({ title: '创建正式计划', submitLabel: '创建', submit: () => api.createDayPlan(date) }),
-        } : undefined,
-      }} />
+    <DayNotesSection businessDate={date} future={day.relation === 'FUTURE'} displayMode="compact-strip"
+      renderHeader={(_, notesAction) => (
+        <BreakTimer date={date} zone={zone} disabled={timerCommandsDisabled} openForm={openForm} renderAction={breakAction =>
+          <DateBar day={day} headingRef={heading} planActions={{
+            schedule: canAdjustSchedule ? { disabled: commandsDisabled, onClick: () => setAdjustSchedule(current => ({
+              id: current && current.phase !== 'saved' ? current.id : crypto.randomUUID(), phase: 'open',
+            })) } : undefined,
+            review: day.relation !== 'FUTURE',
+            notes: { ...notesAction, disabled: notesAction.disabled || commandsDisabled },
+            breakAction,
+            timeline: !inlineTimeline && hasTimeline ? {
+              expanded: drawer === 'timeline',
+              triggerRef: timelineTrigger,
+              onClick: () => showDrawer('timeline'),
+            } : undefined,
+            create: formalPlan ? (canAddPlanItem ? {
+              label: '新增计划项', opensDialog: true, disabled: planCommandsDisabled || !planTags.length, onClick: () => planEdit(),
+            } : undefined) : day.relation !== 'PAST' ? {
+              label: '创建正式计划', opensDialog: false, disabled: planCommandsDisabled,
+              onClick: () => run({ title: '创建正式计划', submitLabel: '创建', submit: () => api.createDayPlan(date) }),
+            } : undefined,
+          }} />} />
+      )} />
     <ConnectionReadStatus time={plan.dataUpdatedAt} />
     {plan.error && <div className="day-alert" role="alert">{errorMessage(plan.error)} 当前显示上次读取的数据。
       <button type="button" onClick={() => void plan.refetch()}>重新读取</button></div>}
@@ -541,78 +583,65 @@ export function DayPlanPage({ date }: { date: string }) {
       <p className="day-alert"><TriangleAlert size={16} aria-hidden />作息未配置。</p>
       <Link to="/schedule" className="button-secondary">前往作息配置</Link>
     </div>}
-    <DayNotesSection businessDate={date} future={day.relation === 'FUTURE'} />
-    {runningTimer && runningOwnerDate && runningOwnerDate !== date && <section className="day-alert day-row" aria-label="未结束计时">
-      <span>「{runningTimer.ownerName}」仍在计时 · {runningTimer.businessDate} · {timerZone ? formatLocal(runningTimer.startedAt, timerZone).replace('T', ' ') : runningTimer.startedAt}</span>
-      <Link to="/day/$date" params={{ date: runningOwnerDate }} className="day-link">查看原业务日期</Link>
-      <button type="button" className="day-link" disabled={timerCommandsDisabled} onClick={() => void run(stopTimerAction(runningTimer))}>现在停止</button>
-      <button type="button" className="day-link" disabled={timerCommandsDisabled || timerReadPending}
-        onClick={() => void correctReminder(runningTimer.segmentId)}>修正结束时刻</button>
+    {runningTimer && runningOwnerDate && runningOwnerDate !== date && <section className="day-alert day-crossday-banner" aria-label="未结束计时">
+      <span className="day-crossday-text">「{runningTimer.ownerName}」仍在计时 · {runningTimer.businessDate} {timerZone ? formatLocal(runningTimer.startedAt, timerZone).slice(11) : ''}</span>
+      <div className="day-crossday-actions">
+        <Link to="/day/$date" params={{ date: runningOwnerDate }} className="button-secondary">查看原日期</Link>
+        <button type="button" className="button-secondary" disabled={timerCommandsDisabled} onClick={() => void run(stopTimerAction(runningTimer))}>现在停止</button>
+        <button type="button" className="button-secondary" disabled={timerCommandsDisabled || timerReadPending}
+          onClick={() => void correctReminder(runningTimer.segmentId)}>修正结束时刻</button>
+      </div>
     </section>}
+    {(sameDayRunning || currentStageName) && (
+      <section className="dc1-focus-bar" aria-label="当前进行中阶段">
+        <div className="dc1-focus-main">
+          <span className="dc1-focus-dot" data-running={Boolean(sameDayRunning) || undefined} aria-hidden="true" />
+          <div className="dc1-focus-copy">
+            <div className="dc1-focus-title-row">
+              <strong>{currentStageName}</strong>
+              {sameDayRunning && (
+                <span className="dc1-focus-badge">
+                  {sameDayRunning.ownerType === 'UNPLANNED_ACTIVITY' ? '计时中 · 计入计划外投入' : '计时中'}
+                </span>
+              )}
+              {!sameDayRunning && currentStageRange && (
+                <span className="dc1-focus-range">当前时段 {currentStageRange}</span>
+              )}
+            </div>
+            {sameDayRunning && sameDayRunningSeconds != null && (
+              <span className="dc1-focus-elapsed">已用 {displayDuration(sameDayRunningSeconds)}</span>
+            )}
+          </div>
+        </div>
+        <div className="dc1-focus-actions">
+          {sameDayRunning && (
+            <button type="button" className="button-secondary" disabled={timerCommandsDisabled}
+              onClick={() => void run(stopTimerAction(sameDayRunning, true))}>暂停计时</button>
+          )}
+          {sameDayRunning?.ownerType === 'PLAN_ITEM' && (
+            <button type="button" className="button-secondary" onClick={() => selectItem(sameDayRunning.ownerId)}>定位</button>
+          )}
+        </div>
+      </section>
+    )}
     {timerReadError && <div role="status" className="day-alert">{timerReadError}</div>}
     <div className="day-plan-grid" data-has-detail={inlineDetails && Boolean(detail)}
       data-details-collapsed={inlineDetails && Boolean(detail) && !detailsExpanded}>
       <div className="day-main">
         <section className="day-plan-list" aria-labelledby="day-plan-items-heading">
           <h2 id="day-plan-items-heading" className="sr-only" ref={planItemsHeading} tabIndex={-1}>计划项</h2>
-          {!inlineTimeline && (hasTimeline || (!inlineDetails && detail)) && <div className="day-view-actions">
-            {hasTimeline && <Button ref={timelineTrigger} variant="ghost" size="icon-sm" className="day-timeline-trigger" type="button"
-              aria-label="打开时间轴" title="时间轴" aria-haspopup="dialog" aria-expanded={drawer === 'timeline'}
-              onClick={() => showDrawer('timeline')}><Clock3 aria-hidden /></Button>}
-            {!inlineDetails && detail && drawer !== 'details' && <Button ref={detailsTrigger} variant="ghost" size="icon-sm" type="button"
-              aria-label="显示详情" title="显示详情" aria-haspopup="dialog" onClick={event => revealDetails(event.currentTarget)}>
-              <PanelRightOpen aria-hidden />
-            </Button>}
-          </div>}
+          {empty && (
+            <div className="day-empty-inline-guide" role="status">
+              <Calendar size={15} aria-hidden />
+              <span>{formalPlan ? '今日尚未安排正式计划项，可在下方空档点击「+ 安排」或顶栏新增。' : `${emptyLabel}，可先创建正式计划再排程。`}</span>
+            </div>
+          )}
           {inlineTimeline && hasTimeline && renderTimeline(true)}
           {!inlineTimeline && <div className="day-item-list" onKeyDown={movePlanSelection}>
             {timeline.map(entry => entry.kind === 'task' ? renderPlanItem(entry.item)
               : entry.kind === 'fixed' && isScheduleCard(entry) ? renderScheduleCard(entry) : null)}
           </div>}
-          {empty && <div className="day-empty">
-            <Calendar size={24} aria-hidden />
-            <p>{formalPlan ? '此业务日期没有计划项' : emptyLabel}</p>
-          </div>}
         </section>
-        {showUnplanned && <section className="day-plan-card day-unplanned-card" data-empty={!unplannedActivities.length}
-          aria-labelledby="day-unplanned-heading">
-          <header className="day-panel-title">
-            <h2 id="day-unplanned-heading" ref={activityHeading} tabIndex={-1}>计划外活动</h2>
-            {hasUnplannedCreate && <button type="button" className="button-secondary"
-              disabled={commandsDisabled || !enabledTags.length}
-              onClick={() => openForm(createUnplannedForm(date, enabledTags))}>记录计划外活动</button>}
-          </header>
-          {!unplannedActivities.length && <p>暂无计划外活动</p>}
-          <div className="day-item-list">{unplannedActivities.map((activity) => <article key={activity.unplannedActivityId}
-            className="day-item day-activity" data-selected={activity.unplannedActivityId === selectedActivity?.unplannedActivityId}
-            data-tone={(activity.activityTag.colorKey ?? activity.activityTag.builtinCode)?.toLowerCase()}>
-            <div className="day-activity-time">{activityTime(activity, zone)}</div>
-            <div>
-              <div className="day-result-title">
-                <TimerButtons placement="leading" date={date} dayRelation={day.relation} zone={zone} activity={activity} running={runningTimer} runningZone={timerZone}
-                  commandsDisabled={timerCommandsDisabled} openForm={openForm} run={(action) => void run(action)} />
-                <button type="button" className={activity.voided ? 'day-item-title day-voided' : 'day-item-title'}
-                aria-pressed={activity.unplannedActivityId === selectedActivity?.unplannedActivityId}
-                aria-haspopup={!inlineDetails ? 'dialog' : undefined}
-                onClick={event => {
-                  setSelection({ kind: 'UNPLANNED_ACTIVITY', id: activity.unplannedActivityId });
-                  revealDetails(event.currentTarget);
-                }}>{activity.name}</button>
-              </div>
-              {activity.executionResult === 'INCOMPLETE' && !activity.voided && <span className="day-plan-status">本次未完成</span>}
-              <small>{activity.activityTag.name} · {activity.task ? '关联任务：' + activity.task.name : '未关联任务'}</small>
-            </div>
-            <div className="day-activity-actual">
-              {activity.voided ? <span className="day-badge">已作废 · 不计入</span>
-                : <LiveReading seconds={elapsedSeconds(activity.segments, now)} paused={activity.timerPaused}
-                  running={runningTimer?.ownerType === 'UNPLANNED_ACTIVITY' && runningTimer.ownerId === activity.unplannedActivityId} />}
-            </div>
-            <div className="day-activity-action">
-              <TimerButtons placement="trailing" date={date} dayRelation={day.relation} zone={zone} activity={activity} running={runningTimer} runningZone={timerZone} commandsDisabled={timerCommandsDisabled}
-                openForm={openForm} run={(action) => void run(action)} />
-            </div>
-          </article>)}</div>
-        </section>}
       </div>
       {inlineDetails && detail && <aside className="day-sidebar day-plan-detail"
         aria-label={detailTitle}>
@@ -624,7 +653,14 @@ export function DayPlanPage({ date }: { date: string }) {
           }}>
           {detailsExpanded ? <PanelRightClose aria-hidden /> : <PanelRightOpen aria-hidden />}
         </Button>
-        <div id="day-plan-detail-content" ref={inlineDetailBody} className="day-plan-detail-body" hidden={!detailsExpanded}>{detail}</div>
+        <div
+          id="day-plan-detail-content"
+          ref={inlineDetailBody}
+          className="day-plan-detail-body"
+          data-collapsed={!detailsExpanded || undefined}
+          aria-hidden={!detailsExpanded || undefined}
+          inert={!detailsExpanded || undefined}
+        >{detail}</div>
       </aside>}
     </div>
     {!inlineTimeline && <Dialog open={drawer === 'timeline' || (!inlineDetails && drawer === 'details' && Boolean(detail) && (!restorePending.current || Boolean(returnItem)))}

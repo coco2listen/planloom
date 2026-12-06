@@ -26,6 +26,9 @@ export function Dialog({ title, close, children, open = true, onClosed, reading 
   const exiting = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
+    if (open && !trigger.current && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+      trigger.current = document.activeElement;
+    }
     const node = surface.current;
     if (open && node && node === exiting.current && !node.contains(document.activeElement)) {
       const target = initialFocus?.() ?? node;
@@ -39,7 +42,9 @@ export function Dialog({ title, close, children, open = true, onClosed, reading 
       overlayClassName={cn(design && 'ui-dialog-scrim', reading && 'reading-surface', overlayClassName)}
       onEscapeKeyDown={onEscapeKeyDown}
       onOpenAutoFocus={(event) => {
-        trigger.current = document.activeElement;
+        if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+          trigger.current = document.activeElement;
+        }
         const target = initialFocus?.();
         if (target) {
           event.preventDefault();
@@ -48,19 +53,20 @@ export function Dialog({ title, close, children, open = true, onClosed, reading 
       }}
       onCloseAutoFocus={(event) => {
         event.preventDefault();
-        if (restoreFocus?.() !== false && trigger.current instanceof HTMLElement && trigger.current.isConnected) {
+        const handled = restoreFocus?.();
+        if (handled !== false && trigger.current instanceof HTMLElement && trigger.current.isConnected) {
           trigger.current.focus({ preventScroll: true });
         }
         if (!open) onClosed?.();
       }}
       onInteractOutside={(event) => { if (!dismissOutside || busy) event.preventDefault(); }}>
       <div className={design ? 'ui-dialog-stack' : 'stack'}>
-        {design ? <header className="ui-dialog-header">
+        <header className={design ? 'ui-dialog-header' : 'flex items-center justify-between gap-3'}>
           <DialogTitle>{title}</DialogTitle>
           {showDesignClose && <Button type="button" variant="ghost" size="icon-sm" aria-label="关闭" disabled={busy} onClick={close}>
             <X size={16} aria-hidden="true" />
           </Button>}
-        </header> : <DialogTitle>{title}</DialogTitle>}
+        </header>
         {children}
       </div>
     </DialogContent>

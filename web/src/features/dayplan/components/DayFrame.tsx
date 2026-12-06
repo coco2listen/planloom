@@ -2,11 +2,11 @@ import { displayRange, displayTime, displayWeekday } from '../../../lib/business
 import { TZDate } from '@date-fns/tz';
 import { addMonths, format, formatISO, isSameMonth } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CornerUpLeft, CornerUpRight, Info, Plus } from 'lucide-react';
+import { CalendarDays, Coffee, ChevronDown, ChevronLeft, ChevronRight, Clock3, CornerUpLeft, CornerUpRight, Info, Plus, X } from 'lucide-react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { DropdownMenu } from 'radix-ui';
 import { z } from 'zod';
-import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import type { TimeRange } from '../../../types/business-time';
 import type { BusinessDayVO, FreeSlotVO, ScheduleTrackSegmentVO } from '../types/dayplan';
 import { useGetBusinessDaySettings } from '../../settings/api/settings';
@@ -14,7 +14,7 @@ import { ignoreTriggerPointerOutside } from '../../../components/common/keep-tri
 import { Button } from '../../../components/ui/button';
 import { Calendar } from '../../../components/ui/calendar';
 import { Input } from '../../../components/ui/input';
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { DaySidebar } from './DaySidebar';
 import '../../../components/common/list-filters.css';
 import './day.css';
@@ -32,8 +32,23 @@ type PlanActionButton = { disabled?: boolean; onClick: () => void };
 type PlanActions = {
   schedule?: PlanActionButton;
   review?: boolean;
-  create?: PlanActionButton & { label: string };
+  notes?: PlanActionButton;
+  breakAction?: PlanActionButton & { label: string; active: boolean };
+  timeline?: PlanActionButton & { expanded?: boolean; triggerRef?: Ref<HTMLButtonElement> };
+  create?: PlanActionButton & { label: string; opensDialog?: boolean };
 };
+
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(() => (typeof window !== 'undefined' ? window.matchMedia(query).matches : true));
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setMatches(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, [query]);
+  return matches;
+}
 
 export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls, view = 'plan', headingRef, planActions }: {
   day: BusinessDayVO;
@@ -51,22 +66,28 @@ export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls,
   const to = view === 'review' ? '/day/$date/review' : '/day/$date';
   const businessSettings = useGetBusinessDaySettings();
   const today = day.relation === 'TODAY' ? date : businessSettings.data?.data.data.currentBusinessDay.businessDate;
+  const isUltraNarrow = useMediaQuery('(max-width: 359px)');
   function go(next: string) {
     if (next !== date) void navigate({ to, params: { date: next } });
   }
   const [year, month, number] = date.split('-');
   const weekday = displayWeekday(date);
-  const dateLabel = `${year}年${Number(month)}月${Number(number)}日`;
+  const fullDateLabel = `${year}年${Number(month)}月${Number(number)}日`;
+  const compactDateLabel = `${Number(month)}月${Number(number)}日`;
+  const compactWeekday = weekday.replace('星期', '周');
   return <header className="day-plan-header">
     <div className="day-plan-header-row">
-      <h1 ref={headingRef} tabIndex={-1} className="sr-only">{Number(number)}日 {weekday}</h1>
+      <h1 ref={headingRef} tabIndex={-1} className="sr-only">{fullDateLabel} {weekday} · {view === 'review' ? '每日复盘' : '日计划'}</h1>
       <div className="day-plan-date-nav" role="group" aria-label="日期导航">
         <div className="day-plan-picker-nav">
           <Button type="button" variant="outline" size="icon-sm" aria-label="前一天" onClick={() => go(shiftDate(date, -1))}>
             <ChevronLeft aria-hidden size={16} />
           </Button>
-          <PlanDatePicker date={date} today={today} latest={view === 'review' ? today : undefined} onChange={go}>
-            <time dateTime={date}><strong>{dateLabel}</strong><span>{weekday}</span></time>
+          <PlanDatePicker date={date} today={today} latest={view === 'review' ? today : undefined} onChange={go} fullAriaLabel={`${fullDateLabel} ${weekday}`}>
+            <time dateTime={date}>
+              <strong>{isUltraNarrow ? compactDateLabel : fullDateLabel}</strong>
+              <span>{isUltraNarrow ? compactWeekday : weekday}</span>
+            </time>
           </PlanDatePicker>
           <Button type="button" variant="outline" size="icon-sm" aria-label="后一天"
             disabled={view === 'review' && day.relation === 'TODAY'} onClick={() => go(shiftDate(date, 1))}>
@@ -76,7 +97,7 @@ export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls,
         <Button type="button" variant="outline" size="sm" aria-current={day.relation === 'TODAY' ? 'date' : undefined}
           disabled={!today} onClick={() => { if (today) go(today); }}>今天</Button>
       </div>
-      {planActions ? <PlanHeaderActions date={date} controls={controls} {...planActions} />
+      {planActions ? <PlanHeaderActions date={date} {...planActions} />
         : <div className="day-actions day-header-controls">{controls}</div>}
     </div>
     {(badge || badgesAfter || summary) && <div className="day-actions day-header-summary">
@@ -87,11 +108,12 @@ export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls,
   </header>;
 }
 
-function PlanDatePicker({ date, today, latest, onChange, children }: {
+function PlanDatePicker({ date, today, latest, onChange, fullAriaLabel, children }: {
   date: string;
   today?: string;
   latest?: string;
   onChange: (date: string) => void;
+  fullAriaLabel: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -110,22 +132,32 @@ function PlanDatePicker({ date, today, latest, onChange, children }: {
     onChange(next);
   }
 
-  return <Dialog open={open} onOpenChange={next => {
+  return <Popover open={open} onOpenChange={next => {
     if (next) {
       setMonth(selected);
       setTypedDate('');
     }
     setOpen(next);
   }}>
-    <DialogTrigger asChild>
-      <Button ref={trigger} type="button" variant="outline" size="sm" aria-label="打开日期选择器" aria-description={`当前日期 ${date}`} className="day-plan-date-trigger">
+    <PopoverTrigger asChild>
+      <Button ref={trigger} type="button" variant="outline" size="sm" aria-label={`打开日期选择器（当前 ${fullAriaLabel}）`}
+        aria-haspopup="dialog" aria-expanded={open} className="day-plan-date-trigger">
         <CalendarDays aria-hidden size={14} />{children}
       </Button>
-    </DialogTrigger>
-    <DialogContent className="day-plan-calendar" overlayClassName="day-plan-calendar-overlay" showCloseButton={false} aria-describedby={undefined}
+    </PopoverTrigger>
+    <PopoverContent align="start" sideOffset={6} className="day-plan-calendar day-plan-calendar-popover"
+      role="dialog" aria-label="选择业务日期"
       onPointerDownOutside={ignoreTriggerPointerOutside(trigger)}
-      onOpenAutoFocus={event => event.preventDefault()}>
-      <DialogTitle className="sr-only">选择业务日期</DialogTitle>
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        trigger.current?.focus({ preventScroll: true });
+      }}>
+      <div className="flex items-center justify-between gap-2 pb-1">
+        <span className="text-xs font-medium text-[#4B5563]">选择业务日期</span>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="关闭日期选择器" onClick={() => setOpen(false)}>
+          <X aria-hidden size={15} />
+        </Button>
+      </div>
       <div className="day-plan-calendar-body">
         <Calendar mode="single" required selected={selected} onSelect={day => {
           if (day) choose(formatISO(day, { representation: 'date' }));
@@ -159,53 +191,16 @@ function PlanDatePicker({ date, today, latest, onChange, children }: {
             if (isAllowedDate(input)) choose(input);
           }} />
       </footer>
-    </DialogContent>
-  </Dialog>;
+    </PopoverContent>
+  </Popover>;
 }
 
-function PlanHeaderActions({ date, schedule, review, create, controls }: PlanActions & {
-  date: string;
-  controls?: ReactNode;
-}) {
-  const row = useRef<HTMLDivElement>(null);
-  const fullWidth = useRef<HTMLDivElement>(null);
+function PlanHeaderActions({ date, schedule, review, notes, breakAction, timeline, create }: PlanActions & { date: string }) {
+  const navigate = useNavigate();
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
   const more = useRef<HTMLButtonElement>(null);
   const selectedAction = useRef(false);
-  const restoreAction = useRef<string>(undefined);
-  const wasCondensed = useRef(true);
-  const [condensed, setCondensed] = useState(true);
 
-  useLayoutEffect(() => {
-    const controls = row.current;
-    const measurement = fullWidth.current;
-    if (!controls || !measurement) return;
-    const measure = () => {
-      const next = controls.getBoundingClientRect().width < measurement.getBoundingClientRect().width;
-      if (next === wasCondensed.current) return;
-      const active = document.activeElement;
-      const action = active instanceof HTMLElement && controls.contains(active) ? active.dataset.dayOverflowAction : undefined;
-      if (action || more.current?.getAttribute('aria-expanded') === 'true') restoreAction.current = action ?? 'more';
-      wasCondensed.current = next;
-      setCondensed(next);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(controls);
-    observer.observe(measurement);
-    return () => observer.disconnect();
-  }, []);
-
-  useLayoutEffect(() => {
-    const action = restoreAction.current;
-    if (!action) return;
-    restoreAction.current = undefined;
-    const target = more.current ?? row.current?.querySelector<HTMLElement>(`[data-day-overflow-action="${action}"]`)
-      ?? row.current?.querySelector<HTMLElement>('[data-day-overflow-action]');
-    target?.focus({ preventScroll: true });
-  }, [condensed]);
-
-  const hasMenu = Boolean(schedule);
-  const useMenu = condensed && hasMenu;
   function activate(trigger: HTMLButtonElement | null, click: () => void) {
     trigger?.focus({ preventScroll: true });
     click();
@@ -216,45 +211,72 @@ function PlanHeaderActions({ date, schedule, review, create, controls }: PlanAct
     activate(more.current, click);
   }
 
-  const actions = <div className="day-plan-header-actions" role="group" aria-label="当日操作" ref={row}>
-    {review && <Button asChild variant="outline" className="day-plan-action-priority">
-      <Link to="/day/$date/review" params={{ date }}>查看复盘</Link>
+  if (isDesktop) {
+    return <div className="day-plan-header-operations">
+      {breakAction && <Button type="button" variant="outline" size="sm" disabled={breakAction.disabled}
+        onClick={event => activate(event.currentTarget, breakAction.onClick)}
+        aria-description={breakAction.active ? '点击提前结束休息' : undefined}>
+        <Coffee size={15} aria-hidden data-icon="inline-start" />{breakAction.label}
+      </Button>}
+      <div className="day-plan-header-actions" role="group" aria-label="当日操作">
+        {review && <Button asChild variant="outline" size="sm" className="day-plan-action-secondary">
+          <Link to="/day/$date/review" params={{ date }}>查看复盘</Link>
+        </Button>}
+        {schedule && <Button type="button" variant="outline" size="sm" aria-haspopup="dialog" disabled={schedule.disabled}
+          data-day-overflow-action="schedule" onClick={event => activate(event.currentTarget, schedule.onClick)}>调整当日作息</Button>}
+        {notes && <Button type="button" variant="outline" size="sm" aria-haspopup="dialog" disabled={notes.disabled}
+          onClick={event => activate(event.currentTarget, notes.onClick)}>备注</Button>}
+        {create && <Button type="button" variant="outline" size="sm" className="day-plan-add"
+          aria-haspopup={create.opensDialog ? 'dialog' : undefined}
+          disabled={create.disabled} onClick={event => activate(event.currentTarget, create.onClick)}>{create.label}</Button>}
+      </div>
+    </div>;
+  }
+
+  return <div className="day-plan-header-actions day-plan-header-actions-compact" role="group" aria-label="当日操作">
+    {create && <Button type="button" variant="outline" size="sm" className="day-plan-add"
+      aria-haspopup={create.opensDialog ? 'dialog' : undefined}
+      disabled={create.disabled} onClick={event => activate(event.currentTarget, create.onClick)}>{create.label}</Button>}
+    {timeline && <Button ref={timeline.triggerRef} type="button" variant="outline" size="sm" className="day-timeline-header-btn"
+      aria-haspopup="dialog" aria-expanded={timeline.expanded} disabled={timeline.disabled}
+      onClick={event => activate(event.currentTarget, timeline.onClick)}>
+      <Clock3 aria-hidden size={14} />时间轴
     </Button>}
-    {useMenu ? <DropdownMenu.Root modal={false} onOpenChange={open => { if (open) selectedAction.current = false; }}>
+    <DropdownMenu.Root modal={false} onOpenChange={open => { if (open) selectedAction.current = false; }}>
       <DropdownMenu.Trigger asChild>
         <Button type="button" ref={more} variant="outline" size="sm" aria-label="更多当日操作" data-day-overflow-action="more">
           更多<ChevronDown aria-hidden size={14} />
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="panel list-menu day-plan-action-menu" align="end" sideOffset={4}
+        <DropdownMenu.Content className="panel list-menu day-plan-action-menu" align="end" sideOffset={6}
           onPointerDownOutside={ignoreTriggerPointerOutside(more)}
           onCloseAutoFocus={event => {
             if (selectedAction.current) event.preventDefault();
             selectedAction.current = false;
           }}>
           <DropdownMenu.Group>
+            {review && <DropdownMenu.Item className="list-menu-item"
+              onSelect={() => selectFromMenu(() => { void navigate({ to: '/day/$date/review', params: { date } }); })}>
+              查看复盘
+            </DropdownMenu.Item>}
             {schedule && <DropdownMenu.Item className="list-menu-item" disabled={schedule.disabled}
-              onSelect={() => selectFromMenu(schedule.onClick)}>调整当日作息</DropdownMenu.Item>}
+              onSelect={() => selectFromMenu(schedule.onClick)}>
+              调整当日作息
+            </DropdownMenu.Item>}
+            {notes && <DropdownMenu.Item className="list-menu-item" disabled={notes.disabled}
+              onSelect={() => selectFromMenu(notes.onClick)}>
+              添加每日备注
+            </DropdownMenu.Item>}
+            {breakAction && <DropdownMenu.Item className="list-menu-item" disabled={breakAction.disabled}
+              onSelect={() => selectFromMenu(breakAction.onClick)}>
+              {breakAction.label}
+            </DropdownMenu.Item>}
           </DropdownMenu.Group>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
-    </DropdownMenu.Root> : <>
-      {schedule && <Button type="button" variant="outline" disabled={schedule.disabled} data-day-overflow-action="schedule"
-        onClick={event => activate(event.currentTarget, schedule.onClick)}>调整当日作息</Button>}
-    </>}
-    {create && <Button type="button" variant="outline" className="day-plan-add" disabled={create.disabled}
-      onClick={event => activate(event.currentTarget, create.onClick)}>{create.label}</Button>}
-    <div className="day-plan-actions-measurement" aria-hidden="true"><div ref={fullWidth}>
-      {review && <span className="button-secondary day-plan-action-priority">查看复盘</span>}
-      {schedule && <span className="button-secondary">调整当日作息</span>}
-      {create && <span className="button-secondary day-plan-add">{create.label}</span>}
-    </div></div>
+    </DropdownMenu.Root>
   </div>;
-  return controls ? <div className="day-plan-header-operations">
-    <div className="day-plan-header-controls">{controls}</div>
-    {actions}
-  </div> : actions;
 }
 
 const fixedOccupationHelp = '这段时间有固定安排。计划项占用这段时间时会显示冲突提示。';

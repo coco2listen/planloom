@@ -7,7 +7,7 @@ import { DesignToast, useDesignToast } from '../../../components/common/DesignFe
 import { Link, useParams } from '@tanstack/react-router';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
-import { Check, ChevronDown, Circle, CircleCheck, Ellipsis, Info, PanelRightClose, Pause, Pencil, Play, Square } from 'lucide-react';
+import { Check, ChevronDown, Circle, CircleCheck, Ellipsis, Info, Pause, Pencil, Play, Sparkles, Square, X } from 'lucide-react';
 import { DropdownMenu, Popover, Tooltip } from 'radix-ui';
 import { ignoreTriggerPointerOutside } from '../../../components/common/keep-trigger-pointer';
 import { Button } from '../../../components/ui/button';
@@ -38,6 +38,15 @@ import '../../dayplan/components/day.css';
 import './ExecutionDetails.css';
 
 type Owner = { item: DayPlanItemVO; activity?: never } | { activity: UnplannedActivityVO; item?: never };
+
+function IncompleteHalfCircleIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="day-incomplete-icon">
+      <circle cx="8" cy="8" r="6.25" stroke="#c2410c" strokeWidth="1.5" />
+      <path d="M8 1.75A6.25 6.25 0 0 0 8 14.25V1.75Z" fill="#c2410c" fillOpacity="0.28" />
+    </svg>
+  );
+}
 
 function actionVersion(baseVersion: number) {
   return versionedActionSchema.parse({ baseVersion });
@@ -82,20 +91,24 @@ export function stopTimerAction(segment: ExecutionSegmentVO, pause?: true): DayF
   };
 }
 
-export function stopTimerForm(segment: ExecutionSegmentVO, zone: string, defaultEnd?: string): DayForm {
+export function stopTimerForm(segment: ExecutionSegmentVO, zone: string, now = new Date().toISOString()): DayForm {
   const start = displayBusinessTime(segment.startedAt, zone);
+  const { businessDate } = segment;
   return {
     title: '修正结束时刻', submitLabel: '保存', variant: 'timer-correction',
+    defaultValues: { end: '' },
     invalidRangeMessage: ({ end }) => end && end <= formatLocal(segment.startedAt, zone)
       ? `未保存：结束时刻须晚于开始时刻 ${start}。` : '未保存：结束时刻不可晚于当前时刻。',
     content: <>
-      <p className="muted">{segment.ownerName} · {start.split(' ')[0]}</p>
-      <div className="day-temporal-fields">
-        <label>开始 <input aria-label="开始时刻" readOnly value={start} /></label>
-        <TemporalInput label="结束" name="end" required defaultValue={defaultEnd} />
+      <p className="text-sm font-medium text-[#1F2124]">{segment.ownerName}</p>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-medium text-[#4B5563]">开始时刻</span>
+          <span className="ct1-readonly-time" aria-label={`开始时刻 ${start}`}>{start}</span>
+        </div>
+        <TemporalInput label="结束" name="end" required businessDate={businessDate} latestDate={formatLocal(now, zone).slice(0, 10)} />
       </div>
     </>,
-    contentAfterFeedback: <small className="muted">填写实际停止的时刻，系统不推测结束时刻。保存后计时停止，执行状态不变。</small>,
     ...stopTimerCommand(segment, data => stopTimerSchema.parse({
       baseVersion: segment.version, endedAt: { local: data.end },
     })),
@@ -155,13 +168,13 @@ function ReviewLinkFields({ task, review }: { task?: TaskRefVO; review?: ReviewR
       value: reviewOption(sequence.reviewSequenceId, round.round),
       label: sequence.baseBusinessDate + ' 开启 · 第 ' + round.round + ' 轮 · ' + showDate(round.dueDate!) + ' 到期',
     })));
+  if (!taskId) return null;
   return <>
     <div className="day-review-mark-row">
       <label className="day-review-mark">
         <input type="checkbox" role="switch" value="yes" defaultChecked={Boolean(review)}
-          disabled={!taskId} {...register('reviewMarked')} /> 标记为复习
+          {...register('reviewMarked')} /> 标记为复习
       </label>
-      {!taskId && <small className="muted">须先关联原任务</small>}
     </div>
     {marked && taskId && <>
       <label>复习序列与轮次
@@ -213,13 +226,12 @@ export function createUnplannedForm(date: string, tags: ActivityTagVO[]): DayFor
       </div>
       <ReviewLinkFields />
       <div className="day-temporal-fields">
-        <TemporalInput label="开始" name="start" />
-        <TemporalInput label="结束" name="end" />
+        <TemporalInput label="开始" name="start" businessDate={date} />
+        <TemporalInput label="结束" name="end" businessDate={date} />
       </div>
     </>,
     contentAfterFeedback: <>
-      <DayTextarea label="备注（选填）" name="note" placeholder="未填写" maxLength={executionNoteMax} />
-      <small className="muted">记录计划外活动不改变正式计划。</small>
+      <DayTextarea label="备注（选填）" name="note" placeholder="补充本次活动说明…" maxLength={executionNoteMax} />
     </>,
     ...executionCommand(api.createUnplannedActivity(date), data => {
       const note = data.note?.trim();
@@ -362,13 +374,20 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
     const reviewCarrier = owner && (item ? { planItemId: owner.id } : { unplannedActivityId: owner.id });
     let completion: CompletionBasis | undefined;
     let write: () => Promise<unknown>;
+    const contextName = item?.title ?? schedule?.name ?? activity?.name ?? '';
+    const contextRange = item?.timeRange ?? schedule?.range;
     openForm({
       title: '记录本次结果', submitLabel: '确认', discardChangesOnCancel: true, refreshAfterConflict: true,
       restoreFocus: () => (trigger?.isConnected && trigger !== document.body ? trigger : title)?.focus({ preventScroll: true }),
       defaultValues: { executionResult: completed && (!requiresReview || canConfirmReview) ? 'COMPLETED' : 'INCOMPLETE' },
-      content: <TimelineResultFields task={canCompleteTask ? task : undefined} review={review} reviewTaskId={task?.taskId}
-        reviewCarrier={reviewCarrier} stopRunningSegmentId={stopRunningSegmentId} requiresReview={requiresReview}
-        confirmReview={canConfirmReview} setCompletion={value => { completion = value; }} />,
+      content: <>
+        {contextName && <p className="text-sm font-medium text-[#1F2124]">
+          「{contextName}」{contextRange ? ` · ${displayRange(contextRange, zone)}` : ''}
+        </p>}
+        <TimelineResultFields task={canCompleteTask ? task : undefined} review={review} reviewTaskId={task?.taskId}
+          reviewCarrier={reviewCarrier} stopRunningSegmentId={stopRunningSegmentId} requiresReview={requiresReview}
+          confirmReview={canConfirmReview} setCompletion={value => { completion = value; }} />
+      </>,
       prepare: async (input) => {
         const result: 'COMPLETED' | 'INCOMPLETE' = input.executionResult === 'COMPLETED' ? 'COMPLETED' : 'INCOMPLETE';
         const execution = { baseVersion: owner?.version ?? 0, stopRunningSegmentId };
@@ -414,10 +433,16 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
 
   const showingMarker = placement === 'leading';
   const timelineEnd = placement === 'trailing' && (stopping || paused);
+  const isIncomplete = result === 'INCOMPLETE';
   if (placement === 'leading' && visibleCompleted) {
-    return <span className="day-result-completed" role="img" aria-label="本次已完成"><Check aria-hidden size={16} /></span>;
+    return <span className="day-result-completed" role="img" aria-label="本次已完成" title="本次已完成"><Check aria-hidden size={16} /></span>;
   }
-  if (showingMarker && !canRecordResult) return null;
+  if (showingMarker && !canRecordResult) {
+    if (isIncomplete) {
+      return <span className="day-result-incomplete" role="img" aria-label="本次未完成" title="本次未完成"><IncompleteHalfCircleIcon /></span>;
+    }
+    return null;
+  }
   if (placement === 'trailing' && !stopping && (visibleCompleted
     || (result === 'INCOMPLETE' && item?.kind !== 'REVIEW'))) return null;
   if (!showingMarker && !timelineEnd && !actions.includes('START_TIMER') && !startBlock && !stopping) return null;
@@ -426,22 +451,23 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
   const restriction = !stopping && startDisabled ? startBlockMessage : undefined;
   const plannedSeconds = schedule
     ? (Date.parse(schedule.range.endAt) - Date.parse(schedule.range.startAt)) / 1000 : (item?.plannedMinutes ?? 0) * 60;
-  const label = showingMarker ? '记录本次结果' : actionLabel;
+  const label = showingMarker ? (isIncomplete ? '本次未完成 · 修改结果' : '记录本次结果') : actionLabel;
   const Icon = showingMarker ? Circle : stopping ? Pause : Play;
   const accessibleLabel = schedule ? `${label}（${schedule.name}，${displayTimelineRange(schedule.range, zone)}）` : label;
   const tooltip = showingMarker ? label : restriction ?? label;
   const endingLabel = schedule ? `结束本次（${schedule.name}，${displayTimelineRange(schedule.range, zone)}）` : '结束本次';
   return <div className="day-timer-actions">
     <Tooltip.Provider delayDuration={150} disableHoverableContent>
-      <div className="day-timer-control" title={showingMarker ? undefined : restriction}>
+      <div className="day-timer-control" title={showingMarker ? tooltip : restriction}>
         {!showingMarker && stopping && running && plannedSeconds > 0 && <TimerProgress plannedSeconds={plannedSeconds} elapsed={elapsed ?? 0} />}
         <Tooltip.Root>
           <Tooltip.Trigger asChild>
             <Button ref={primaryTimerButton} type="button" variant="outline" className="day-timer-button" data-running={stopping && !showingMarker} data-result-marker={showingMarker || undefined}
+              data-incomplete={showingMarker && isIncomplete ? 'true' : undefined}
               disabled={commandsDisabled || (!showingMarker && !stopping && startDisabled)}
               aria-label={accessibleLabel} aria-description={showingMarker ? undefined : restriction}
               onClick={showingMarker ? () => recordResult(true) : stopping && running ? () => run(stopTimerAction(running, true)) : start}>
-              <Icon aria-hidden size={15} />
+              {showingMarker && isIncomplete ? <IncompleteHalfCircleIcon /> : <Icon aria-hidden size={15} />}
             </Button>
           </Tooltip.Trigger>
           <Tooltip.Portal>
@@ -509,7 +535,7 @@ export function ScheduleActivityDetails({ schedule, activity, date, draftId, hea
     <header className="day-compact-heading">
       <h2 ref={headingRef} tabIndex={-1}>{schedule.name}</h2>
       {close && <Button variant="ghost" size="icon-sm" className="day-compact-close" type="button"
-        aria-label="关闭详情" title="收起详情" onClick={close}><PanelRightClose aria-hidden /></Button>}
+        aria-label="关闭详情" title="关闭详情" onClick={close}><X size={16} aria-hidden /></Button>}
     </header>
     <div className="day-compact-body">
       <div className="day-compact-time">
@@ -628,7 +654,8 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       ? '已有执行事实（备注），不能删除' : '已有执行事实，不能删除'
     : deleteBlock?.reason === 'PLAN_LAYER_FROZEN' ? '业务日期已结束，计划层已冻结' : deleteBlock?.reason;
   const task = item?.task ?? activity?.task;
-  const goalPath = task?.goalPath.join(' · ');
+  const rawGoalParts = (task?.goalPath ?? []).filter((part) => part && part !== ownerName && part !== '未分阶段');
+  const goalPath = rawGoalParts.length ? rawGoalParts.join(' · ') : undefined;
   const activityTag = item?.activityTag ?? activity!.activityTag;
   const executionWrite = item ? api.updatePlanItemExecution(id) : api.updateUnplannedActivity(id);
 
@@ -715,8 +742,9 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
           createUnplannedActivitySegmentSchema.parse({ timeRange: timeRange(data) }));
     openForm({
       title: segment ? '修改执行时段' : '补录时段', submitLabel: '保存',
-      content: <RangeFields start={segment ? formatLocal(segment.startedAt, segmentZone) : undefined}
-        end={segment?.endedAt ? formatLocal(segment.endedAt, segmentZone) : undefined} />,
+      defaultValues: { start: segment ? formatLocal(segment.startedAt, segmentZone) : '',
+        end: segment?.endedAt ? formatLocal(segment.endedAt, segmentZone) : '' },
+      content: <RangeFields businessDate={segment?.businessDate ?? date} />,
       ...command,
     });
   }
@@ -927,11 +955,9 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         ownerType={ownerType} id={id} feedback={execution.quickFeedback}
         commandsDisabled={commandsDisabled || (item ? !actions.includes('ADD_QUICK_FEEDBACK') : !actions.includes('EDIT'))}
         openForm={openForm} run={run} />}
-      {item && item.kind !== 'LIFE' && <details className="day-feedback-extra">
-        <summary><span className="day-feedback-closed">处置意愿</span>
-          <span className="day-feedback-open">收起反馈详情</span><ChevronDown size={16} aria-hidden /></summary>
+      {item && item.kind !== 'LIFE' && <div className="day-feedback-extra-flat flex flex-col gap-2 text-left">
         {feedback}
-      </details>}
+      </div>}
       {activity && feedback}
       {!dayPlan && noteField}
     </section>
@@ -964,7 +990,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
           {goalPath && <span className="day-detail-goal">{goalPath}</span>}
         </div>
         {close && <Button variant="ghost" size="icon-sm" className="day-compact-close" type="button"
-          aria-label="关闭详情" title="收起详情" onClick={close}><PanelRightClose aria-hidden /></Button>}
+          aria-label="关闭详情" title="关闭详情" onClick={close}><X size={16} aria-hidden /></Button>}
       </header>
       <div className="day-compact-body">
         {range && <div className="day-compact-time">
@@ -980,14 +1006,18 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         <footer className="day-compact-actions">
           {item?.aiReason && <Popover.Root>
             <Popover.Trigger asChild>
-              <Button type="button" variant="outline" size="sm" className="day-compact-reason">AI安排</Button>
+              <Button type="button" variant="outline" size="sm" className="day-compact-reason border-[#d4cce3] bg-[#faf7f2] text-[#4E3B65] hover:bg-[#ece5fa]">
+                <Sparkles size={13} aria-hidden />AI 安排理由
+              </Button>
             </Popover.Trigger>
             <Popover.Portal>
               <Popover.Content className="day-compact-reason-popup" sideOffset={6} align="start" collisionPadding={12}
                 aria-labelledby={reasonTitleId}>
-                <div className="day-row">
+                <div className="day-row items-center justify-between">
                   <h2 id={reasonTitleId}>AI 安排理由</h2>
-                  <Popover.Close asChild><Button variant="ghost" type="button">关闭</Button></Popover.Close>
+                  <Popover.Close asChild>
+                    <Button variant="ghost" size="icon-sm" type="button" aria-label="关闭"><X size={15} aria-hidden /></Button>
+                  </Popover.Close>
                 </div>
                 <p tabIndex={0}>{item.aiReason}</p>
               </Popover.Content>
@@ -1046,6 +1076,8 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
           ? <Link to="/tasks/$taskId" params={{ taskId: item.task.taskId }} className="day-task-link">{ownerName}</Link>
           : ownerName)}</h2>
         {saved && !noteDirty && <span className="day-panel-note day-saved"><CircleCheck size={14} aria-hidden />已保存</span>}
+        {close && <Button variant="ghost" size="icon-sm" className="day-compact-close" type="button"
+          aria-label="关闭详情" title="关闭详情" onClick={close}><X size={16} aria-hidden /></Button>}
       </div>
       <div className="day-item-context">
         {activity && <span>计划外活动</span>}
@@ -1168,7 +1200,7 @@ function InlineNote({ note, version, draftKey, fieldId, editable, disabled, save
   }
 
   if (!editable && !changed) return <p className="day-note-text">
-    <span className={note?.voided ? 'day-voided' : undefined}>{note?.text || '未填写'}</span>
+    <span className={note?.voided ? 'day-voided' : note?.text ? undefined : 'text-[#596662]'}>{note?.text || '暂无备注'}</span>
     {note?.voided && <span className="day-badge">已作废</span>}
   </p>;
 
@@ -1182,7 +1214,7 @@ function InlineNote({ note, version, draftKey, fieldId, editable, disabled, save
       }, () => field.current?.focus({ preventScroll: true }));
     }
   }}>
-    <textarea id={fieldId} ref={field} aria-label="备注" placeholder={fieldId ? undefined : '未填写'} maxLength={executionNoteMax}
+    <textarea id={fieldId} ref={field} aria-label="备注" placeholder="添加执行备注…" maxLength={executionNoteMax}
       aria-describedby={!editable ? hint : undefined} readOnly={!editable}
       value={draft?.value ?? (confirmed && current.version <= confirmed.version ? confirmed.text : current.text)}
       onSelect={event => rememberSelection(event.currentTarget)} onKeyUp={event => rememberSelection(event.currentTarget)} onBlur={() => {

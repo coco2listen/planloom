@@ -1,9 +1,9 @@
-import { Plus } from 'lucide-react';
-import type { KeyboardEventHandler, ReactNode } from 'react';
+import { ChevronDown, Plus } from 'lucide-react';
+import { useState, type KeyboardEventHandler, type ReactNode } from 'react';
 import type { TimeRange } from '../../../types/business-time';
 import type { UnplannedActivityVO } from '../../execution/types/execution';
 import type { DayPlanItemVO, FreeSlotVO, ScheduleTrackSegmentVO } from '../types/dayplan';
-import { displayTimelineRange } from '../../../lib/business-time';
+import { displayDuration, displayTimelineRange } from '../../../lib/business-time';
 import './ordered-day.css';
 
 export type ScheduleEntry = {
@@ -105,11 +105,90 @@ export function dayTimelineEntries(items: DayPlanItemVO[], schedule: ScheduleTra
   return groups.sort((first, second) => Date.parse(first.range.startAt) - Date.parse(second.range.startAt));
 }
 
-export function OrderedDayTimeline({ entries, zone, selectedId, selectedScheduleId, createInSlot, select, selectSchedule, renderItem, renderSchedule, onKeyDown }: {
+function FreeSlotAggregateBand({ range, slots, zone, createInSlot }: {
+  range: TimeRange;
+  slots: FreeSlotVO[];
+  zone: string;
+  createInSlot?: (slot: FreeSlotVO) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const totalSeconds = Math.max(0, Math.floor((Date.parse(range.endAt) - Date.parse(range.startAt)) / 1000));
+  const durationLabel = displayDuration(totalSeconds).replace(/(小时 \d+)分钟$/, '$1分');
+  const rangeLabel = displayTimelineRange(range, zone);
+  const firstSlot = slots[0];
+  const mergedSlot: FreeSlotVO = {
+    startAt: new Date(Math.ceil(Date.parse(range.startAt) / 60_000) * 60_000).toISOString(),
+    endAt: new Date(Math.floor(Date.parse(range.endAt) / 60_000) * 60_000).toISOString(),
+    activityTag: firstSlot?.activityTag ?? null,
+  };
+  const creatable = !!createInSlot && Date.parse(mergedSlot.startAt) < Date.parse(mergedSlot.endAt);
+
+  return <div className="fs1-free-band">
+    <div className="fs1-free-summary">
+      <div className="fs1-free-meta">
+        <time dateTime={range.startAt} className="fs1-free-range">{rangeLabel}</time>
+        <span className="fs1-free-capacity">空闲 {durationLabel}</span>
+      </div>
+      <div className="fs1-free-actions">
+        {slots.length > 1 && (
+          <button
+            type="button"
+            className="fs1-expand-btn"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+          >
+            {expanded ? '收起' : `展开 ${slots.length} 段`}
+            <ChevronDown size={13} aria-hidden className={expanded ? 'rotate-180 transition-transform' : 'transition-transform'} />
+          </button>
+        )}
+        {creatable && (
+          <button
+            type="button"
+            className="fs1-arrange-btn"
+            aria-label={`在 ${rangeLabel} 空档安排计划`}
+            onClick={() => createInSlot?.(mergedSlot)}
+          >
+            <Plus size={13} aria-hidden />安排
+          </button>
+        )}
+      </div>
+    </div>
+    {slots.length > 1 && (
+      <div className="md1-disclosure" data-open={expanded}>
+        <div className="md1-disclosure-inner">
+          <div className="fs1-subslots">
+            {slots.map((slot) => {
+              const start = Math.ceil(Date.parse(slot.startAt) / 60_000) * 60_000;
+              const end = Math.floor(Date.parse(slot.endAt) / 60_000) * 60_000;
+              const subRange = displayTimelineRange(slot, zone);
+              const subCreatable = !!createInSlot && start < end;
+              return (
+                <button
+                  type="button"
+                  key={slot.startAt}
+                  className="fs1-subslot-chip"
+                  disabled={!subCreatable}
+                  aria-label={`空时段 ${subRange}`}
+                  onClick={() => createInSlot?.({ ...slot, startAt: new Date(start).toISOString(), endAt: new Date(end).toISOString() })}
+                >
+                  {subCreatable && <Plus size={12} aria-hidden />}
+                  <time dateTime={slot.startAt}>{subRange}</time>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    )}
+  </div>;
+}
+
+export function OrderedDayTimeline({ entries, zone, selectedId, selectedScheduleId, runningOwnerId, createInSlot, select, selectSchedule, renderItem, renderSchedule, onKeyDown }: {
   entries: TimelineEntry[];
   zone: string;
   selectedId?: string;
   selectedScheduleId?: string;
+  runningOwnerId?: string;
   createInSlot?: (slot: FreeSlotVO) => void;
   select: (id: string) => void;
   selectSchedule?: (id: string, trigger: HTMLButtonElement) => void;
@@ -125,8 +204,15 @@ export function OrderedDayTimeline({ entries, zone, selectedId, selectedSchedule
         const scheduleId = entry.kind === 'fixed' ? scheduleEntryKey(entry.slot.activityTag.activityTagId, entry.range) : undefined;
         const selected = Boolean((item && item.planItemId === selectedId) || (scheduleId && scheduleId === selectedScheduleId));
         const completed = item?.execution.status === 'COMPLETED';
+        const isRunning = Boolean(
+          runningOwnerId && (
+            (item && item.planItemId === runningOwnerId) ||
+            (entry.kind === 'fixed' && entry.activity?.unplannedActivityId === runningOwnerId)
+          )
+        );
         return <li key={item?.planItemId ?? scheduleId ?? `${entry.kind}-${entry.range.startAt}`}
-          data-slot="timeline-item" data-kind={entry.kind} data-current={selected || undefined}
+          data-slot="timeline-item" data-kind={entry.kind} data-current={selected || isRunning || undefined}
+          data-running={isRunning || undefined}
           data-task-completed={completed || undefined} data-tone={(tag?.colorKey ?? tag?.builtinCode)?.toLowerCase()}>
           <span data-slot="timeline-separator" aria-hidden="true" />
           <span data-slot="timeline-indicator" aria-hidden="true" />
@@ -135,6 +221,7 @@ export function OrderedDayTimeline({ entries, zone, selectedId, selectedSchedule
               aria-pressed={selected} onClick={() => select(item.planItemId)}>
               <time dateTime={item.timeRange.startAt}>{displayTimelineRange(item.timeRange, zone)}</time>
               <span className="day-timeline-title">{item.title}</span>
+              {isRunning && <span className="day-timeline-running-pill">计时中</span>}
               {completed && <span className="day-timeline-status">已完成</span>}
             </button></div>)}
           {entry.kind === 'fixed' && (renderSchedule && isScheduleCard(entry) ? renderSchedule(entry) :
@@ -143,6 +230,7 @@ export function OrderedDayTimeline({ entries, zone, selectedId, selectedSchedule
                 onClick={event => selectSchedule(scheduleId, event.currentTarget)}>
                 <time dateTime={entry.range.startAt}>{displayTimelineRange(entry.range, zone)}</time>
                 <span className="day-timeline-fixed-title">{entry.previousSchedule ? entry.activity?.name : entry.slot.activityTag.name}</span>
+                {isRunning && <span className="day-timeline-running-pill">计时中</span>}
                 {entry.previousSchedule && <span className="day-timeline-continuation">原作息时段</span>}
                 {entry.slot.continuedFrom && <span className="day-timeline-continuation">自前一天 {entry.slot.continuedFrom}</span>}
                 {entry.continuedUntil && <span className="day-timeline-continuation">延续至次日 {entry.continuedUntil}</span>}
@@ -153,20 +241,8 @@ export function OrderedDayTimeline({ entries, zone, selectedId, selectedSchedule
             {entry.slot.continuedFrom && <span className="day-timeline-continuation">自前一天 {entry.slot.continuedFrom}</span>}
             {entry.continuedUntil && <span className="day-timeline-continuation">延续至次日 {entry.continuedUntil}</span>}
           </div>}</div>)}
-          {entry.kind === 'free' && <div className="day-timeline-entry">
-            {entry.slots.map(slot => {
-              const start = Math.ceil(Date.parse(slot.startAt) / 60_000) * 60_000;
-              const end = Math.floor(Date.parse(slot.endAt) / 60_000) * 60_000;
-              const range = displayTimelineRange(slot, zone);
-              const label = `空时段 ${range} · ${slot.activityTag?.name ?? '未安排'}`;
-              const creatable = !!createInSlot && start < end;
-              return <button type="button" key={slot.startAt} className="day-timeline-slot" title={label} aria-label={label}
-                disabled={!creatable}
-                onClick={() => createInSlot?.({ ...slot, startAt: new Date(start).toISOString(), endAt: new Date(end).toISOString() })}>
-                {creatable && <Plus size={14} aria-hidden="true" />}
-                <time dateTime={slot.startAt}>{range}</time>
-              </button>;
-            })}
+          {entry.kind === 'free' && <div className="day-timeline-entry day-timeline-free-wrap">
+            <FreeSlotAggregateBand range={entry.range} slots={entry.slots} zone={zone} createInSlot={createInSlot} />
           </div>}
         </li>;
       })}

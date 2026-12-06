@@ -75,7 +75,10 @@ test('撤销复习达标保留真实投入，任务迁移后投入归入当前�
   expect(await phaseSeconds(phases[1])).toBe(600)
 
   await page.goto('/day/' + yesterday + '/review')
-  await expect(page.getByRole('main').getByText('索引原理复习', { exact: true })).toBeVisible()
+  const actual = page.getByRole('button', { name: /^实际：索引原理复习/ })
+  await expect(actual).toBeVisible()
+  await actual.click()
+  await expect(page.getByRole('complementary', { name: '复盘详情' }).getByRole('heading', { name: '索引原理复习' })).toBeVisible()
   const note = '索引复习耗时十分钟'
   await page.getByRole('button', { name: '添加每日备注' }).click()
   const noteEditor = page.getByRole('dialog', { name: '添加每日备注' })

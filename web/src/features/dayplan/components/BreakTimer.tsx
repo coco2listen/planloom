@@ -1,6 +1,5 @@
-import { Coffee } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button } from '../../../components/ui/button';
+import { displayTime } from '../../../lib/business-time';
 import { stopTimerAction } from '../../execution/components/ExecutionDetails';
 import { errorMessage, type DayForm } from './DayDialog';
 import { getDayPlan, playBreakTimerChime } from '../api/dayplan';
@@ -89,8 +88,9 @@ export function BreakTimerProvider({ children }: { children: ReactNode }) {
   </BreakContext.Provider>;
 }
 
-export function BreakTimer({ date, disabled, openForm }: {
-  date: string; disabled: boolean; openForm: (form: DayForm) => void;
+export function BreakTimer({ date, zone, disabled, openForm, renderAction }: {
+  date: string; zone: string; disabled: boolean; openForm: (form: DayForm) => void;
+  renderAction: (action: { disabled: boolean; label: string; onClick: () => void; active: boolean }) => ReactNode;
 }) {
   const { seconds, ready, error, start, end } = useContext(BreakContext)!;
   const reading = useRef<AbortController | null>(null);
@@ -100,6 +100,7 @@ export function BreakTimer({ date, disabled, openForm }: {
 
   async function requestStart() {
     if (reading.current) return;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const controller = new AbortController();
     reading.current = controller;
     setChecking(true);
@@ -108,10 +109,21 @@ export function BreakTimer({ date, disabled, openForm }: {
       const { runningTimer } = (await getDayPlan(date, controller.signal)).data.data;
       if (controller.signal.aborted) return;
       if (runningTimer) {
+        const fromOtherDay = runningTimer.businessDate !== date;
+        const startedText = !fromOtherDay ? displayTime(runningTimer.startedAt, zone) : '';
         openForm({
           ...stopTimerAction(runningTimer, true),
-          title: '暂停当前任务并开始休息？', content: <p>{runningTimer.ownerName}</p>,
-          submitLabel: '暂停并开始休息', afterSave: start,
+          title: '暂停当前任务并开始休息？',
+          content: <div className="flex flex-col gap-1 text-sm">
+            <p className="font-medium text-[#1F2124]">「{runningTimer.ownerName}」正在计时中</p>
+            <p className="text-[#4B5563]">
+              {fromOtherDay ? `来自 ${runningTimer.businessDate}` : `当日 ${date}`}
+              {startedText ? ` · ${startedText} 起运行` : ''}
+            </p>
+          </div>,
+          submitLabel: '暂停并开始休息',
+          afterSave: start,
+          restoreFocus: () => trigger?.focus({ preventScroll: true }),
         });
       } else start();
     } catch (cause) {
@@ -125,12 +137,12 @@ export function BreakTimer({ date, disabled, openForm }: {
   const minutes = String(Math.floor(seconds / 60)).padStart(2, '0');
   const remainder = String(seconds % 60).padStart(2, '0');
   return <>
-    <Button type="button" variant="outline" size="sm" disabled={!ready || (!seconds && (disabled || checking))}
-      onClick={seconds ? end : requestStart}
-      aria-description={seconds ? '点击提前结束休息' : undefined}>
-      <Coffee aria-hidden size={15} data-icon="inline-start" />
-      {seconds ? `剩余 ${minutes}:${remainder}` : '休息 10 分钟'}
-    </Button>
+    {renderAction({
+      disabled: !ready || (!seconds && (disabled || checking)),
+      label: seconds ? `剩余 ${minutes}:${remainder}` : '休息 10 分钟',
+      onClick: seconds ? end : () => void requestStart(),
+      active: seconds > 0,
+    })}
     {(readError || error) && <span role="alert">{readError || error}</span>}
   </>;
 }
