@@ -33,7 +33,5 @@ public interface BusinessDayService {
 
     public BusinessDayVO businessDay(LocalDate date, Instant now, boolean scheduleConfigured);
 
-    public BusinessDayVO freeze(LocalDate date);
-
     public Instant resolve(String local, Integer offsetMinutes, ZoneId zone);
 }

@@ -30,8 +30,6 @@ public interface ScheduleService {
 
     public ScheduleExceptionVO dayException(LocalDate date, Instant now);
 
-    public ScheduleSettingsVO focusSettings();
-
     public List<LocalDate> invalidExceptionDates(LocalDate from, Function<LocalDate, Day> resolveDay);
 
     public ActivityTagVO tag(String id);

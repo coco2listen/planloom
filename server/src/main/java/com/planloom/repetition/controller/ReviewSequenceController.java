@@ -12,7 +12,6 @@ import com.planloom.repetition.service.ReviewSequenceService;
 import com.planloom.repetition.service.ReviewSequenceService.LearningRecord;
 import jakarta.validation.Valid;
 import java.util.List;
-import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,14 +22,13 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import static com.planloom.common.web.RecordIds.parseId;
 import static com.planloom.common.web.RecordIds.recordId;
 
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class ReviewSequenceController {
-    private static final Pattern ID = Pattern.compile("[0-9]{1,19}");
-
     private final ReviewSequenceService sequences;
 
     @PutMapping("/tasks/{taskId}/learning-completion")
@@ -78,14 +76,7 @@ public class ReviewSequenceController {
     }
 
     private static long sequenceId(String value) {
-        try {
-            if (ID.matcher(value).matches()) {
-                return Long.parseLong(value);
-            }
-        } catch (NumberFormatException error) {
-            throw invalidSequenceId();
-        }
-        throw invalidSequenceId();
+        return parseId(value, ReviewSequenceController::invalidSequenceId);
     }
 
     private static BusinessException invalidSequenceId() {

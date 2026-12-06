@@ -31,9 +31,6 @@ public interface TaskNoteMapper {
     int clear(@Param("taskId") long taskId, @Param("stageName") String stageName,
         @Param("kind") TaskNoteKind kind);
 
-    @Delete("DELETE FROM task_note WHERE task_id = #{taskId}")
-    int deleteForTask(@Param("taskId") long taskId);
-
     record NoteRow(String stageName, TaskNoteKind kind, String content, long updatedAt) {
     }
 }

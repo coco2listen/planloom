@@ -7,8 +7,6 @@ import com.planloom.task.model.vo.TaskExecutionFactsPageVO;
 import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
 import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
 import com.planloom.task.model.vo.TaskDetailVO.SchedulabilityVO;
-import com.planloom.task.model.vo.TaskDetailVO.SuccessorVO;
-import com.planloom.task.model.vo.TaskDetailVO.TaskAttributionVO;
 import com.planloom.task.model.vo.TaskListVO;
 import com.planloom.task.model.vo.TaskUnmetPredecessorVO;
 import com.planloom.task.model.vo.TaskVO;
@@ -24,12 +22,6 @@ public interface TaskQueryService {
     public TaskExecutionHistoryPageVO executionHistory(long taskId, String before, int limit);
 
     public TaskExecutionFactsPageVO searchExecutionFacts(long taskId, TaskExecutionFactSearchDTO query);
-
-    public SchedulingFacts scheduling(long taskId);
-
-    record SchedulingFacts(SchedulabilityVO schedulability, List<TaskAttributionVO> attributions,
-        List<PredecessorVO> predecessors, List<SuccessorVO> successors) {
-    }
 
     public Map<Long, PlanTaskFacts> planFacts(Set<Long> taskIds);
 

@@ -277,11 +277,6 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         return millis == null ? null : Duration.ofMillis(millis).toSeconds();
     }
 
-    @Override
-    public SchedulingFacts scheduling(long taskId) {
-        return scheduling(requirePath(taskId));
-    }
-
     private SchedulingFacts scheduling(List<Task> path) {
         Task task = path.getFirst();
         boolean blockedAncestor = path.stream().skip(1)
@@ -756,5 +751,9 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             case COMPLETED -> List.of(TaskAction.UPDATE_DETAILS, TaskAction.UNDO_COMPLETION, TaskAction.ARCHIVE);
             case CANCELLED -> List.of(TaskAction.UPDATE_DETAILS, TaskAction.RESTORE, TaskAction.ARCHIVE);
         };
+    }
+
+    private record SchedulingFacts(SchedulabilityVO schedulability, List<TaskAttributionVO> attributions,
+        List<PredecessorVO> predecessors, List<SuccessorVO> successors) {
     }
 }

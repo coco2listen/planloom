@@ -18,7 +18,6 @@ import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
 import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
 import com.planloom.execution.model.dto.UpdateQuickFeedbackDTO;
 import com.planloom.execution.model.dto.UpdateUnplannedActivityDTO;
-import com.planloom.execution.model.enums.ExecutionFact;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.execution.model.enums.QuickFeedbackKind;
@@ -36,8 +35,6 @@ public interface ExecutionService {
     public PlanItemExecutionVO planItemExecution(long planItemId, String title, LocalDate ownerDate);
 
     public Map<Long, PlanItemExecutionVO> planItemExecutions(Map<Long, String> titles, LocalDate ownerDate);
-
-    public List<ExecutionFact> facts(long planItemId);
 
     public void deleteVoidedPlanSegments(long planItemId);
 

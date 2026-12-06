@@ -42,7 +42,6 @@ import com.planloom.execution.model.dto.UpdateUnplannedActivityDTO;
 import com.planloom.execution.model.entity.ExecutionSegment;
 import com.planloom.execution.model.entity.UnplannedActivity;
 import com.planloom.execution.model.enums.ActivityExecutionResult;
-import com.planloom.execution.model.enums.ExecutionFact;
 import com.planloom.execution.model.enums.DispositionKind;
 import com.planloom.execution.model.enums.ExecutionStatus;
 import com.planloom.execution.model.enums.QuickFeedbackKind;
@@ -199,37 +198,6 @@ public class ExecutionServiceImpl implements ExecutionService {
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
     public void deleteVoidedPlanSegments(long planItemId) {
         segments.delete(Wrappers.<ExecutionSegment>query().eq(PLAN_ITEM_ID_COLUMN, planItemId).isNotNull("voided_at"));
-    }
-
-    @Override
-    public List<ExecutionFact> facts(long planItemId) {
-        PlanItem execution = planItems.selectById(planItemId);
-        ArrayList<ExecutionFact> facts = new ArrayList<>();
-        if (execution != null && execution.getStatus() != NOT_STARTED) {
-            facts.add(ExecutionFact.STATUS);
-        }
-        if (hasActivePlanSegments(planItemId)) {
-            facts.add(ExecutionFact.SEGMENT);
-        }
-        if (execution != null && execution.getNote() != null) {
-            facts.add(ExecutionFact.NOTE);
-        }
-        if (execution != null && !QuickFeedbackConverter.fromPlanItem(execution).isEmpty()) {
-            facts.add(ExecutionFact.QUICK_FEEDBACK);
-        }
-        if (execution != null && execution.getEstimatedProgress() != null) {
-            facts.add(ExecutionFact.ESTIMATED_PROGRESS);
-        }
-        if (execution != null && execution.getExecutionPosition() != null) {
-            facts.add(ExecutionFact.EXECUTION_POSITION);
-        }
-        if (execution != null && execution.getIssue() != null) {
-            facts.add(ExecutionFact.ISSUE);
-        }
-        if (execution != null && execution.getDispositionKind() != null) {
-            facts.add(ExecutionFact.DISPOSITION);
-        }
-        return List.copyOf(facts);
     }
 
     @Override

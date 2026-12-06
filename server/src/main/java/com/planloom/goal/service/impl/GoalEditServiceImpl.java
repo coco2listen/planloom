@@ -1,10 +1,5 @@
 package com.planloom.goal.service.impl;
 
-import java.util.HashSet;
-import java.util.Set;
-import java.util.stream.Collectors;
-import com.planloom.goal.service.GoalChangeSupport;
-
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.planloom.common.patch.FieldEdits;
 import com.planloom.common.exception.BusinessException;
@@ -24,7 +19,6 @@ import com.planloom.goal.service.GoalEditService;
 import com.planloom.goal.service.GoalService;
 import com.planloom.goal.service.PhaseGraphService;
 import com.planloom.goal.service.GoalChangeSupport;
-import com.planloom.settings.service.BusinessDayService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashSet;
@@ -45,14 +39,10 @@ public class GoalEditServiceImpl implements GoalEditService {
     private static final String COMPLETION_CRITERIA = "completionCriteria";
     private static final String DEADLINE_DATE = "deadlineDate";
     private static final String PRIORITY = "priority";
-    private static final String EXIT_CONDITIONS = "exitConditions";
-    private static final String CONDITIONS = "conditions";
-    private static final String EXPECTED_DATE = "expectedDate";
 
     private final GoalMapper mapper;
     private final PhaseMapper phaseRows;
     private final GoalChangeSupport support;
-    private final BusinessDayService businessDays;
     private final Clock clock;
     private final GoalService goals;
     private final PhaseGraphService graphs;

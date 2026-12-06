@@ -116,8 +116,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         return row == null ? null : exceptionView(row, businessDays.currentDate(now));
     }
 
-    @Override
-    public ScheduleSettingsVO focusSettings() {
+    private ScheduleSettingsVO focusSettings() {
         return settingsView(preferences.read());
     }
 

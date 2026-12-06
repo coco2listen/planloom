@@ -8,6 +8,7 @@ import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
+import com.planloom.common.web.RecordIds;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.rule.mapper.RuleMapper;
 import com.planloom.rule.mapper.RuleMapper.ReferencedGoal;
@@ -31,7 +32,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class RuleCoreService {
     public static final int BATCH_SIZE = 1000;
-    private static final java.util.regex.Pattern ID_PATTERN = java.util.regex.Pattern.compile("[0-9]{1,19}");
     private final RuleMapper mapper;
     private final IdentifierGenerator ids;
 
@@ -120,14 +120,7 @@ public class RuleCoreService {
     }
 
     public static long parseId(String value, String field) {
-        try {
-            if (ID_PATTERN.matcher(value).matches()) {
-                return Long.parseLong(value);
-            }
-        } catch (NumberFormatException error) {
-            throw invalid(field, "标识无效");
-        }
-        throw invalid(field, "标识无效");
+        return RecordIds.parseId(value, () -> invalid(field, "标识无效"));
     }
 
     public static BusinessException invalid(String field, String detail) {

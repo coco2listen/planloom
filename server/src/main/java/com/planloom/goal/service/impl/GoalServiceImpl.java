@@ -60,8 +60,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class GoalServiceImpl implements GoalService {
-    private static final int STATS_BATCH_SIZE = 1000;
-
     private final GoalMapper mapper;
     private final GoalChangeSupport support;
     private final PhaseMapper phaseRows;
@@ -252,10 +250,6 @@ public class GoalServiceImpl implements GoalService {
             task.steps(), task.needsReview(), parentId, dependencies, phaseId);
     }
 
-    private static String refString(Map<String, IdMappingVO> refs, String ref, Type type) {
-        return ref == null ? null : Long.toString(resolve(refs, ref, type));
-    }
-
     private void allocate(Map<String, IdMappingVO> refs, String ref, Type type) {
         if (refs.containsKey(ref)) {
             throw invalidReference("clientRef 在同一请求中必须唯一");
@@ -269,10 +263,6 @@ public class GoalServiceImpl implements GoalService {
             throw invalidReference("无法解析对应类型的 clientRef");
         }
         return Long.parseLong(mapping.id());
-    }
-
-    private static Long optionalRef(Map<String, IdMappingVO> refs, String ref, Type type) {
-        return ref == null ? null : resolve(refs, ref, type);
     }
 
     private long nextId(Object resource) {

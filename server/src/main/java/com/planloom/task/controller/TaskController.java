@@ -32,7 +32,6 @@ import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -51,13 +50,13 @@ import static com.planloom.common.web.ListQueryParameters.date;
 import static com.planloom.common.web.ListQueryParameters.enumValue;
 import static com.planloom.common.web.ListQueryParameters.enumList;
 import static com.planloom.common.web.ListQueryParameters.invalid;
+import static com.planloom.common.web.RecordIds.parseId;
 
 @RestController
 @RequestMapping("/api/tasks")
 @RequiredArgsConstructor
 public class TaskController {
     private static final int MAX_QUERY_LENGTH = 200;
-    private static final Pattern ID_PATTERN = Pattern.compile("[0-9]{1,19}");
 
     private static final String STATUS = "status";
 
@@ -212,14 +211,7 @@ public class TaskController {
     }
 
     private static long taskId(String value) {
-        try {
-            if (ID_PATTERN.matcher(value).matches()) {
-                return Long.parseLong(value);
-            }
-        } catch (NumberFormatException error) {
-            throw invalid("taskId");
-        }
-        throw invalid("taskId");
+        return parseId(value, () -> invalid("taskId"));
     }
 
     private static Set<TaskStatus> statuses(MultiValueMap<String, String> query) {
@@ -253,20 +245,11 @@ public class TaskController {
         if (values == null) {
             return Set.of();
         }
-        try {
-            Set<Long> ids = values.stream().map(value -> {
-                if (!ID_PATTERN.matcher(value).matches()) {
-                    throw invalid(name);
-                }
-                return Long.parseLong(value);
-            }).collect(Collectors.toSet());
-            if (ids.isEmpty() || ids.size() != values.size()) {
-                throw invalid(name);
-            }
-            return ids;
-        } catch (NumberFormatException error) {
+        Set<Long> ids = values.stream().map(value -> parseId(value, () -> invalid(name))).collect(Collectors.toSet());
+        if (ids.isEmpty() || ids.size() != values.size()) {
             throw invalid(name);
         }
+        return ids;
     }
 
 }

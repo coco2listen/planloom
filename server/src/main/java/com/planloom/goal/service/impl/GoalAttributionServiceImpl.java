@@ -1,7 +1,5 @@
 package com.planloom.goal.service.impl;
 
-import com.planloom.common.exception.PreviewRefVO;
-import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalAttributionMapper;
 import com.planloom.goal.mapper.GoalAttributionMapper.GoalRecord;
 import com.planloom.goal.mapper.GoalAttributionMapper.PhaseRecord;
@@ -48,16 +46,6 @@ public class GoalAttributionServiceImpl implements GoalAttributionService {
                 goalStatus(row, phasesByGoal.getOrDefault(row.id(), List.of()), counts), row.archivedAt()))
             .collect(Collectors.toMap(GoalRow::id, Function.identity()));
         return new References(foundGoals, foundPhases);
-    }
-
-    @Override
-    public Map<Long, PreviewRefVO> previewReferences(Set<Long> ids) {
-        if (ids.isEmpty()) {
-            return Map.of();
-        }
-        return mapper.goals(ids.toString()).stream()
-            .collect(Collectors.toMap(GoalRecord::id,
-                row -> new PreviewRefVO(RefTargetType.GOAL, Long.toString(row.id()), row.name(), false)));
     }
 
     private static Phase.Status phaseStatus(PhaseRecord row, PhaseTaskCount count) {

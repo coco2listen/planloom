@@ -67,12 +67,6 @@ public class DayPlanItemLookupServiceImpl implements DayPlanItemLookupService {
     }
 
     @Override
-    public Long historicalTaskId(long id) {
-        PlanItem item = items.selectById(id);
-        return item == null ? null : item.getTaskId();
-    }
-
-    @Override
     public Map<ReviewRoundKey, List<RoundPlanItemVO>> reviewRoundItems(LocalDate date, Set<Long> sequenceIds) {
         if (sequenceIds.isEmpty() || items.publication(date.toString()) == null) {
             return Map.of();

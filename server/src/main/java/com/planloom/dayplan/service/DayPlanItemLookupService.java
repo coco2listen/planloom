@@ -24,7 +24,5 @@ public interface DayPlanItemLookupService {
 
     public Optional<CurrentItem> currentItem(long id);
 
-    public Long historicalTaskId(long id);
-
     public Map<ReviewRoundKey, List<RoundPlanItemVO>> reviewRoundItems(LocalDate date, Set<Long> sequenceIds);
 }

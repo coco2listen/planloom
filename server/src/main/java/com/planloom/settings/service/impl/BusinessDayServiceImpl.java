@@ -166,12 +166,6 @@ public class BusinessDayServiceImpl implements BusinessDayService {
     }
 
     @Override
-    @Transactional(rollbackFor = RuntimeException.class)
-    public BusinessDayVO freeze(LocalDate date) {
-        return view(fix(date), clock.instant());
-    }
-
-    @Override
     public Instant resolve(String local, Integer offsetMinutes, ZoneId zone) {
         try {
             LocalDateTime dateTime = LocalDateTime.parse(local);
