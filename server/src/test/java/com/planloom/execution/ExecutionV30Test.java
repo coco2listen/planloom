@@ -78,8 +78,7 @@ class ExecutionV30Test {
         IsolatedWorkspace.configure(properties, home);
         Path helper = Files.writeString(home.resolve("notify"), """
             #!/bin/sh
-            printf '%s\n' "$*" > "${0%/*}/notification.tmp"
-            mv "${0%/*}/notification.tmp" "${0%/*}/notification.log"
+            printf '%s\\n' "$*" >> "${0%/*}/notification.log"
             """);
         assertThat(helper.toFile().setExecutable(true)).isTrue();
         properties.add("planloom.notification.executable", helper::toString);
@@ -156,14 +155,46 @@ class ExecutionV30Test {
         if (stopped) {
             assertThat(delivered).doesNotExist();
         } else {
-            long timeout = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
-            while (Files.notExists(delivered) && System.nanoTime() < timeout) {
-                Thread.sleep(10);
-            }
-            assertThat(delivered).hasContent("deliver schedule-140 " + deadline.toEpochMilli() + " 计划外投入");
+            assertDeliveredNotice("deliver schedule-140 " + deadline.toEpochMilli() + " 计划外投入");
             assertThat(db.queryForObject("SELECT ended_at FROM execution_segment WHERE id=?", Long.class, segment))
                 .isNull();
         }
+    }
+
+    @Test
+    void planItemTimerClaimsAndDeliversDeadlineNoticeWhileTimerKeepsRunning() throws Exception {
+        Instant deadline = Instant.parse(DATE + "T12:05:00Z");
+        db.update("UPDATE plan_item SET end_at=? WHERE id=130", deadline.toEpochMilli());
+        when(scheduler.getClock()).thenReturn(Clock.fixed(deadline, ZoneOffset.UTC));
+
+        String segment = send(post(ITEM + "/timer"), ZERO, 201).at("/data/segmentId").asString();
+        ArgumentCaptor<Runnable> callback = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler).schedule(callback.capture(), eq(deadline));
+
+        clock("12:05");
+        callback.getValue().run();
+        callback.getValue().run();
+
+        assertThat(db.queryForObject("SELECT notice_used FROM plan_item WHERE id=130", Integer.class)).isEqualTo(1);
+        assertDeliveredNotice("deliver plan-130 " + deadline.toEpochMilli() + " 任务");
+        assertThat(db.queryForObject("SELECT ended_at FROM execution_segment WHERE id=?", Long.class, segment))
+            .isNull();
+    }
+
+    private static void assertDeliveredNotice(String expected) throws Exception {
+        Path delivered = home.resolve("notification.log");
+        long timeout = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        String output = "";
+        while (System.nanoTime() < timeout) {
+            if (Files.exists(delivered)) {
+                output = Files.readString(delivered);
+                if (output.endsWith("\n")) {
+                    break;
+                }
+            }
+            Thread.sleep(10);
+        }
+        assertThat(output).isEqualTo(expected + "\n");
     }
 
     @Test
