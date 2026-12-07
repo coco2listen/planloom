@@ -47,7 +47,6 @@ body:has(.rules-workbench) {
 .rules-workbench #review .row > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .rules-workbench #review .actions { flex-shrink: 0; }
 .rules-workbench #review .primary { background: var(--color-brand); }
-.rules-workbench .rule-proposal-impact { margin-top: 4px; font-size: var(--text-sm); }
 .rules-workbench #rule-records .record-list { gap: 2px; }
 .rules-workbench #rule-records .record-entry {
   min-height: 44px; padding: 8px 10px; border-color: transparent;
@@ -55,7 +54,6 @@ body:has(.rules-workbench) {
 @media (hover: hover) and (pointer: fine) {
   .rules-workbench #rule-records .record-entry:hover { background: var(--color-nav-hover); }
 }
-.rules-workbench .actions .proposal-info { display:inline-grid; place-items:center; padding:4px 8px; border-color:transparent; }
 .rules-workbench .record-filters {
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 0; border: 0; margin: 0 0 12px;
 }

@@ -49,9 +49,6 @@
   .field > span:first-child { font-weight: 500; }
   .field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .sticky-sidebar { position: sticky; top: 16px; align-self: start; }
-  .details-list { display: grid; gap: 0; margin: 0; }
-  .details-list > div { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 3fr); align-items: center; gap: 12px; padding-block: 10px; border-top: 1px solid var(--color-divider); }
-  .details-list dd { margin: 0; overflow-wrap: anywhere; }
   @media (max-width: 767px) {
     .page-frame { padding-inline: 16px; padding-block-end: calc(80px + env(safe-area-inset-bottom, 0px)); }
   }
@@ -69,9 +66,3 @@
   position: fixed; z-index: 41; inset: 50% auto auto 50%; margin: 0;
   transform: translate(-50%, -50%); transform-origin: top left; overscroll-behavior: contain;
 }
-
-.schedule-time-axis { position: relative; min-height: 18px; margin: 0; padding: 0; }
-.schedule-time-axis li { position: absolute; white-space: nowrap; transform: translateX(-50%); }
-.schedule-time-axis li:first-child { transform: none; }
-.schedule-time-axis li:last-child { transform: translateX(-100%); }
-.schedule-time-axis + details { color: var(--color-muted-foreground); font-size: var(--text-xs); }
