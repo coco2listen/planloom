@@ -1,0 +1,104 @@
+.active-task-picker {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+
+.active-task-trigger {
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--color-page-day-control-border, #dce2df);
+  border-radius: 10px;
+  background: var(--color-card, #fff);
+  color: var(--color-foreground, #1f2124);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.active-task-trigger[aria-invalid="true"] {
+  border-color: var(--color-destructive);
+}
+
+.active-task-path {
+  color: var(--color-muted-foreground, #625d68);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.active-task-popup:popover-open {
+  position: fixed;
+  inset: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  width: max-content;
+  max-height: calc(100dvh - 16px);
+  margin: 0;
+  padding: 2px 3px 8px;
+  overflow: auto;
+  border: 0;
+  background: transparent;
+  color: var(--color-foreground, #1f2124);
+}
+
+.active-task-menu {
+  flex: 0 0 auto;
+  width: 124px;
+  max-height: min(250px, 54dvh);
+  overflow: auto;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #cfc9d4;
+  border-radius: 9px;
+  box-shadow: 0 2px 5px #35214324;
+}
+
+.active-task-menu[data-picker-level="phase"] { width: 104px; }
+.active-task-menu[data-picker-level="task"] { width: 186px; }
+
+.active-task-menu-title,
+.active-task-menu p {
+  color: #645a68;
+  font-size: 12px;
+  padding: 3px 8px;
+}
+
+.active-task-menu button {
+  display: block;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 7px;
+  background: #fff;
+  text-align: left;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.active-task-menu button:hover { background: #f5f2f8; }
+
+.active-task-menu button[aria-expanded="true"],
+.active-task-menu button[aria-current="true"] {
+  background: #ece5fa;
+  color: #4e3b65;
+}
+
+.active-task-picker button:focus-visible {
+  outline: 2px solid #75548e;
+  outline-offset: -2px;
+}
+
+@media (max-width: 767px) {
+  .active-task-trigger { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .active-task-menu ~ .active-task-menu {
+    animation: active-task-menu-enter 150ms cubic-bezier(.2, .75, .25, 1);
+  }
+}
+
+@keyframes active-task-menu-enter {
+  from { transform: translateX(-8px); opacity: .45; }
+}

@@ -1,16 +1,60 @@
-import { useFormContext, useWatch } from 'react-hook-form';
+import { useQueries } from '@tanstack/react-query';
+import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select';
+import { goalDetailQuery } from '../../goal/api/goals';
+import { distinctGoalLabels } from '../../goal/types/goal';
 import { useDueReviewRounds } from '../../repetition/api/repetition';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
 import { useListTasks, type useTaskDetail } from '../../task/api/tasks';
 import { describeTaskPredecessors } from '../../task/components/TaskDependencyLock';
-import { taskStatuses } from '../../task/types/task';
+import { taskStatuses, type TaskListItem } from '../../task/types/task';
 import type { FreeSlotVO } from '../types/dayplan';
+import { ActiveTaskPicker, type ActiveTaskGoal } from './ActiveTaskPicker';
 import { errorMessage, RangeFields, TagField, type DayFields } from './DayDialog';
 
-export function PlanItemFields({ date, allowEmpty, freeSlot, tags, taskDetail }: {
+function useActiveTaskGoals(tasks: readonly TaskListItem[]) {
+  const goalIds = new Set<string>();
+  const phaseTasks = new Map<string, Map<string, string>>();
+  for (const task of tasks) {
+    if (task.archived || task.status !== 'TODO') continue;
+    for (const { goal, phase } of task.attributions) {
+      goalIds.add(goal.id);
+      let members = phaseTasks.get(phase.id);
+      if (!members) {
+        members = new Map();
+        phaseTasks.set(phase.id, members);
+      }
+      members.set(task.taskId, task.name);
+    }
+  }
+  const details = useQueries({ queries: Array.from(goalIds, goalDetailQuery) });
+  const goals: ActiveTaskGoal[] = [];
+  for (const { data } of details) {
+    if (!data || data.goal.status !== 'ACTIVE' || data.goal.archivedAt != null) continue;
+    const phases = data.phases.flatMap(phase => {
+      const members = phaseTasks.get(phase.phaseId);
+      if (phase.status !== 'IN_PROGRESS' || !members?.size) return [];
+      return [{
+        id: phase.phaseId,
+        name: phase.name,
+        tasks: Array.from(members, ([id, name]) => ({ id, name })),
+      }];
+    });
+    if (phases.length) goals.push({ id: data.goal.goalId, name: data.goal.name, phases });
+  }
+  const labels = distinctGoalLabels(new Map(goals.map(goal => [goal.id, goal.name])));
+  return {
+    goals: goals.map(goal => ({ ...goal, name: labels.get(goal.id) ?? goal.name })),
+    loading: details.some(query => query.isPending),
+    error: details.some(query => query.isError),
+    retry: () => details.filter(query => query.isError).forEach(query => { void query.refetch(); }),
+  };
+}
+
+export function PlanItemFields({ date, allowEmpty, activeTasksOnly, freeSlot, tags, taskDetail }: {
   date: string;
   allowEmpty?: boolean;
+  activeTasksOnly?: boolean;
   freeSlot?: FreeSlotVO;
   tags: ActivityTagVO[];
   taskDetail: ReturnType<typeof useTaskDetail>;
@@ -22,11 +66,23 @@ export function PlanItemFields({ date, allowEmpty, freeSlot, tags, taskDetail }:
   const taskMode = kind === 'TASK';
   const reviewMode = kind === 'REVIEW';
   const availableTags = tags.filter(tag => tag.category === (kind === 'LIFE' ? 'LIFE' : 'TASK'));
-  const taskList = useListTasks({ status: 'all', includeArchived: true, includeUnmetPredecessors: true }, { enabled: taskMode || reviewMode });
+  const activeTaskMode = activeTasksOnly && taskMode;
+  const taskList = useListTasks({
+    status: activeTaskMode ? 'TODO' : 'all',
+    includeArchived: activeTaskMode ? undefined : true,
+    includeUnmetPredecessors: true,
+  }, { enabled: taskMode || reviewMode });
   const selectedTaskId = useWatch({ control, name: 'taskId' }) ?? '';
   const dueRounds = useDueReviewRounds(date, reviewMode && !selectedTaskId);
   const scope = taskDetail.isSuccess ? taskDetail.data.task.executionScope : undefined;
   const tasks = taskList.data?.items ?? [];
+  const active = useActiveTaskGoals(activeTaskMode ? tasks : []);
+  const setTaskTag = (taskId: string) => {
+    const tag = tasks.find(candidate => candidate.taskId === taskId)?.activityTag;
+    if (tag && availableTags.some(candidate => candidate.activityTagId === tag.activityTagId)) {
+      setValue('activityTagId', tag.activityTagId);
+    }
+  };
   const reviewOptions = selectedTaskId
     ? (taskDetail.data?.review.sequences ?? []).flatMap(sequence => {
       const next = sequence.rounds.find(round => !round.passBusinessDate);
@@ -43,7 +99,11 @@ export function PlanItemFields({ date, allowEmpty, freeSlot, tags, taskDetail }:
     <fieldset className="plan-item-choices">
       <legend>安排内容</legend>
       <label><input type="radio" value="TASK" defaultChecked={initialKind === 'TASK'} {...register('kind')}
-        onClick={() => { if (!taskMode) setValue('activityTagId', ''); }}
+        onClick={() => {
+          if (taskMode) return;
+          setValue('activityTagId', '');
+          if (activeTasksOnly) setValue('taskId', '');
+        }}
         disabled={!tags.some(tag => tag.category === 'TASK')} />
         <span>已有任务</span></label>
       {tags.some(tag => tag.category === 'TASK') && <label><input type="radio" value="REVIEW" defaultChecked={false} {...register('kind')}
@@ -60,18 +120,37 @@ export function PlanItemFields({ date, allowEmpty, freeSlot, tags, taskDetail }:
     </fieldset>
     {!emptyPlan && <>
       <div className="plan-item-fields">
-        {(taskMode || reviewMode) && <label>{reviewMode ? '按任务查找复习' : '任务'}
+        {activeTaskMode && <Controller name="taskId" control={control} defaultValue=""
+          rules={{
+            validate: (id, values) => values.kind !== 'TASK'
+              || active.goals.some(goal => goal.phases.some(phase => phase.tasks.some(task => task.id === id)))
+              || '请选择可用任务',
+          }}
+          render={({ field, fieldState }) => <div className="min-w-0">
+            <ActiveTaskPicker
+              goals={active.goals}
+              value={field.value ?? ''}
+              valueLabel={tasks.find(task => task.taskId === field.value)?.name ?? taskDetail.data?.task.name}
+              onChange={taskId => { field.onChange(taskId); setTaskTag(taskId); }}
+              triggerRef={field.ref}
+              invalid={fieldState.invalid}
+              loading={taskList.isPending || active.loading}
+              error={taskList.isError || active.error}
+              onRetry={() => {
+                if (taskList.isError) void taskList.refetch();
+                active.retry();
+              }}
+            />
+            {fieldState.error?.message && <small className="day-inline-error" role="alert">{fieldState.error.message}</small>}
+          </div>} />}
+        {((taskMode && !activeTaskMode) || reviewMode) && <label>{reviewMode ? '按任务查找复习' : '任务'}
           <NativeSelect className="w-full" aria-invalid={!!formState.errors.taskId} {...register('taskId', {
             onChange: event => {
               if (reviewMode) {
                 setValue('reviewSequenceId', '');
                 return;
               }
-              const task = tasks.find(candidate => candidate.taskId === event.target.value);
-              const tag = task?.activityTag;
-              if (tag && availableTags.some(candidate => candidate.activityTagId === tag.activityTagId)) {
-                setValue('activityTagId', tag.activityTagId);
-              }
+              setTaskTag(event.target.value);
             },
           })} required={taskMode} defaultValue={''}>
             <NativeSelectOption value="" disabled={taskMode}>{taskList.isPending ? '正在读取任务…' : reviewMode ? '所有到期轮次' : '请选择任务'}</NativeSelectOption>
@@ -99,7 +178,7 @@ export function PlanItemFields({ date, allowEmpty, freeSlot, tags, taskDetail }:
       {taskMode && unmet.length > 0 && <p role="status" className="text-sm text-muted-foreground">
         依赖锁定，等待前置任务 {describeTaskPredecessors(unmet)}
       </p>}
-      {(taskMode || reviewMode) && taskList.isError && <p role="alert">{errorMessage(taskList.error)}
+      {!activeTaskMode && (taskMode || reviewMode) && taskList.isError && <p role="alert">{errorMessage(taskList.error)}
         <button type="button" className="day-link" onClick={() => void taskList.refetch()}>重新读取任务</button></p>}
       {reviewMode && !selectedTaskId && dueRounds.isError && <p role="alert">无法读取到期轮次。
         <button type="button" className="day-link" onClick={() => void dueRounds.refetch()}>重新读取轮次</button></p>}

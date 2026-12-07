@@ -236,7 +236,7 @@ export function DayPlanPage({ date }: { date: string }) {
         kind: item ? undefined : !formalPlan && !planTags.length ? 'EMPTY' : planTags.some(t => t.category === 'TASK') ? 'TASK' : 'LIFE',
         start: init ? formatLocal(init.startAt, zone) : '', end: init ? formatLocal(init.endAt, zone) : '',
       },
-      planItemContent: item ? undefined : taskDetail => <PlanItemFields date={date} allowEmpty={!formalPlan} freeSlot={freeSlot} tags={planTags} taskDetail={taskDetail} />,
+      planItemContent: item ? undefined : taskDetail => <PlanItemFields date={date} allowEmpty={!formalPlan} activeTasksOnly={Boolean(formalPlan)} freeSlot={freeSlot} tags={planTags} taskDetail={taskDetail} />,
       submit: async input => {
         if (!formalPlan && input.kind === 'EMPTY') {
           await api.createDayPlan(date);

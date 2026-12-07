@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { z } from 'zod';
 import { dueHint, goalNature, goalStatus, phaseStatus, priority } from '../../../../../local/src/protocol/goal.js';
@@ -61,10 +61,11 @@ export function useListGoals(search: GoalSearch & { includeDependencyBlockers?: 
 }
 
 export const goalDetailKey = (id: string) => ['goals', 'detail', id] as const;
-export const useGoalDetail = (id: string, enabled = true) => useQuery({
-  queryKey: goalDetailKey(id), enabled, refetchOnWindowFocus: 'always',
+export const goalDetailQuery = (id: string) => queryOptions({
+  queryKey: goalDetailKey(id), refetchOnWindowFocus: 'always',
   queryFn: ({ signal }) => request<GoalDetail>(`/api/goals/${encodeURIComponent(id)}`, { signal }).then(r => r.data.data),
 });
+export const useGoalDetail = (id: string, enabled = true) => useQuery({ ...goalDetailQuery(id), enabled });
 
 const id = z.string().regex(/^\d{1,19}$/), count = z.int().nonnegative(), optText = z.string().max(4000).nullable();
 const infoFields = { name: z.string().min(1).max(200).refine(v => v.trim().length > 0), description: optText };
