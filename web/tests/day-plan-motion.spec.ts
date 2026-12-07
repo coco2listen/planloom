@@ -24,21 +24,21 @@ async function createPlan(request: APIRequestContext, hours: string[]) {
   return { date, items }
 }
 
-async function recordDetails(page: Page, selector: string, click: () => Promise<void>) {
-  const recording = await page.evaluateHandle(selector => ({
+async function recordDetails(page: Page, selector: string, trigger: () => Promise<void>, { keyboard = false, sheet = false } = {}) {
+  const recording = await page.evaluateHandle(({ selector, keyboard, sheet }) => ({
     frames: new Promise<DetailFrame[]>(resolve => {
-      document.addEventListener('click', () => {
+      document.addEventListener(keyboard ? 'keydown' : 'click', () => {
         const frames: DetailFrame[] = []
         const start = performance.now()
         function sample(now: number) {
           const panel = document.querySelector(selector)
-          const detail = panel?.querySelector('.day-selected-item')
+          const detail = sheet ? panel : panel?.querySelector('.day-selected-item')
           if (panel && detail) {
             const style = getComputedStyle(detail)
             frames.push({
               left: Math.round(panel.getBoundingClientRect().left),
               opacity: Number(style.opacity),
-              translate: style.translate === 'none' ? 0 : Number.parseFloat(style.translate),
+              translate: style.translate === 'none' ? 0 : Number.parseFloat(style.translate.split(' ')[sheet ? 1 : 0] ?? '0'),
             })
           }
           if (now - start < 350) requestAnimationFrame(sample)
@@ -47,9 +47,9 @@ async function recordDetails(page: Page, selector: string, click: () => Promise<
         requestAnimationFrame(sample)
       }, { capture: true, once: true })
     }),
-  }), selector)
+  }), { selector, keyboard, sheet })
   try {
-    await click()
+    await trigger()
     const frames = await recording.evaluate(recording => recording.frames)
     expect(frames.at(-1)).toMatchObject({ opacity: 1, translate: 0 })
     return frames
@@ -58,12 +58,12 @@ async function recordDetails(page: Page, selector: string, click: () => Promise<
   }
 }
 
-function expectContentTransition(frames: DetailFrame[]) {
+function expectContentTransition(frames: DetailFrame[], direction = 1) {
   const start = frames[0]
   const hasIntermediateFrame = frames.some(({ opacity, translate }) =>
-    opacity > start.opacity && opacity < 1 && translate > 0 && translate < start.translate,
+    opacity > start.opacity && opacity < 1 && translate * direction > 0 && translate * direction < start.translate * direction,
   )
-  expect(hasIntermediateFrame, '详情内容应淡入并从右侧移动').toBe(true)
+  expect(hasIntermediateFrame, '详情内容应沿切换方向淡入').toBe(true)
 }
 
 function expectImmediateDetails(frames: DetailFrame[]) {
@@ -85,9 +85,9 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       }))
       await page.goto('/day/' + date)
       const card = page.locator('article[data-schedule-item]').nth(1)
-      const panel = page.getByRole('tabpanel', { name: '选中项详情' })
+      const panel = page.getByRole('tabpanel', { name: '选中项' })
       await expect(panel.getByText(/12:00.*12:30/)).toBeVisible()
-      const frames = await recordDetails(page, '.dic2-rail', () => card.click({ position: { x: 5, y: 10 } }))
+      const frames = await recordDetails(page, '.day-inspector', () => card.click({ position: { x: 5, y: 10 } }))
       await expect(panel.getByText(/13:00.*13:30/)).toBeVisible()
       if (reducedMotion === 'reduce') {
         expectImmediateDetails(frames)
@@ -97,25 +97,33 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       }
     })
 
-    test('窄屏从时间轴切到计划详情', async ({ page, request }) => {
-      await page.setViewportSize({ width: 680, height: 900 })
+    test('窄屏从卡片打开自适应时段详情并归还焦点', async ({ page, request }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
       const { date, items: [item] } = await createPlan(request, ['12'])
       await page.goto('/day/' + date)
-      await page.getByRole('button', { name: '时间轴', exact: true }).click()
-      const timeline = page.getByRole('dialog', { name: '时间轴' })
-      const entry = timeline.locator('#day-track-item-' + item.planItemId)
-      await expect(entry).toBeVisible()
-      await timeline.evaluate(async panel => {
-        await Promise.allSettled(panel.getAnimations().map(animation => animation.finished))
-      })
-      const frames = await recordDetails(page, '.day-details-drawer', () => entry.click())
-      const panel = page.getByRole('dialog', { name: '计划详情' })
+      await expect(page.getByRole('button', { name: '时间轴', exact: true })).toHaveCount(0)
+      const entry = page.locator(`#plan-item-${item.planItemId} .day-item-title`)
+      const frames = await recordDetails(page, '.day-details-sheet', () => entry.click(), { sheet: true })
+      const panel = page.getByRole('dialog', { name: '时段详情' })
       await expect(panel.getByText(/12:00.*12:30/)).toBeVisible()
+      await expect(panel.getByRole('button', { name: '关闭', exact: true })).toBeVisible()
       if (reducedMotion === 'reduce') expectImmediateDetails(frames)
       else expectContentTransition(frames)
-      await page.keyboard.press('Escape')
-      await expect(panel).toBeHidden()
-      await expect(page.locator(`#plan-item-${item.planItemId} .day-item-title`)).toBeFocused()
+      const exit = await panel.evaluateHandle(element => ({
+        mountedOnNextFrame: new Promise<boolean>(resolve => {
+          document.addEventListener('keydown', () => {
+            requestAnimationFrame(() => resolve(element.isConnected))
+          }, { once: true })
+        }),
+      }))
+      try {
+        await page.keyboard.press('Escape')
+        expect(await exit.evaluate(recording => recording.mountedOnNextFrame)).toBe(reducedMotion === 'no-preference')
+      } finally {
+        await exit.dispose()
+      }
+      await expect(panel).toHaveCount(0)
+      await expect(entry).toBeFocused()
     })
   })
 }
@@ -123,12 +131,25 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
 test('宽屏右栏已展开时直接点击另一张卡片', async ({ page, request }) => {
   const { date, items: [first, second] } = await createPlan(request, ['12', '13'])
   await page.goto('/day/' + date)
-  const panel = page.getByRole('tabpanel', { name: '选中项详情' })
+  const panel = page.getByRole('tabpanel', { name: '选中项' })
   await expect(panel.getByText(/12:00.*12:30/)).toBeVisible()
   await expect(page.locator('#plan-item-' + first.planItemId)).toHaveAttribute('data-selected', 'true')
   const card = page.locator('#plan-item-' + second.planItemId)
-  const frames = await recordDetails(page, '.dic2-rail', () => card.click({ position: { x: 5, y: 10 } }))
+  const frames = await recordDetails(page, '.day-inspector', () => card.click({ position: { x: 5, y: 10 } }))
   await expect(panel.getByText(/13:00.*13:30/)).toBeVisible()
   expect(new Set(frames.map(frame => frame.left)).size).toBe(1)
   expectContentTransition(frames)
+
+  const title = card.locator('.day-item-title')
+  await title.focus()
+  const keyboardFrames = await recordDetails(page, '.day-inspector', () => title.press('ArrowUp'), { keyboard: true })
+  await expect(panel.getByText(/12:00.*12:30/)).toBeVisible()
+  expectContentTransition(keyboardFrames, -1)
+
+  const detailTab = page.getByRole('tab', { name: '选中项' })
+  const notesTab = page.getByRole('tab', { name: '当日备注' })
+  await detailTab.focus()
+  await detailTab.press('ArrowRight')
+  await expect(notesTab).toBeFocused()
+  await expect(notesTab).toHaveAttribute('aria-selected', 'true')
 })

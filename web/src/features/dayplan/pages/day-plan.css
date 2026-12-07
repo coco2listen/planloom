@@ -11,73 +11,189 @@ body:has(.day-formal-page) {
   --color-page-day-ink: #4e3b65;
 }
 
-.dic2-detail-slot .day-selected-item {
-  border: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  background: transparent !important;
+:is(.day-inspector, .day-details-sheet) {
+  --day-inspector-surface: #f5f2ec;
+  --day-inspector-nested: #faf9f7;
+  --day-inspector-border: #e4e2dd;
+  --day-inspector-action: #efeeeb;
 }
 
-.dic2-detail-slot .day-compact-body { max-block-size: none !important; }
-.dic2-notes-slot .panel { border: 0; padding: 0; background: transparent; box-shadow: none; }
+.day-inspector {
+  position: sticky;
+  top: 76px;
+  align-self: start;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--day-inspector-border);
+  border-radius: 16px;
+  background: var(--day-inspector-surface);
+}
 
-.app-dialog.day-plan-drawer[data-state] {
-  inset: 0 0 0 auto;
+.day-inspector-tabs {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  inline-size: min(100%, 380px);
-  block-size: 100dvh;
-  max-block-size: none;
-  padding: 0;
-  overflow: hidden;
-  border-radius: 0;
-  transform: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #ecebe8;
 }
 
-.app-dialog.day-details-drawer[data-state] {
+.day-inspector-tabs button {
+  min-height: 30px;
+  border-radius: 7px;
+  color: var(--color-page-day-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.day-inspector-tabs button[data-state="active"] {
+  background: var(--day-inspector-nested);
+  color: var(--color-page-day-text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(31 33 36 / 5%);
+}
+
+.day-inspector-stage {
+  margin: 6px -10px -6px;
+  padding: 6px 10px;
+  overflow-x: clip;
+}
+
+.day-inspector-notes .panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.day-inspector-note-list[data-empty="true"] {
+  align-items: center;
+  justify-content: center;
+  min-height: 168px;
+  padding: 20px;
+  border: 1px solid var(--day-inspector-border);
+  border-radius: 10px;
+  background: var(--day-inspector-nested);
+  font-size: 13px;
+  text-align: center;
+}
+
+.day-inspector-note-list li {
+  padding: 8px 10px;
+  border: 1px solid var(--day-inspector-border);
+  border-radius: 9px;
+  background: var(--day-inspector-nested);
+  font-size: 13px;
+}
+
+.day-inspector-note-list button { min-height: 32px; }
+.day-inspector-note-list > header { display: contents; }
+
+.app-dialog.day-details-sheet[data-state] {
+  inset: auto 0 0;
   display: flex;
   flex-direction: column;
-  inline-size: min(100%, 360px);
-  border-left: 1px solid #e3dfd7;
-  box-shadow: -12px 0 32px -12px rgb(31 33 36 / 18%);
-  color: #212726;
-  font: 14px/20px var(--font-page-day);
-}
-
-.app-dialog.day-details-drawer .day-selected-item {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  flex: 1 1 auto;
-}
-
-.app-dialog-overlay.day-drawer-overlay {
-  background: linear-gradient(oklab(0 0 0 / 0.1), oklab(0 0 0 / 0.1));
-  backdrop-filter: blur(4px);
-}
-
-.app-dialog.day-plan-drawer,
-.app-dialog-overlay.day-drawer-overlay {
-  --surface-enter: 200ms;
-  --surface-exit: 140ms;
-  --surface-ease: cubic-bezier(.32, .72, 0, 1);
-}
-
-.app-dialog.day-plan-drawer {
-  --surface-x: 16px;
+  width: min(100%, 560px);
+  max-height: 82dvh;
+  margin-inline: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--day-inspector-border);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--day-inspector-surface);
+  box-shadow: 0 -10px 32px rgb(31 33 36 / 16%);
+  transform: none;
+  transition: none;
   --surface-scale: 1;
 }
 
+.app-dialog-overlay.day-sheet-overlay {
+  background: rgb(31 33 36 / 36%);
+  backdrop-filter: none;
+}
+
+.day-sheet-handle {
+  flex: none;
+  width: 36px;
+  height: 4px;
+  margin: 10px auto 4px;
+  border-radius: 999px;
+  background: #cfc8bc;
+}
+
+.day-sheet-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px 4px;
+  border-bottom: 1px solid var(--day-inspector-border);
+}
+
+.day-sheet-heading button,
+.day-sheet-footer button { min-width: 44px; min-height: 44px; }
+
+.day-sheet-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px;
+}
+
+.day-sheet-footer {
+  flex: none;
+  padding: 10px 16px max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--day-inspector-border);
+  background: var(--color-card);
+}
+
+.day-sheet-heading button { border-color: transparent; background: transparent; }
+
+.day-sheet-footer button {
+  width: 100%;
+  border-color: var(--day-inspector-border);
+  background: var(--day-inspector-nested);
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  html[data-input="pointer"] :is(
-    .dic2-detail-slot:not([data-dir]) > .day-selected-item,
-    .app-dialog.day-details-drawer[data-state="open"] > .day-selected-item
-  ) {
-    transition: opacity 180ms cubic-bezier(.23, 1, .32, 1),
-                translate 180ms cubic-bezier(.23, 1, .32, 1);
-    @starting-style {
-      opacity: .6;
-      translate: 8px 0;
-    }
+  .day-inspector-pane[data-direction="forward"] > * {
+    --day-inspector-direction: 10px;
+    animation: day-inspector-slide 180ms cubic-bezier(.23, 1, .32, 1) both;
   }
+
+  .day-inspector-pane[data-direction="backward"] > * {
+    --day-inspector-direction: -10px;
+    animation: day-inspector-slide 180ms cubic-bezier(.23, 1, .32, 1) both;
+  }
+
+  .app-dialog.day-details-sheet[data-state="open"] {
+    animation: day-sheet-enter 190ms cubic-bezier(.23, 1, .32, 1) both;
+  }
+
+  .app-dialog.day-details-sheet[data-state="closed"] {
+    animation: day-sheet-exit 140ms ease-in both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-dialog.day-details-sheet[data-state],
+  .app-dialog-overlay.day-sheet-overlay[data-state] {
+    animation: none;
+    transition: none;
+  }
+}
+
+@keyframes day-inspector-slide {
+  from { opacity: 0; translate: var(--day-inspector-direction) 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes day-sheet-enter {
+  from { opacity: 0; translate: 0 18px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes day-sheet-exit {
+  to { opacity: 0; translate: 0 18px; }
 }

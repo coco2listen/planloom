@@ -205,10 +205,34 @@ test('单日例外首次创建后续写同一例外，删除后恢复基础模�
     },
   })
   await page.goto(new URL(`/day/${businessDate}`, origin).href)
+  const dateTrigger = page.getByRole('button', { name: /打开日期选择器/ })
+  await dateTrigger.click()
+  const calendar = page.getByRole('dialog', { name: '日历' })
+  await expect(calendar.getByRole('button', { name: /2026年11月22日.*已选/ })).toBeFocused()
+  await calendar.getByRole('button', { name: '上个月' }).click()
+  await expect(calendar.getByText('2026年10月', { exact: true })).toBeVisible()
+  await calendar.getByRole('button', { name: '下个月' }).click()
+  await expect(calendar.getByText('2026年11月', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dateTrigger).toBeFocused()
+
+  await page.setViewportSize({ width: 320, height: 640 })
+  const more = page.getByRole('button', { name: '更多当日操作' })
+  await more.focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: '调整当日作息' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(more).toBeFocused()
+  await expect(page.getByRole('menu')).toBeHidden()
+  await page.setViewportSize({ width: 1440, height: 900 })
+
   const trigger = page.getByRole('button', { name: '调整当日作息' })
   const editor = page.getByRole('dialog', { name: '调整当日作息' })
   const tag = editor.getByRole('combobox', { name: '时段 1 活动标签' })
   await trigger.click()
+  await expect(tag).toBeFocused()
+  await expect(editor.getByRole('img', { name: '业务日时段占比' })).toBeVisible()
+  await expect(editor.getByText('+1d', { exact: true })).toBeVisible()
   await tag.selectOption('2')
   await editor.getByRole('button', { name: '取消' }).click()
   await expect(trigger).toBeFocused()
@@ -216,7 +240,7 @@ test('单日例外首次创建后续写同一例外，删除后恢复基础模�
 
   await trigger.click()
   await tag.selectOption('2')
-  await editor.getByRole('button', { name: '保存', exact: true }).click()
+  await editor.getByRole('button', { name: '保存作息', exact: true }).click()
   try {
     await expect.poll(() => writes.length).toBe(1)
     await expect(editor.getByRole('checkbox', { name: '固定占用' })).toBeDisabled()
@@ -229,7 +253,7 @@ test('单日例外首次创建后续写同一例外，删除后恢复基础模�
   await trigger.click()
   await expect(tag).toHaveValue('2')
   await editor.getByRole('checkbox', { name: '固定占用' }).check()
-  await editor.getByRole('button', { name: '保存', exact: true }).click()
+  await editor.getByRole('button', { name: '保存作息', exact: true }).click()
   await expect(editor).toBeHidden()
   await expect.poll(() => writes).toEqual([
     { method: 'POST', body: { businessDate, slots: [{ start: null, end: null, activityTagId: '2', fixedOccupied: false }] } },

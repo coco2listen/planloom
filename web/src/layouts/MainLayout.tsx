@@ -1,25 +1,20 @@
-import { Link, Outlet, useLocation, useRouter } from '@tanstack/react-router';
-import { CalendarClock, ChartSpline, CloudAlert, CloudOff, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
+import { Link, Outlet, useLocation } from '@tanstack/react-router';
+import { CalendarClock, ChartSpline, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import { useGetDayPlan } from '../features/dayplan/api/dayplan';
 import { useGetHealth } from '../app/service-health';
+import { ConnectionButton } from '../components/common/ConnectionReadStatus';
 import { CurrentBusinessDateContext, useAppShell } from '../features/settings/api/app-shell';
 import { queryClient } from '../app/providers';
-import { serviceUnavailable } from '../lib/http';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { Brand } from '../components/common/Brand';
 import { DeletionNoticeContext, DesignToast, useDesignToast } from '../components/common/DesignFeedback';
 import { LiquidGlassNav, type NavItemConfig } from './LiquidGlassNav';
 import './main-layout.css';
 
-const connectionLabels = { connected: '已连接', degraded: '服务异常', unavailable: '服务不可用' } as const;
-
 export function MainLayout() {
   const { pathname, hash } = useLocation();
-  const router = useRouter();
-  const health = useGetHealth(3000);
-  const unavailable = serviceUnavailable(health.error);
-  const abnormal = health.isError || health.data?.data.data.status === 'DEGRADED';
+  useGetHealth(3000);
   const inSchedule = pathname === '/schedule';
   const matchesSection = (path: string) => pathname === path || pathname.startsWith(path + '/');
   const deletion = useDesignToast();
@@ -64,9 +59,6 @@ export function MainLayout() {
   ], [rulesShort]);
 
   const activeKey = pathname === '/' ? 'day' : navItems.find(item => matchesSection(item.to))?.key ?? '';
-  const connectionState = unavailable ? 'unavailable' : abnormal ? 'degraded' : 'connected';
-  const connLabel = connectionLabels[connectionState];
-
   return <>
     <div className="topbar-shell sticky top-0 z-[35] border-b border-[#e5e8e7]/72 bg-[#faf7f2]/92 backdrop-blur-[10px]" data-schedule={inSchedule || undefined}>
       <header className="topbar relative mx-auto grid min-h-[56px] max-w-[1184px] grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-x-4 gap-y-2 px-8 max-xl:px-6 max-lg:gap-x-2.5 max-md:min-h-[52px] max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-2 max-md:px-4 text-[#1f2124]" data-schedule={inSchedule || undefined}>
@@ -75,14 +67,7 @@ export function MainLayout() {
         </Link>
         {!isMobile && <div className="flex max-w-full items-center justify-self-center"><LiquidGlassNav items={navItems} activeKey={activeKey} compact={isCompactTablet} /></div>}
         <div className="flex items-center justify-self-end gap-2 text-[var(--color-foreground)]">
-          <button type="button"
-            className={`connection inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[10px] border border-transparent bg-transparent text-[13px] font-medium whitespace-nowrap transition-colors ${connectionState === 'connected' ? 'w-8 p-0 max-md:min-h-9 max-md:w-9 hover:border-[#dce2df] hover:bg-[#f8f7f4]' : ''}`}
-            data-status={connectionState} onClick={() => { void queryClient.refetchQueries({ type: 'active' }); void router.invalidate(); }}
-            title={connectionState === 'connected' ? '已连接 · 点击刷新' : `${connLabel} · 点击重试`} aria-label={`${connLabel}，刷新状态`}>
-            {connectionState === 'connected' ? <span className="size-2 rounded-full bg-[#4e9a57] shadow-[0_0_0_3px_#e4f3e6]" aria-hidden="true" />
-              : connectionState === 'degraded' ? <><CloudAlert size={15} aria-hidden="true" /><span>{connLabel}</span></>
-              : <><CloudOff size={15} aria-hidden="true" /><span>{connLabel}</span></>}
-          </button>
+          <ConnectionButton />
           <Link className="topbar-settings-link inline-flex min-h-8 max-md:min-h-9 items-center justify-center gap-[5px] rounded-[10px] border border-[#dce2df] bg-[#f8f7f4] px-[11px] max-md:px-2.5 text-[13px] font-medium text-[#1f2124] whitespace-nowrap no-underline transition-colors hover:border-[#d8cbec] hover:bg-[#ece5fa] hover:text-[#4e3b65]"
             to="/settings" activeOptions={{ includeSearch: false }} search={{}} aria-label="设置">
             <Settings2 size={15} aria-hidden="true" /><span>设置</span>

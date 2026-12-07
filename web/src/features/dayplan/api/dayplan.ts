@@ -44,9 +44,9 @@ export function deletePlanItem(planItemId: string) {
   });
 }
 
-export function createDayPlan(date: string) {
+export function createDayPlan(date: string, items: CreatePlanItemDTO[] = []) {
   return request<{ formalPlan: FormalPlanSummaryVO; items: DayPlanItemVO[] }>(`/api/days/${date}/plan`, {
-    method: 'POST', json: { items: [] },
+    method: 'POST', json: { items },
     validateData: value => value?.formalPlan?.businessDate === date && Array.isArray(value?.items),
   });
 }

@@ -82,6 +82,7 @@ test('撤销复习达标保留真实投入，任务迁移后投入归入当前�
   const note = '索引复习耗时十分钟'
   await page.getByRole('button', { name: '添加每日备注' }).click()
   const noteEditor = page.getByRole('dialog', { name: '添加每日备注' })
+  await expect(noteEditor.getByRole('textbox', { name: '备注正文' })).toBeFocused()
   await noteEditor.getByRole('combobox', { name: '用途' }).selectOption('FACT')
   await noteEditor.getByRole('textbox', { name: '备注正文' }).fill(note)
   await noteEditor.getByRole('button', { name: '保存备注' }).click()

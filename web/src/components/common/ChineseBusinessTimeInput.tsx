@@ -2,6 +2,7 @@ import { addDays, formatISO } from 'date-fns';
 import { TZDate } from '@date-fns/tz';
 import { useRef, useState, type Ref } from 'react';
 import { z } from 'zod';
+import { cn } from 'cn';
 import { displayMonthDay } from '../../lib/business-time';
 
 const QUICK_TIMES = ['09:00', '12:00', '14:00', '18:00', '21:00', '23:00'];
@@ -13,7 +14,7 @@ function parseLocalValue(value: string | undefined, fallbackDate: string) {
 }
 
 export function ChineseBusinessTimeInput({
-  value, onChange, businessDate, label, name, required, disabled, invalid, showQuickPicks = false, inputRef, latestDate,
+  value, onChange, businessDate, label, name, required, disabled, invalid, showQuickPicks = false, inputRef, latestDate, compact = false,
 }: {
   value?: string;
   onChange: (nextLocal: string) => void;
@@ -26,6 +27,7 @@ export function ChineseBusinessTimeInput({
   showQuickPicks?: boolean;
   inputRef?: Ref<HTMLInputElement>;
   latestDate?: string;
+  compact?: boolean;
 }) {
   const [emptyDate, setEmptyDate] = useState(businessDate);
   const [dateDraft, setDateDraft] = useState<string>();
@@ -69,13 +71,13 @@ export function ChineseBusinessTimeInput({
             if (valid) emit(date, parsed.time);
           }} />
       </label>}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <div className="inline-flex items-center border border-[#e3dfd7] rounded-lg bg-[#faf7f2] p-0.5 gap-0.5" role="group" aria-label={`${label}业务日归属`}>
+      <div className={cn("flex items-center gap-1.5", compact ? "day-schedule-time-input" : "flex-wrap")}>
+        {!compact && <div className="inline-flex items-center border border-[#e3dfd7] rounded-lg bg-[#faf7f2] p-0.5 gap-0.5" role="group" aria-label={`${label}业务日归属`}>
           <button type="button" className={dayBtnCls} aria-pressed={activeDate === businessDate} disabled={disabled}
             onClick={() => switchDay(false)}>当日 {displayMonthDay(businessDate)}</button>
           <button type="button" className={dayBtnCls} aria-pressed={activeDate === nextDate} disabled={disabled}
             onClick={() => switchDay(true)}>次日 {displayMonthDay(nextDate)}</button>
-        </div>
+        </div>}
         <input ref={inputRef} data-edit-field={name} name={name} type="text" inputMode="numeric" placeholder="HH:MM"
           pattern="([01]\d|2[0-3]):[0-5]\d" maxLength={5} autoComplete="off" spellCheck={false}
           required={required} disabled={disabled} aria-label={`${label}时刻（24小时制 HH:MM）`}
@@ -88,6 +90,10 @@ export function ChineseBusinessTimeInput({
             if (/^\d{4}$/.test(raw)) emit(activeDate, `${raw.slice(0, 2)}:${raw.slice(2)}`);
             else if (/^\d:\d{2}$/.test(raw)) emit(activeDate, `0${raw}`);
           }} />
+        {compact && <button type="button" className="day-schedule-overnight" aria-label={`${label}次日`}
+          aria-pressed={activeDate === nextDate} disabled={disabled} onClick={() => switchDay(activeDate !== nextDate)}>
+          {activeDate === nextDate ? '+1d' : '当日'}
+        </button>}
       </div>
       {showQuickPicks && !disabled && (
         <div className="flex flex-wrap gap-1" role="group" aria-label={`${label}快捷时刻`}>

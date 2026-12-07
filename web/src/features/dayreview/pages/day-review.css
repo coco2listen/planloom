@@ -36,3 +36,51 @@
   .review-priorities:has([aria-label="运行中计时"]) { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
   .review-priorities > .day-alert { grid-column: 1 / -1; }
 }
+
+.app-dialog.day-review-details-drawer[data-state] {
+  inset: 0 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(100%, 360px);
+  block-size: 100dvh;
+  max-block-size: none;
+  padding: 0;
+  overflow: hidden;
+  border-inline-start: 1px solid #e3dfd7;
+  border-radius: 0;
+  box-shadow: -12px 0 32px -12px rgb(31 33 36 / 18%);
+  color: #212726;
+  font: 14px/20px var(--font-page-day);
+  transform: none;
+  --surface-x: 16px;
+  --surface-scale: 1;
+}
+
+.day-review-details-drawer .day-selected-item {
+  flex: 1 1 auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.app-dialog-overlay.day-review-details-overlay {
+  background: oklab(0 0 0 / 0.1);
+  backdrop-filter: blur(4px);
+}
+
+.app-dialog.day-review-details-drawer,
+.app-dialog-overlay.day-review-details-overlay {
+  --surface-enter: 200ms;
+  --surface-exit: 140ms;
+  --surface-ease: cubic-bezier(.32, .72, 0, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-input="pointer"] .app-dialog.day-review-details-drawer[data-state="open"] > .day-selected-item {
+    transition: opacity 180ms cubic-bezier(.23, 1, .32, 1), translate 180ms cubic-bezier(.23, 1, .32, 1);
+    @starting-style {
+      opacity: .6;
+      translate: 8px 0;
+    }
+  }
+}

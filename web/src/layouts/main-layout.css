@@ -1,8 +1,8 @@
 .topbar-shell, .mobile-bottom-nav { --color-primary: #6f5a8c; --color-ring: #6f5a8c; }
 .topbar .wordmark { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; line-height: 1.4; }
 .topbar .wordmark img { inline-size: 28px; block-size: 28px; border-radius: 7px; object-fit: contain; }
-.topbar .connection[data-status="degraded"] { padding: 0 10px; color: var(--color-warning, #9a6700); background: var(--color-warning-soft, #fef6e4); border-color: rgba(154, 103, 0, 0.22); }
-.topbar .connection[data-status="unavailable"] { padding: 0 10px; color: var(--color-destructive, #b42318); background: var(--color-destructive-soft, #fef0ee); border-color: rgba(180, 35, 24, 0.22); }
+.connection[data-status="degraded"] { padding: 0 10px; color: var(--color-warning, #9a6700); background: var(--color-warning-soft, #fef6e4); border-color: rgba(154, 103, 0, 0.22); }
+.connection[data-status="unavailable"] { padding: 0 10px; color: var(--color-destructive, #b42318); background: var(--color-destructive-soft, #fef0ee); border-color: rgba(180, 35, 24, 0.22); }
 .topbar-settings-link[data-status="active"] { background: #ece5fa; border-color: #6f5a8c; color: #4e3b65; font-weight: 600; }
 @media (max-width: 767px) {
   .topbar .wordmark { gap: 6px; font-size: 16px; }
@@ -11,4 +11,23 @@
   body:has(.mobile-bottom-nav) .schedule-save-bar { bottom: calc(var(--bottom-nav-height) + var(--spacing-ui-5)); }
   body:has(.mobile-bottom-nav) .ui-toast { bottom: calc(var(--bottom-nav-height) + var(--spacing-ui-6)); }
   body:has(.mobile-bottom-nav) .task-toast { bottom: calc(var(--bottom-nav-height) + 20px); }
+}
+
+body:has(.day-workspace) .topbar { padding-inline: 32px; }
+.topbar .connection[data-status="connected"] {
+  width: 32px;
+  height: 32px;
+  color: #237a48;
+  background: #f1f8f4;
+  border: 1px solid #d5e7dc;
+  border-radius: 9px;
+}
+@media (max-width: 959px) {
+  body:has(.day-workspace) .topbar { padding-inline: 16px; }
+  body:has(.day-workspace) .topbar > a,
+  body:has(.day-workspace) .topbar-settings-link,
+  .topbar .connection { min-height: 44px; min-width: 44px; }
+}
+@media (max-width: 360px) {
+  body:has(.day-workspace) .topbar { padding-inline: 12px; }
 }

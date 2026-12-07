@@ -1,16 +1,17 @@
 import { ReviewPassFields, reviewCoveragePayload } from './ReviewPassFields';
-import { TimelineResultFields, type CompletionBasis } from './TimelineResultFields';
 import { UnplannedActivityDeletion } from './UnplannedActivityDeletion';
 import { confirmReviewPassWrite, undoReviewPass } from '../../repetition/api/review-sequences';
 import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetails';
 import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Link, useParams } from '@tanstack/react-router';
-import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { Check, ChevronDown, Circle, CircleCheck, Ellipsis, Info, Pause, Pencil, Play, Sparkles, Square, X } from 'lucide-react';
 import { DropdownMenu, Popover, Tooltip } from 'radix-ui';
 import { ignoreTriggerPointerOutside } from '../../../components/common/keep-trigger-pointer';
 import { Button } from '../../../components/ui/button';
+import { Field } from '../../../components/ui/field';
+import { Textarea } from '../../../components/ui/textarea';
 import * as api from '../api/execution';
 import { DispositionField } from './DispositionField';
 import { useListTasks, useTaskDetail } from '../../task/api/tasks';
@@ -38,13 +39,6 @@ const compactDuration = (s: number) => displayDuration(s).replace(/(小时 \d+)�
 const reviewOption = (seqId: string, round: number) => `${seqId}:${round}`;
 const depMsg = (preds: TaskPredecessor[] = []) =>
   preds.length ? '等待前置任务 ' + describeTaskPredecessors(preds.map(({ task, status }) => ({ name: task.name, status }))) : undefined;
-
-const HalfCircleIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-    <circle cx="8" cy="8" r="6.25" stroke="#c2410c" strokeWidth="1.5" />
-    <path d="M8 1.75A6.25 6.25 0 0 0 8 14.25V1.75Z" fill="#c2410c" fillOpacity="0.28" />
-  </svg>
-);
 
 const deleteFactForm = (title: string, content: ReactNode, submit: () => Promise<unknown>, afterSave: () => void): DayForm => ({
   title, content, afterSave, submitLabel: '永久删除', danger: true, refreshAfterConflict: true,
@@ -147,14 +141,41 @@ const noteSaver = (run: (f: DayForm) => void, write: (p: { baseVersion: number; 
     submit: () => write({ baseVersion, note: text || null }),
   });
 
-type TimerProps = (Owner & { schedule?: never } | ScheduleTimerOwner) & {
-  date: string; dayRelation: BusinessDayVO['relation']; zone: string; running?: ExecutionSegmentVO;
-  runningZone?: string; showProgress?: boolean; commandsDisabled: boolean; placement?: 'leading' | 'trailing';
-  openForm: (form: DayForm) => void; run: (form: DayForm) => void;
+type ResultTone = 'none' | 'incomplete' | 'completed';
+type RecordedResult = 'COMPLETED' | 'INCOMPLETE' | null;
+type ResultQueue = {
+  clicks: number;
+  tone: ResultTone;
+  owner?: ExecutionTarget;
+  hasSegments?: boolean;
+  stopRunningSegmentId?: string;
 };
 
-export function TimerButtons({ item, activity, schedule, date, dayRelation, zone, running, runningZone, showProgress, commandsDisabled, placement, openForm, run }: TimerProps) {
+const resultTone = (status?: ExecutionStatus): ResultTone =>
+  status === 'COMPLETED' ? 'completed' : status === 'INCOMPLETE' ? 'incomplete' : 'none';
+const nextResultFor = (tone: ResultTone, canClear: boolean): RecordedResult =>
+  tone === 'incomplete' ? 'COMPLETED' : tone === 'completed' && canClear ? null : 'INCOMPLETE';
+
+type TimerProps = (Owner & { schedule?: never } | ScheduleTimerOwner) & {
+  date: string; dayRelation: BusinessDayVO['relation']; zone: string; running?: ExecutionSegmentVO;
+  runningZone?: string; showProgress?: boolean; commandsDisabled: boolean; placement?: 'leading' | 'trailing'; elapsedSeconds?: number;
+  commandsUnavailable?: boolean;
+  openForm: (form: DayForm) => void; run: (form: DayForm) => void | Promise<boolean>;
+};
+
+export function TimerButtons({ item, activity, schedule, date, dayRelation, zone, running, runningZone, showProgress, commandsDisabled, commandsUnavailable = false, placement, elapsedSeconds = 0, openForm, run }: TimerProps) {
   const btnRef = useRef<HTMLButtonElement>(null);
+  const [feedback, setFeedback] = useState<{ label: string; tone: ResultTone; key: number }>();
+  const feedbackTimeout = useRef<number>(undefined);
+  const feedbackSequence = useRef(0);
+  const [cycling, setCycling] = useState(false);
+  const queueRef = useRef<ResultQueue>(undefined);
+  const unavailable = useRef(commandsUnavailable);
+  useLayoutEffect(() => { unavailable.current = commandsUnavailable; }, [commandsUnavailable]);
+  useEffect(() => () => {
+    window.clearTimeout(feedbackTimeout.current);
+    queueRef.current = undefined;
+  }, []);
   const version = item?.execution.version ?? activity?.version;
   const ownerId = item?.planItemId ?? activity?.unplannedActivityId;
   const ownerType = item ? 'PLAN_ITEM' : 'UNPLANNED_ACTIVITY';
@@ -196,91 +217,188 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
 
   const review = item?.review ?? activity?.review;
   const requiresReview = item?.kind === 'REVIEW' || !!review;
-  const canConfirmReview = actions.includes('CONFIRM_REVIEW_PASS');
-  const task = item?.task ?? activity?.task;
-  const canCompleteTask = !requiresReview && (item?.allowedActions.includes('COMPLETE_WITH_TASK') || activity?.allowedActions.includes('COMPLETE_TASK'));
+  const confirmedReview = actions.includes('UNDO_REVIEW_PASS')
+    || blocked.some(e => e.action === 'UNDO_REVIEW_PASS' && e.reason === 'LATER_ROUND_PASSED');
   const result = item?.execution.status ?? activity?.executionResult;
-  const confirmedReview = actions.includes('UNDO_REVIEW_PASS') || blocked.some(e => e.action === 'UNDO_REVIEW_PASS' && e.reason === 'LATER_ROUND_PASSED');
-  const visibleCompleted = !activity?.voided && (requiresReview ? confirmedReview : result === 'COMPLETED');
-  const canRecordResult = item ? item.allowedActions.includes('CHANGE_STATUS') : activity ? !activity.voided : !!schedule;
+  const cycleState = resultTone(result);
+  const nextResult = nextResultFor(cycleState, Boolean(item));
+  const resultLabels = { none: '未记录', incomplete: '本次未完成', completed: '本次已完成' };
+  const nextResultLabel = nextResult === 'INCOMPLETE' ? '记为未完成' : nextResult === 'COMPLETED' ? '记为已完成' : '清除结果';
+  const resultRestriction = confirmedReview ? '请先撤销复习达标'
+    : nextResult === 'COMPLETED' && requiresReview && (!review || !actions.includes('CONFIRM_REVIEW_PASS'))
+      ? '本轮复习当前无法确认达标' : undefined;
+  const canRecordResult = item ? item.allowedActions.includes('CHANGE_STATUS') : activity ? !activity.voided : Boolean(schedule);
+  const stopRunningSegmentId = ownerRunning ? running.segmentId : undefined;
+  const title = item?.title ?? schedule?.name ?? activity?.name;
 
-  function recordResult(completed: boolean) {
-    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
-    const title = btnRef.current?.closest('article')?.querySelector<HTMLElement>('.day-item-title');
+  function recordResult(next: RecordedResult, restoreFocus?: () => void, queue?: ResultQueue) {
     const owner = ownerId && version != null ? { id: ownerId, version } : undefined;
     const resolveTarget = schedule ? scheduleSession(date, schedule, owner) : async () => owner;
-    const stopRunningSegmentId = ownerRunning ? running.segmentId : undefined;
     const reviewCarrier = owner && (item ? { planItemId: owner.id } : { unplannedActivityId: owner.id });
-    let completion: CompletionBasis | undefined;
-    const contextName = item?.title ?? schedule?.name ?? activity?.name ?? '';
-    openForm({
-      title: '记录本次结果', submitLabel: '确认', discardChangesOnCancel: true, refreshAfterConflict: true,
-      restoreFocus: () => (trigger?.isConnected && trigger !== document.body ? trigger : title)?.focus({ preventScroll: true }),
-      defaultValues: { executionResult: completed && (!requiresReview || canConfirmReview) ? 'COMPLETED' : 'INCOMPLETE' },
-      content: <>
-        {contextName && <p className="text-sm font-medium text-[#1F2124]">「{contextName}」{plannedRange ? ` · ${displayRange(plannedRange, zone)}` : ''}</p>}
-        <TimelineResultFields task={canCompleteTask ? task : undefined} review={review} reviewTaskId={task?.taskId}
-          reviewCarrier={reviewCarrier} stopRunningSegmentId={stopRunningSegmentId} requiresReview={requiresReview}
-          confirmReview={canConfirmReview} setCompletion={v => { completion = v; }} />
-      </>,
-      submit: async input => {
-        const res: 'COMPLETED' | 'INCOMPLETE' = input.executionResult === 'COMPLETED' ? 'COMPLETED' : 'INCOMPLETE';
-        const exec = { baseVersion: owner?.version ?? 0, stopRunningSegmentId };
-        if (res === 'COMPLETED' && requiresReview) {
-          if (!review || !reviewCarrier || !canConfirmReview) throw new Error('本轮复习当前无法确认达标。');
-          return confirmReviewPassWrite(review.reviewSequenceId, review.round).write({
-            carrier: reviewCarrier, execution: { stopRunningSegmentId }, additionalCoverage: reviewCoveragePayload(input.reviewCoverage),
-          });
-        }
-        const chosen = res === 'COMPLETED' ? completion : undefined;
-        if (item && owner) {
-          return chosen ? api.completePlanItemWithTask(owner.id, { ...exec, taskBaseVersion: chosen.baseVersion })
-            : api.updatePlanItemExecutionStatus(owner.id, { ...exec, status: res });
-        }
-        const target = await resolveTarget();
+    const reviewTaskId = (item?.task ?? activity?.task)?.taskId;
+    const hasSegments = queue?.hasSegments ?? item?.execution.segments.some(segment => !segment.voided);
+    const tone = next === 'COMPLETED' ? 'completed' : next === 'INCOMPLETE' ? 'incomplete' : 'none';
+    const label = next === null ? '已清除记录' : resultLabels[tone];
+    const afterSave = () => {
+      window.clearTimeout(feedbackTimeout.current);
+      feedbackSequence.current += 1;
+      setFeedback({ tone, label, key: feedbackSequence.current });
+      feedbackTimeout.current = window.setTimeout(() => setFeedback(undefined), 1420);
+    };
+    if (next === 'COMPLETED' && requiresReview) {
+      if (!review || !reviewCarrier || !actions.includes('CONFIRM_REVIEW_PASS')) return;
+      openForm({
+        title: '确认复习达标', submitLabel: '确认达标', refreshAfterConflict: true, afterSave, restoreFocus,
+        content: <ReviewPassFields review={review} taskId={reviewTaskId} carrier={reviewCarrier} stopRunningSegmentId={stopRunningSegmentId} />,
+        submit: input => confirmReviewPassWrite(review.reviewSequenceId, review.round).write({
+          carrier: reviewCarrier, execution: { stopRunningSegmentId }, additionalCoverage: reviewCoveragePayload(input.reviewCoverage),
+        }),
+      });
+      return;
+    }
+    if (next === null && (!item || confirmedReview)) return;
+    return run({
+      title: next === null ? '清除结果' : label, submitLabel: '重试', refreshAfterConflict: true, afterSave, restoreFocus,
+      submit: async () => {
+        const target = queue?.owner ?? await resolveTarget();
         if (!target) throw new Error('无法读取当前活动。');
-        return api.recordActivityResult(target.id, { ...exec, result: res, ...(chosen ? { taskCompletion: { baseVersion: chosen.baseVersion } } : {}) });
+        const execution = { baseVersion: target.version, stopRunningSegmentId: queue ? queue.stopRunningSegmentId : stopRunningSegmentId };
+        if (item) {
+          const status = next ?? (hasSegments ? 'IN_PROGRESS' : 'NOT_STARTED');
+          const { data: { data: saved } } = await api.updatePlanItemExecutionStatus(target.id, { ...execution, status });
+          if (queue) {
+            queue.owner = { id: saved.planItemId, version: saved.execution.version };
+            queue.tone = resultTone(saved.execution.status);
+            queue.hasSegments = saved.execution.segments.some(segment => !segment.voided);
+            queue.stopRunningSegmentId = undefined;
+          }
+          return;
+        }
+        const { data: { data: saved } } = await api.recordActivityResult(target.id, { ...execution, result: next });
+        if (queue) {
+          queue.owner = { id: saved.unplannedActivityId, version: saved.version };
+          queue.tone = resultTone(saved.executionResult);
+          queue.stopRunningSegmentId = undefined;
+        }
       },
     });
   }
 
-  const showingMarker = placement === 'leading';
-  const timelineEnd = placement === 'trailing' && (stopping || paused);
-  const isIncomplete = result === 'INCOMPLETE';
-  if (showingMarker && visibleCompleted) return <span className="day-result-completed" role="img" aria-label="本次已完成" title="本次已完成"><Check aria-hidden size={16} /></span>;
-  if (showingMarker && !canRecordResult) return isIncomplete ? <span className="inline-grid size-11 flex-none place-items-center" role="img" aria-label="本次未完成" title="本次未完成"><HalfCircleIcon /></span> : null;
-  if (placement === 'trailing' && !stopping && (visibleCompleted || (isIncomplete && item?.kind !== 'REVIEW'))) return null;
-  if (!showingMarker && !timelineEnd && !actions.includes('START_TIMER') && !startBlock && !stopping) return null;
+  async function cycleResult() {
+    if (unavailable.current || !canRecordResult) return;
+    if (queueRef.current) {
+      queueRef.current.clicks++;
+      return;
+    }
+    if (commandsDisabled || resultRestriction) return;
+    if (requiresReview || confirmedReview) {
+      return recordResult(nextResult);
+    }
+
+    const queue: ResultQueue = { clicks: 1, tone: cycleState, stopRunningSegmentId };
+    queueRef.current = queue;
+    setCycling(true);
+    try {
+      while (queueRef.current === queue && queue.clicks > 0 && !unavailable.current) {
+        queue.clicks--;
+        const saved = await recordResult(nextResultFor(queue.tone, Boolean(item)), undefined, queue);
+        if (saved !== true) break;
+      }
+    } finally {
+      if (queueRef.current === queue) {
+        queueRef.current = undefined;
+        setCycling(false);
+      }
+    }
+  }
+  const cycleDisabled = commandsUnavailable || (commandsDisabled && !cycling);
 
   const actionLabel = stopping ? '暂停计时' : resume ? '恢复执行' : paused ? '继续计时' : '开始计时';
   const startDisabled = outsideToday || (Boolean(startBlock) && !resumeRequired);
   const restriction = !stopping && startDisabled ? startBlockMessage : undefined;
-  const plannedSeconds = schedule ? (Date.parse(schedule.range.endAt) - Date.parse(schedule.range.startAt)) / 1000 : (item?.plannedMinutes ?? 0) * 60;
-  const label = showingMarker ? (isIncomplete ? '本次未完成 · 修改结果' : '记录本次结果') : actionLabel;
-  const Icon = showingMarker ? Circle : stopping ? Pause : Play;
-  const accessibleLabel = schedule ? `${label}（${schedule.name}，${displayTimelineRange(schedule.range, zone)}）` : label;
-  const tooltip = showingMarker ? label : restriction ?? label;
+  const canToggleTimer = stopping || actions.includes('START_TIMER') || Boolean(startBlock);
+  const canEnd = stopping || (paused && canRecordResult);
+  const timerAction = () => stopping && running ? run(stopTimerAction(running, true)) : start();
+  const rememberTimerFocus = () => {
+    const toggle = btnRef.current;
+    const fallback = toggle?.closest('article')?.querySelector<HTMLElement>('.day-item-title');
+    return () => {
+      const target = toggle?.isConnected ? toggle : fallback;
+      target?.focus({ preventScroll: true });
+    };
+  };
   const endingLabel = schedule ? `结束本次（${schedule.name}，${displayTimelineRange(schedule.range, zone)}）` : '结束本次';
+  const timerLabel = schedule ? `${actionLabel}（${schedule.name}，${displayTimelineRange(schedule.range, zone)}）` : actionLabel;
+  const endButton = () => {
+    const end = <button type="button" className="day-timer-end" aria-label={endingLabel} title="结束本次" disabled={commandsDisabled}
+      onClick={stopping && running ? () => run({ ...stopTimerAction(running), restoreFocus: rememberTimerFocus() }) : undefined}><Square aria-hidden size={11} fill="currentColor" /></button>;
 
-  const stopButton = (timelineEnd || (!placement && stopping)) && (
-    <div className="day-timer-control">
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <Button type="button" variant="outline" className="day-timer-button" disabled={commandsDisabled} aria-label={timelineEnd ? endingLabel : '现在停止'}
-            onClick={() => timelineEnd ? recordResult(false) : running && run({ ...stopTimerAction(running), restoreFocus: () => btnRef.current?.focus({ preventScroll: true }) })}>
-            <Square aria-hidden size={15} />
-          </Button>
-        </Tooltip.Trigger>
-        <Tooltip.Portal><Tooltip.Content sideOffset={6} className="panel z-30 px-2 py-1 text-xs">{timelineEnd ? '结束本次' : '现在停止'}</Tooltip.Content></Tooltip.Portal>
-      </Tooltip.Root>
-    </div>
-  );
+    if (!paused || stopping) return end;
+    const completeDisabled = requiresReview && (!review || !actions.includes('CONFIRM_REVIEW_PASS'));
+    return <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>{end}</DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className="panel list-menu z-[60]" align="end" sideOffset={5}>
+          <DropdownMenu.Item className="list-menu-item" onSelect={() => recordResult('INCOMPLETE', rememberTimerFocus())}>结束并记为未完成</DropdownMenu.Item>
+          <DropdownMenu.Item className="list-menu-item" disabled={completeDisabled} onSelect={() => recordResult('COMPLETED', rememberTimerFocus())}>结束并记为已完成</DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>;
+  };
+
+  if (placement === 'leading') {
+    const ResultIcon = cycleState === 'completed' ? Check : cycleState === 'incomplete' ? X : Circle;
+    return <div className="day-result-cell">
+      <button type="button" className="day-result-cycle" data-state={cycleState}
+        disabled={!canRecordResult || Boolean(resultRestriction)} aria-disabled={cycleDisabled || undefined}
+        aria-label={`切换执行结果（${title}，当前：${resultLabels[cycleState]}）`}
+        title={resultRestriction ?? nextResultLabel} onClick={() => void cycleResult()}>
+        <span className="day-result-glyph" data-animate={feedback != null || undefined} key={cycleState}>
+          <ResultIcon aria-hidden size={cycleState === 'none' ? 11 : 16} />
+        </span>
+      </button>
+      <span className="day-result-announcement" role="status">
+        {feedback && <span key={feedback.key} className="day-result-bubble" data-tone={feedback.tone}>{feedback.label}</span>}
+      </span>
+    </div>;
+  }
+
+  const TimerIcon = stopping ? Pause : Play;
+  if (placement === 'trailing') {
+    if (!canToggleTimer && !canEnd) return null;
+    const state = stopping ? 'running' : paused ? 'paused' : 'idle';
+    return <div className="day-timer-pill day-timer-control" data-status={state}>
+      <button ref={btnRef} type="button" className="day-timer-toggle" aria-label={timerLabel} title={restriction ?? actionLabel}
+        disabled={!canToggleTimer || startDisabled} aria-disabled={commandsDisabled || undefined}
+        onClick={() => { if (!commandsDisabled) timerAction(); }}>
+        <TimerIcon aria-hidden size={14} fill="currentColor" />
+      </button>
+      {canEnd && <>
+        <TimerDigits seconds={elapsedSeconds} />
+        <span className="day-timer-separator" aria-hidden="true" />
+        {endButton()}
+      </>}
+    </div>;
+  }
+
+  if (!canToggleTimer) return null;
+  const plannedSeconds = schedule ? (Date.parse(schedule.range.endAt) - Date.parse(schedule.range.startAt)) / 1000 : (item?.plannedMinutes ?? 0) * 60;
+  const stopButton = stopping && running && <div className="day-timer-control">
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <Button type="button" variant="outline" className="day-timer-button" disabled={commandsDisabled} aria-label="现在停止"
+          onClick={() => run({ ...stopTimerAction(running), restoreFocus: () => btnRef.current?.focus({ preventScroll: true }) })}>
+          <Square aria-hidden size={15} />
+        </Button>
+      </Tooltip.Trigger>
+      <Tooltip.Portal><Tooltip.Content sideOffset={6} className="panel z-30 px-2 py-1 text-xs">现在停止</Tooltip.Content></Tooltip.Portal>
+    </Tooltip.Root>
+  </div>;
 
   return (
     <div className="flex">
       <Tooltip.Provider delayDuration={150} disableHoverableContent>
-        {timelineEnd && stopButton}
-        <div className="day-timer-control" title={showingMarker ? tooltip : restriction}>
+        <div className="day-timer-control" title={restriction}>
           {showProgress && stopping && plannedSeconds > 0 && (
             <svg className="day-timer-ring" viewBox="0 0 44 44" role="progressbar" aria-label="执行时间进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}>
               <circle className="day-timer-ring-track" cx={22} cy={22} r={20} />
@@ -289,38 +407,45 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
           )}
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
-              <Button ref={btnRef} type="button" variant="outline" className="day-timer-button" data-running={stopping && !showingMarker}
-                data-result-marker={showingMarker || undefined} data-incomplete={showingMarker && isIncomplete ? 'true' : undefined}
-                disabled={commandsDisabled || (!showingMarker && !stopping && startDisabled)} aria-label={accessibleLabel}
-                aria-description={showingMarker ? undefined : restriction}
-                onClick={showingMarker ? () => recordResult(true) : stopping && running ? () => run(stopTimerAction(running, true)) : start}>
-                {showingMarker && isIncomplete ? <HalfCircleIcon /> : <Icon aria-hidden size={15} />}
+              <Button ref={btnRef} type="button" variant="outline" className="day-timer-button" data-running={stopping}
+                disabled={commandsDisabled || startDisabled} aria-label={timerLabel} aria-description={restriction} onClick={timerAction}>
+                <TimerIcon aria-hidden size={15} />
               </Button>
             </Tooltip.Trigger>
-            <Tooltip.Portal><Tooltip.Content sideOffset={6} className="panel z-30 px-2 py-1 text-xs">{tooltip}</Tooltip.Content></Tooltip.Portal>
+            <Tooltip.Portal><Tooltip.Content sideOffset={6} className="panel z-30 px-2 py-1 text-xs">{restriction ?? actionLabel}</Tooltip.Content></Tooltip.Portal>
           </Tooltip.Root>
         </div>
-        {!timelineEnd && stopButton}
+        {stopButton}
       </Tooltip.Provider>
     </div>
   );
 }
 
-type ScheduleDetailsProps = Omit<TimerProps, 'item' | 'activity' | 'schedule'> & ScheduleTimerOwner & {
-  draftId: string; headingRef?: Ref<HTMLHeadingElement>; close?: () => void; timerDisabled: boolean;
+function TimerDigits({ seconds }: { seconds: number }) {
+  const digits = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+
+  return <span className="day-timer-digits" aria-label={`已计时 ${digits}`}>
+    {Array.from(digits, (digit, i) => <span aria-hidden="true" className="day-timer-digit" key={`${digits.length - i}-${digit}`}>{digit}</span>)}
+  </span>;
+}
+
+type ScheduleDetailsProps = Omit<TimerProps, 'item' | 'activity' | 'schedule' | 'elapsedSeconds'> & ScheduleTimerOwner & {
+  draftId: string; headingRef?: Ref<HTMLHeadingElement>; timerDisabled: boolean; elapsedSeconds?: number | null;
+  dayPlan?: boolean; close?: () => void;
 };
 
-export function ScheduleActivityDetails({ schedule, activity, date, draftId, headingRef, close, timerDisabled,
-  zone, running, runningZone, showProgress = true, dayRelation, commandsDisabled, openForm, run }: ScheduleDetailsProps) {
+export function ScheduleActivityDetails({ schedule, activity, date, draftId, headingRef, timerDisabled, elapsedSeconds, dayPlan, close,
+  zone, running, runningZone, dayRelation, showProgress = true, commandsDisabled, openForm, run }: ScheduleDetailsProps) {
   const draftKey = JSON.stringify(['SCHEDULE_ACTIVITY', date, draftId]);
   const noteId = useId();
   const editable = (!activity || activity.allowedActions.includes('EDIT')) && !activity?.note?.voided;
   const activeRunning = running?.ownerType === 'UNPLANNED_ACTIVITY' && running.ownerId === activity?.unplannedActivityId ? running : undefined;
+  const plannedSeconds = (Date.parse(schedule.range.endAt) - Date.parse(schedule.range.startAt)) / 1000;
   const saveNote: NoteSave = (...args) => {
     const resolve = scheduleSession(date, schedule, activity && { id: activity.unplannedActivityId, version: activity.version });
     noteSaver(run, async p => api.updateUnplannedActivity((await resolve()).id, p), true)(...args);
   };
-  return (
+  if (!dayPlan) return (
     <section className="panel day-selected-item day-compact-detail flex min-h-0 flex-col gap-[3px] rounded-[14px] p-[3px] text-[var(--color-page-day-text)]" data-day-plan="true">
       <header className="flex flex-none items-start justify-between gap-2 px-3 py-1.5">
         <h2 ref={headingRef} tabIndex={-1} className="break-anywhere text-lg font-semibold leading-[1.35]">{schedule.name}</h2>
@@ -342,9 +467,50 @@ export function ScheduleActivityDetails({ schedule, activity, date, draftId, hea
           <div><InlineNote key={draftKey} draftKey={draftKey} note={activity?.note} version={activity?.version ?? 0}
             fieldId={noteId} editable={editable} disabled={commandsDisabled} save={saveNote} /></div>
         </div>
-        {activity && <RecordedExecution segments={activity.segments} actualSeconds={activity.actualSeconds} zone={zone} />}
+        {activity && <RecordedExecution segments={activity.segments} actualSeconds={activity.actualSeconds} zone={zone} review />}
       </div>
     </section>
+  );
+  return (
+    <section className="day-selected-item day-compact-detail day-inspector-detail" data-day-plan="true">
+      <div className="day-inspector-detail-heading">
+        <div>
+          <h2 ref={headingRef} tabIndex={-1}>{schedule.name}</h2>
+        </div>
+        <InspectorStatus running={!!activeRunning} paused={activity?.timerPaused} status={activity?.executionResult} />
+      </div>
+      <InspectorMetrics elapsedSeconds={elapsedSeconds ?? activity?.actualSeconds ?? 0} plannedSeconds={plannedSeconds} />
+      {activeRunning && (
+        <button type="button" className="day-link" disabled={timerDisabled || !runningZone}
+          onClick={() => runningZone && openForm(stopTimerForm(activeRunning, runningZone))}>修正结束时刻</button>
+      )}
+      <section aria-label="执行备注" className="day-inspector-section">
+        <h3>执行备注</h3>
+        <InlineNote key={draftKey} draftKey={draftKey} note={activity?.note} version={activity?.version ?? 0}
+          collapsed editable={editable} disabled={commandsDisabled} save={saveNote} />
+      </section>
+      <RecordedExecution segments={activity?.segments ?? []} zone={zone} />
+    </section>
+  );
+}
+
+function exactDuration(seconds: number) {
+  return displayDuration(seconds) + (seconds >= 60 && seconds % 60 ? ` ${seconds % 60} 秒` : '');
+}
+
+function InspectorStatus({ status, running, paused }: { status?: ExecutionStatus; running: boolean; paused?: boolean }) {
+  const tone = running ? 'running' : status?.toLowerCase();
+  const label = running ? '计时中' : status === 'COMPLETED' ? '本次已完成' : status === 'INCOMPLETE' ? '本次未完成'
+    : paused ? '已暂停' : status === 'IN_PROGRESS' ? '进行中' : '待执行';
+  return <span className="day-inspector-status" data-tone={tone}>{label}</span>;
+}
+
+function InspectorMetrics({ elapsedSeconds, plannedSeconds }: { elapsedSeconds: number; plannedSeconds: number }) {
+  return (
+    <dl className="day-inspector-metrics">
+      <div><dt>累计投入</dt><dd>{elapsedSeconds ? exactDuration(elapsedSeconds) : '0 分钟'}</dd></div>
+      <div><dt>计划时长</dt><dd>{displayDuration(plannedSeconds)}</dd></div>
+    </dl>
   );
 }
 
@@ -354,32 +520,72 @@ function SegmentZone({ segment, zone, children }: { segment: ExecutionSegmentVO;
   return diff && !day.data ? <span>{segment.businessDate}</span> : children(diff ? day.data!.day.zoneId : zone, diff ? segment.businessDate : undefined);
 }
 
-function RecordedExecution({ segments, actualSeconds, zone }: { segments: ExecutionSegmentVO[]; actualSeconds: number | null; zone: string }) {
+const secondFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function displayExecutionTime(instant: string, zone: string) {
+  let formatter = secondFormatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('zh-CN', {
+      timeZone: zone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    });
+    secondFormatters.set(zone, formatter);
+  }
+  return formatter.format(new Date(instant));
+}
+
+function RecordedExecution({ segments, actualSeconds, zone, review = false }: {
+  segments: ExecutionSegmentVO[]; actualSeconds?: number | null; zone: string; review?: boolean;
+}) {
   const recorded = segments.filter(s => s.endedAt && !s.voided);
-  if (!recorded.length) return null;
-  const actualDuration = actualSeconds == null ? '' : displayDuration(actualSeconds) + (actualSeconds >= 60 && actualSeconds % 60 ? ` ${actualSeconds % 60} 秒` : '');
+  if (review) {
+    if (!recorded.length) return null;
+    const actualDuration = actualSeconds == null ? '' : exactDuration(actualSeconds);
+    return (
+      <section className="grid gap-1 text-[13px] tabular-nums" aria-label="实际耗时">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3>实际耗时</h3><strong>{actualDuration}</strong></div>
+        <ul className="grid gap-1 text-[var(--color-page-day-secondary)]" aria-label="执行时段">
+          {recorded.map(s => <li key={s.segmentId}>
+            <SegmentZone segment={s} zone={zone}>{(z, d) => <>{d && d + ' · '}{displayTimelineRange({ startAt: s.startedAt, endAt: s.endedAt! }, z)}</>}</SegmentZone>
+          </li>)}
+        </ul>
+      </section>
+    );
+  }
   return (
-    <section className="grid gap-1 text-[13px] tabular-nums" aria-label="实际耗时">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h3>实际耗时</h3><strong>{actualDuration}</strong></div>
-      <ul className="grid gap-1 text-[var(--color-page-day-secondary)]" aria-label="执行时段">
-        {recorded.map(s => <li key={s.segmentId}>
-          <SegmentZone segment={s} zone={zone}>{(z, d) => <>{d && d + ' · '}{displayTimelineRange({ startAt: s.startedAt, endAt: s.endedAt! }, z)}</>}</SegmentZone>
-        </li>)}
-      </ul>
+    <section className="day-inspector-section" aria-label="执行明细">
+      <h3>执行明细</h3>
+      {recorded.length ? (
+        <ul className="day-inspector-log">
+          {recorded.map(segment => (
+            <li key={segment.segmentId}>
+              <SegmentZone segment={segment} zone={zone}>{(z, d) => {
+                const end = segment.endedAt!;
+                const overnight = formatLocal(segment.startedAt, z).slice(0, 10) !== formatLocal(end, z).slice(0, 10);
+                return <>
+                  <span>{d && d + ' · '}{displayExecutionTime(segment.startedAt, z)}–{overnight && '次日 '}{displayExecutionTime(end, z)}</span>
+                  <strong>{exactDuration(Math.floor((Date.parse(end) - Date.parse(segment.startedAt)) / 1000))}</strong>
+                </>;
+              }}</SegmentZone>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="day-inspector-subtle">暂无计时分段</p>}
     </section>
   );
 }
 
 type DetailsProps = Owner & {
   refresh: () => Promise<unknown>; zone: string; tags: ActivityTagVO[]; running?: ExecutionSegmentVO;
-  commandsDisabled: boolean; openForm: (form: DayForm) => void; run: (form: DayForm) => void;
+  commandsDisabled: boolean;
+  openForm: (form: DayForm) => void; run: TimerProps['run'];
   future?: boolean; saved?: boolean; dayPlan?: boolean; taskTitle?: ReactNode; headingRef?: Ref<HTMLHeadingElement>;
+  runningZone?: string; elapsedSeconds?: number | null; dayRelation?: BusinessDayVO['relation'];
   close?: () => void; openTask?: () => void; reportActivityDeletion?: (title: string) => void;
   restoreActivityListFocus?: () => void; planActions?: { editTime: () => void; remove: () => void; disabled: boolean };
 };
 
 export function ExecutionDetails({ item, activity, zone, tags, running, commandsDisabled, openForm, run, refresh,
-  future, saved, dayPlan, taskTitle, headingRef, close, openTask, planActions, reportActivityDeletion, restoreActivityListFocus }: DetailsProps) {
+  future, saved, dayPlan, taskTitle, headingRef, close, openTask, planActions, reportActivityDeletion, restoreActivityListFocus, runningZone, elapsedSeconds, dayRelation = 'TODAY' }: DetailsProps) {
   const { date: routeDate = '' } = useParams({ strict: false });
   const date = activity?.businessDate ?? routeDate;
   const execution = item?.execution ?? activity!;
@@ -394,7 +600,6 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const noteFact = api.noteFact(ownerType, id, version);
   const status = item?.execution.status;
   const restrictionId = useId();
-  const compactNoteId = useId();
   const execPanelId = useId();
   const reasonTitleId = useId();
   const [showExecution, setShowExecution] = useState(false);
@@ -538,10 +743,10 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
 
   const noteEditable = canEditNote && !note?.voided;
   const noteField = (
-    <div role="region" aria-label="备注" className={dayPlan ? 'day-compact-note day-note grid min-w-0 gap-1' : 'day-detail-field day-note'}>
-      {dayPlan ? <div className="flex min-h-[30px] items-center text-[13px] font-medium">{noteEditable ? <label htmlFor={compactNoteId}>备注</label> : <span>备注</span>}</div> : <span>备注</span>}
+    <div role="region" aria-label="备注" className={dayPlan ? 'day-inspector-section' : 'day-detail-field day-note'}>
+      {dayPlan ? <h3>执行备注</h3> : <span>备注</span>}
       <div>
-        <InlineNote key={noteDraftKey} draftKey={noteDraftKey} note={note} version={version} fieldId={dayPlan ? compactNoteId : undefined}
+        <InlineNote key={noteDraftKey} draftKey={noteDraftKey} note={note} version={version} collapsed={dayPlan}
           editable={noteEditable} disabled={commandsDisabled} save={editNote} setDirty={setNoteDirty} />
         {note && !isVoid && (
           <details className="day-note-actions">
@@ -658,83 +863,75 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const workIntentNote = item?.workIntent && <small className="day-panel-note">{item.workIntent === 'OUTCOME' ? '预期完成成果' : '按参与时间推进'}</small>;
 
   if (dayPlan) {
-    const recorded = execution.segments.filter(s => s.endedAt && !s.voided).map(s => ({ startAt: s.startedAt, endAt: s.endedAt! }));
-    const range = item?.timeRange ?? (recorded.length === 1 ? recorded[0] : undefined);
     return (
-      <section className="panel day-selected-item day-compact-detail flex min-h-0 flex-col gap-[3px] rounded-[14px] p-[3px] text-[var(--color-page-day-text)]" data-kind={item?.kind} data-day-plan="true">
+      <section className="day-selected-item day-compact-detail day-inspector-detail" data-kind={item?.kind} data-day-plan="true">
         {completionDialog}
-        <header className="flex flex-none items-start justify-between gap-2 px-3 py-1.5">
-          <div className="min-w-0 max-h-[50dvh] overflow-y-auto">
-            <h2 ref={headingRef} tabIndex={-1} className={`break-anywhere text-lg font-semibold leading-[1.35] ${isVoid ? 'day-voided' : ''}`}>{taskTitle ?? ownerName}</h2>
-            {goalPath && <span className="mt-2 block break-anywhere text-xs leading-[1.45] text-[var(--color-page-day-secondary)]">{goalPath}</span>}
+        <header className="day-inspector-detail-heading">
+          <div>
+            <h2 ref={headingRef} tabIndex={-1} className={isVoid ? 'day-voided' : undefined}>{taskTitle ?? ownerName}</h2>
+            {goalPath && <p className="day-inspector-subtle">{goalPath}</p>}
           </div>
-          {close && <Button variant="ghost" size="icon-sm" className="size-8 max-lg:min-h-10 max-lg:min-w-10 rounded-[10px] hover:bg-[#eef0ed]" type="button" aria-label="关闭详情" title="关闭详情" onClick={close}><X size={16} aria-hidden /></Button>}
+          <InspectorStatus status={status ?? activity?.executionResult} running={!!activeRunning} paused={execution.timerPaused} />
         </header>
-        <div className="day-compact-body grid min-h-0 min-w-0 content-start gap-4 overflow-y-auto overscroll-contain px-3 py-3.5">
-          {range && (
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-medium tabular-nums">
-                {displayTimelineRange(range, zone)}
-                {item && <span className="ms-2 inline-block text-[13px] font-normal text-[#47524F]">{item.plannedMinutes} 分钟</span>}
-              </span>
-              {item && planActions && actions.includes('EDIT_TIME_RANGE') && (
-                <Button variant="ghost" size="sm" type="button" className="h-7 rounded-[10px] px-2.5 text-[13px] hover:bg-[#eef0ed]"
-                  aria-label="修改计划时段" disabled={commandsDisabled || planActions.disabled} onClick={planActions.editTime}>修改时段</Button>
-              )}
-            </div>
-          )}
-          {workIntentNote}
-          {noteField}
-          <RecordedExecution segments={execution.segments} actualSeconds={execution.actualSeconds} zone={zone} />
-          <footer className="flex items-center justify-between gap-2">
-            {item?.aiReason && (
-              <Popover.Root>
-                <Popover.Trigger asChild>
-                  <Button type="button" variant="outline" size="sm" className="h-7 rounded-full border-[#d4cce3] bg-[#faf7f2] px-2.5 text-[13px] text-[#4E3B65] hover:bg-[#ece5fa]">
-                    <Sparkles size={13} aria-hidden />AI 安排理由
-                  </Button>
-                </Popover.Trigger>
-                <Popover.Portal>
-                  <Popover.Content className="z-[52] grid w-[min(22rem,var(--radix-popover-content-available-width),calc(100vw-24px))] max-h-[min(22rem,var(--radix-popover-content-available-height))] grid-rows-[auto_minmax(0,1fr)] gap-1.5 rounded-[10px] border border-[var(--color-page-day-formal-border)] bg-white p-3 text-[var(--color-page-day-text)] shadow-[0_8px_28px_rgb(0_0_0/12%)]"
-                    sideOffset={6} align="start" collisionPadding={12} aria-labelledby={reasonTitleId}>
-                    <div className="flex items-center justify-between">
-                      <h2 id={reasonTitleId} className="font-semibold">AI 安排理由</h2>
-                      <Popover.Close asChild><Button variant="ghost" size="icon-sm" type="button" aria-label="关闭"><X size={15} aria-hidden /></Button></Popover.Close>
-                    </div>
-                    <p tabIndex={0} className="overflow-auto break-anywhere text-[var(--color-page-day-secondary)]">{item.aiReason}</p>
-                  </Popover.Content>
-                </Popover.Portal>
-              </Popover.Root>
-            )}
-            <DropdownMenu.Root modal={false} onOpenChange={open => { if (open) selectedMenu.current = false; }}>
-              <DropdownMenu.Trigger asChild>
-                <Button ref={moreBtn} type="button" variant="ghost" size="icon-sm" className="ms-auto size-8 max-lg:min-h-10 max-lg:min-w-10 rounded-[10px] hover:bg-[#eef0ed]" aria-label="更多操作"><Ellipsis aria-hidden /></Button>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content className="list-menu z-[52] rounded-[10px] border border-[var(--color-page-day-formal-border)] bg-white shadow-[0_8px_28px_rgb(0_0_0/12%)]"
-                  align="end" sideOffset={4} onPointerDownOutside={ignoreTriggerPointerOutside(moreBtn)}
-                  onCloseAutoFocus={e => { if (selectedMenu.current) e.preventDefault(); selectedMenu.current = false; }}>
-                  <DropdownMenu.Group>
-                    {openTask && <DropdownMenu.Item className="list-menu-item" onSelect={() => selectMenu(openTask)}>打开任务详情</DropdownMenu.Item>}
-                    <DropdownMenu.Item className="list-menu-item" aria-controls={showExecution ? execPanelId : undefined}
-                      onSelect={() => selectMenu(() => { setShowExecution(!showExecution); if (!showExecution) requestAnimationFrame(() => execPanel.current?.focus()); })}>
-                      {showExecution ? '收起执行记录' : '查看执行记录'}
-                    </DropdownMenu.Item>
-                    {planActions && canDelete && <DropdownMenu.Item className="list-menu-item day-delete-action" disabled={commandsDisabled || planActions.disabled}
-                      onSelect={() => selectMenu(planActions.remove)}>删除计划项</DropdownMenu.Item>}
-                  </DropdownMenu.Group>
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
-          </footer>
-          {showExecution && (
-            <div ref={execPanel} tabIndex={-1} id={execPanelId} className="day-compact-execution grid gap-3" role="region" aria-label="执行记录">
-              {item?.kind === 'LIFE' && <p className="muted day-life-note">生活计划项可选记录：「未开始」不视为未完成，复盘不强制处置。</p>}
-              {executionDetails}
-              {deleteReason && <p className="day-panel-note">{deleteReason}</p>}
-            </div>
+        <InspectorMetrics elapsedSeconds={elapsedSeconds ?? execution.actualSeconds ?? 0} plannedSeconds={item ? item.plannedMinutes * 60 : 0} />
+        <div className="day-inspector-actions">
+          {reviewPassAction}
+          {planActions && actions.includes('EDIT_TIME_RANGE') && (
+            <button type="button" className="day-inspector-button" aria-label="修改计划时段"
+              disabled={commandsDisabled || planActions.disabled} onClick={planActions.editTime}>修改时段</button>
           )}
         </div>
+        {workIntentNote}
+        {noteField}
+        <RecordedExecution segments={execution.segments} zone={zone} />
+        <footer className="flex items-center justify-between gap-2">
+          {item?.aiReason && (
+            <Popover.Root>
+              <Popover.Trigger asChild>
+                <Button type="button" variant="outline" size="sm" className="h-7 rounded-full border-[#d4cce3] bg-[#faf7f2] px-2.5 text-[13px] text-[#4E3B65] hover:bg-[#ece5fa]">
+                  <Sparkles size={13} aria-hidden />AI 安排理由
+                </Button>
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Content className="z-[52] grid w-[min(22rem,var(--radix-popover-content-available-width),calc(100vw-24px))] max-h-[min(22rem,var(--radix-popover-content-available-height))] grid-rows-[auto_minmax(0,1fr)] gap-1.5 rounded-[10px] border border-[var(--color-page-day-formal-border)] bg-white p-3 text-[var(--color-page-day-text)] shadow-[0_8px_28px_rgb(0_0_0/12%)]"
+                  sideOffset={6} align="start" collisionPadding={12} aria-labelledby={reasonTitleId}>
+                  <div className="flex items-center justify-between">
+                    <h2 id={reasonTitleId} className="font-semibold">AI 安排理由</h2>
+                    <Popover.Close asChild><Button variant="ghost" size="icon-sm" type="button" aria-label="关闭"><X size={15} aria-hidden /></Button></Popover.Close>
+                  </div>
+                  <p tabIndex={0} className="overflow-auto break-anywhere text-[var(--color-page-day-secondary)]">{item.aiReason}</p>
+                </Popover.Content>
+              </Popover.Portal>
+            </Popover.Root>
+          )}
+          <DropdownMenu.Root modal={false} onOpenChange={open => { if (open) selectedMenu.current = false; }}>
+            <DropdownMenu.Trigger asChild>
+              <Button ref={moreBtn} type="button" variant="ghost" size="icon-sm" className="ms-auto size-8 max-lg:min-h-10 max-lg:min-w-10 rounded-[10px] hover:bg-[#eef0ed]" aria-label="更多操作"><Ellipsis aria-hidden /></Button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className="list-menu z-[52] rounded-[10px] border border-[var(--color-page-day-formal-border)] bg-white shadow-[0_8px_28px_rgb(0_0_0/12%)]"
+                align="end" sideOffset={4} onPointerDownOutside={ignoreTriggerPointerOutside(moreBtn)}
+                onCloseAutoFocus={e => { if (selectedMenu.current) e.preventDefault(); selectedMenu.current = false; }}>
+                <DropdownMenu.Group>
+                  {openTask && <DropdownMenu.Item className="list-menu-item" onSelect={() => selectMenu(openTask)}>打开任务详情</DropdownMenu.Item>}
+                  <DropdownMenu.Item className="list-menu-item" aria-controls={showExecution ? execPanelId : undefined}
+                    onSelect={() => selectMenu(() => { setShowExecution(!showExecution); if (!showExecution) requestAnimationFrame(() => execPanel.current?.focus()); })}>
+                    {showExecution ? '收起执行记录' : '查看执行记录'}
+                  </DropdownMenu.Item>
+                  {planActions && canDelete && <DropdownMenu.Item className="list-menu-item day-delete-action" disabled={commandsDisabled || planActions.disabled}
+                    onSelect={() => selectMenu(planActions.remove)}>删除计划项</DropdownMenu.Item>}
+                </DropdownMenu.Group>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        </footer>
+        {showExecution && (
+          <div ref={execPanel} tabIndex={-1} id={execPanelId} className="day-compact-execution grid gap-3" role="region" aria-label="执行记录">
+            {item?.kind === 'LIFE' && <p className="muted day-life-note">生活计划项可选记录：「未开始」不视为未完成，复盘不强制处置。</p>}
+            {executionDetails}
+            {deleteReason && <p className="day-panel-note">{deleteReason}</p>}
+          </div>
+        )}
         {feedbackToast}
       </section>
     );
@@ -806,25 +1003,47 @@ function StatusControl({ status, disabled, change, inProgressBlocked, describedB
 
 const noteDrafts = new Map<string, { value: string; base: { text: string; version: number } }>();
 
-function InlineNote({ note, version, draftKey, fieldId, editable, disabled, save, setDirty }: {
-  note?: { text: string; voided: boolean }; version: number; draftKey: string; fieldId?: string;
+function InlineNote({ note, version, draftKey, fieldId, collapsed = false, editable, disabled, save, setDirty }: {
+  note?: { text: string; voided: boolean }; version: number; draftKey: string; fieldId?: string; collapsed?: boolean;
   editable: boolean; disabled: boolean;
   save: (value: string, baseVersion: number, afterSave: () => void, restoreFocus: () => void) => void;
   setDirty?: (dirty: boolean) => void;
 }) {
   const [draft, setDraft] = useState(() => noteDrafts.get(draftKey));
   const [confirmed, setConfirmed] = useState<{ text: string; version: number }>();
+  const [editing, setEditing] = useState(Boolean(draft));
   const field = useRef<HTMLTextAreaElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const focusOnChange = useRef(false);
   const hint = useId();
   const current = { text: note?.text ?? '', version };
   const changed = Boolean(draft && draft.value.trim() !== draft.base.text);
+  const value = draft?.value ?? (confirmed && current.version <= confirmed.version ? confirmed.text : current.text);
   useLayoutEffect(() => {
     setDirty?.(changed);
     if (draft && changed) noteDrafts.set(draftKey, draft); else noteDrafts.delete(draftKey);
   }, [changed, draft, draftKey, setDirty]);
-  if (!editable && !changed) {
-    return <p className="day-note-text"><span className={note?.voided ? 'day-voided' : note?.text ? undefined : 'text-[#596662]'}>{note?.text || '暂无备注'}</span>{note?.voided && <span className="day-badge">已作废</span>}</p>;
+  useLayoutEffect(() => {
+    if (!focusOnChange.current) return;
+    focusOnChange.current = false;
+    (editing ? field.current : trigger.current)?.focus({ preventScroll: true });
+  }, [editing]);
+
+  function toggleEditor(open: boolean) {
+    focusOnChange.current = editing !== open;
+    setEditing(open);
   }
+
+  if (!editable && !changed) {
+    return <p className="day-note-text"><span className={note?.voided ? 'day-voided' : undefined}>{note?.text || '暂无备注'}</span>{note?.voided && <span className="day-badge">已作废</span>}</p>;
+  }
+  if (collapsed && !editing) {
+    return <button ref={trigger} type="button" className="day-inspector-note-trigger" disabled={disabled}
+      aria-label={value ? '编辑执行备注' : '添加执行备注'} onClick={() => toggleEditor(true)}>
+      <span>{value || '添加执行备注…'}</span><Pencil size={14} aria-hidden />
+    </button>;
+  }
+  const Input = collapsed ? Textarea : 'textarea';
   return (
     <form className="day-inline-note" onSubmit={e => {
       e.preventDefault();
@@ -833,17 +1052,25 @@ function InlineNote({ note, version, draftKey, fieldId, editable, disabled, save
           if (noteDrafts.get(draftKey) === draft) noteDrafts.delete(draftKey);
           setDraft(latest => (latest === draft ? undefined : latest));
           setConfirmed({ text: draft.value.trim(), version: current.version });
-        }, () => field.current?.focus({ preventScroll: true }));
+          if (collapsed) toggleEditor(false);
+        }, () => (field.current ?? trigger.current)?.focus({ preventScroll: true }));
       }
     }}>
-      <textarea id={fieldId} ref={field} aria-label="备注" placeholder="添加执行备注…" maxLength={4000} aria-describedby={!editable ? hint : undefined} readOnly={!editable}
-        value={draft?.value ?? (confirmed && current.version <= confirmed.version ? confirmed.text : current.text)}
-        onChange={e => {
-          const value = e.currentTarget.value;
-          setDraft(prev => (value === current.text && (!prev || prev.base.version === current.version) ? undefined : { value, base: prev?.base ?? current }));
-        }} />
-      {!editable && <p id={hint} role="status" className="day-panel-note">{note?.voided ? '当前备注已作废。恢复后可以继续保存。' : '当前记录不可编辑。'}</p>}
-      {changed && <button type="submit" className="button-secondary day-detail-action" disabled={disabled || !editable}>保存备注</button>}
+      <Field>
+        <Input id={fieldId} ref={field} aria-label="备注" placeholder={collapsed ? '补充本时段执行记录' : '添加执行备注…'} maxLength={4000}
+          aria-describedby={!editable ? hint : undefined} readOnly={!editable || (collapsed && disabled)}
+          value={value} onChange={e => {
+            const text = e.currentTarget.value;
+            setDraft(prev => (text === current.text && (!prev || prev.base.version === current.version) ? undefined : { value: text, base: prev?.base ?? current }));
+          }} />
+        {!editable && <p id={hint} role="status" className="day-panel-note">{note?.voided ? '当前备注已作废。恢复后可以继续保存。' : '当前记录不可编辑。'}</p>}
+      </Field>
+      <div className="day-inline-note-actions">
+        {collapsed && <button type="button" className="day-inspector-button" disabled={disabled}
+          onClick={() => { setDraft(undefined); toggleEditor(false); }}>取消</button>}
+        {(changed || collapsed) && <button type="submit" className={collapsed ? 'day-inspector-button' : 'button-secondary day-detail-action'}
+          disabled={disabled || !editable || !changed}>保存备注</button>}
+      </div>
     </form>
   );
 }

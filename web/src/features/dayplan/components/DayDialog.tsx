@@ -21,7 +21,7 @@ export const errorMessage = (error: unknown) =>
   error instanceof TransportError ? '连接已中断，请检查本地服务。' : error instanceof Error ? error.message : '操作失败，请重试。';
 
 export type DayFields = Partial<Record<'activityTagId' | 'end' | 'name' | 'note' | 'reason' | 'start' | 'kind' | 'taskId'
-  | 'executionResult' | 'estimatedProgress' | 'executionPosition' | 'issue' | 'reasonableMinutes' | 'reconsiderDate' | 'reviewSequenceId' | 'reviewMarked' | 'reviewCoverage', string>>;
+  | 'estimatedProgress' | 'executionPosition' | 'issue' | 'reasonableMinutes' | 'reconsiderDate' | 'reviewSequenceId' | 'reviewMarked' | 'reviewCoverage', string>>;
 type DayFieldName = keyof DayFields;
 
 const KNOWN_FIELDS = new Set<string>(['activityTagId', 'name', 'note', 'reason', 'taskId', 'kind', 'estimatedProgress', 'executionPosition', 'issue', 'reasonableMinutes', 'reconsiderDate']);
@@ -121,7 +121,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
       action.restoreFocus(); return false;
     }}
     initialFocus={() => action.confirmationNote ? cancelBtn.current
-      : firstTimeInput.current?.querySelector<HTMLInputElement>('input[data-edit-field="start"], input[data-edit-field="end"]') ?? null}>
+      : firstTimeInput.current?.querySelector<HTMLElement>('input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)') ?? cancelBtn.current}>
     <FormProvider {...form}>
       <form className="day-dialog-form" data-variant={action.variant} data-correction-range={rangeError || undefined}
         data-draft-decision={action.confirmationNote != null || undefined} data-segment-overlap={segmentOverlap || undefined}

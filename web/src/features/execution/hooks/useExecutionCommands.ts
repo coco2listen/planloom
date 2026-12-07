@@ -29,7 +29,7 @@ export function useExecutionCommands(
   const closeForm = (dialogId: string) => setForms(current => current.filter(form => form.dialogId !== dialogId));
 
   async function run(action: DayForm) {
-    if (commandRunning.current) return;
+    if (commandRunning.current) return false;
     commandRunning.current = true;
     setPending(true);
     setTimerReadError('');
@@ -46,8 +46,10 @@ export function useExecutionCommands(
       await refresh();
       action.afterSave?.();
       focusAfterCommand.current = focusAction;
+      return true;
     } catch (cause) {
       openForm({ ...action, initialError: cause, restoreFocus: () => requestAnimationFrame(focusAction) });
+      return false;
     } finally {
       commandRunning.current = false;
       setPending(false);

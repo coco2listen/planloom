@@ -196,7 +196,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: { date: string
       </div>
 
       {!isDesktop && <Dialog open={mobileDrawerOpen && hasDetail} onOpenChange={open => { if (!open) setMobileDrawerOpen(false); }}>
-        <DialogContent className="day-plan-drawer day-details-drawer day-drawer-surface" overlayClassName="day-drawer-overlay" aria-describedby={undefined} showCloseButton={false}
+        <DialogContent className="day-review-details-drawer day-drawer-surface" overlayClassName="day-review-details-overlay" aria-describedby={undefined} showCloseButton={false}
           onCloseAutoFocus={e => { e.preventDefault(); drawerTrigger.current?.focus({ preventScroll: true }); }}>
           <DialogTitle className="sr-only">复盘详情</DialogTitle>{detailNode}
         </DialogContent>

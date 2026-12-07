@@ -1,7 +1,8 @@
 import { expect } from '@playwright/test'
+import { setTimeout as delay } from 'node:timers/promises'
 import { businessDays, data, test } from './isolated-server'
 
-test('MCP 保存日计划，Web 开始与暂停计时，REST 读回执行事实', async ({ page, request, mcp }) => {
+test('MCP 保存日计划，Web 计时与连续记录结果，REST 读回执行事实', async ({ page, request, mcp }) => {
   const { currentBusinessDay } = await mcp('get_business_day_settings') as {
     currentBusinessDay: { businessDate: string }
   }
@@ -32,6 +33,8 @@ test('MCP 保存日计划，Web 开始与暂停计时，REST 读回执行事实'
   await expect(item.getByText('记录索引练习', { exact: true })).toBeVisible()
   await item.getByRole('button', { name: '开始计时', exact: true }).click()
   await expect(item.getByRole('button', { name: '暂停计时', exact: true })).toBeVisible()
+  await expect(item).toHaveAttribute('data-current', 'true')
+  await expect(page.locator('.day-formal-plan-item[data-current=true]')).toHaveCount(1)
   await page.reload()
   await item.getByRole('button', { name: '暂停计时', exact: true }).click()
   await expect(item.getByRole('button', { name: '继续计时', exact: true })).toBeVisible()
@@ -49,6 +52,27 @@ test('MCP 保存日计划，Web 开始与暂停计时，REST 读回执行事实'
   })])
   const review = await mcp<typeof rest>('get_day_review', { businessDate: date })
   expect(review.actualSegments).toEqual(rest.actualSegments)
+
+  const writes: string[] = []
+  await page.route(`**/api/plan-items/${itemId}/execution/status`, async route => {
+    writes.push(route.request().postDataJSON().status)
+    await delay(150)
+    await route.continue()
+  })
+  const resultButton = item.getByRole('button', { name: /切换执行结果/ })
+  await expect(resultButton).toHaveAttribute('data-state', 'none')
+  await resultButton.evaluate(button => {
+    const target = button as HTMLButtonElement
+    target.click()
+    target.click()
+    target.click()
+  })
+  await expect.poll(() => writes).toEqual(['INCOMPLETE', 'COMPLETED', 'IN_PROGRESS'])
+  await expect(resultButton).toHaveAttribute('data-state', 'none')
+  await expect(item.getByText('已清除记录')).toBeVisible()
+  await page.reload()
+  await expect(resultButton).toHaveAttribute('data-state', 'none')
+  await expect(item.getByRole('button', { name: '继续计时', exact: true })).toBeVisible()
 })
 
 test('未来日计划允许重叠安排，单项调整保留其他计划项', async ({ page, request }) => {
