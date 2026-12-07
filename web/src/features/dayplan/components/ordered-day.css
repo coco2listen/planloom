@@ -79,7 +79,7 @@
 
 .day-formal-plan-item[data-current=true] {
   padding-block: 21px;
-  border-color: var(--day-row-focus);
+  border: 1.5px solid var(--color-phase-purple);
   background: #fff;
   box-shadow: 0 4px 14px rgba(78, 59, 101, .07);
 }
