@@ -33,7 +33,7 @@ function useActiveTaskGoals(tasks: readonly TaskListItem[]) {
     if (!data || data.goal.status !== 'ACTIVE' || data.goal.archivedAt != null) continue;
     const phases = data.phases.flatMap(phase => {
       const members = phaseTasks.get(phase.phaseId);
-      if (phase.status !== 'IN_PROGRESS' || !members?.size) return [];
+      if ((phase.status !== 'NOT_STARTED' && phase.status !== 'IN_PROGRESS') || !members?.size) return [];
       return [{
         id: phase.phaseId,
         name: phase.name,

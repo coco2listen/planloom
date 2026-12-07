@@ -673,8 +673,9 @@ public class TaskQueryService {
 
     private static boolean isActivePath(Assignment link, References refs) {
         GoalRow goal = refs.goals().get(link.goalId());
+        Phase.Status phaseStatus = refs.phases().get(link.phaseId()).status();
         return goal.archivedAt() == null && goal.status() == Goal.Status.ACTIVE
-            && refs.phases().get(link.phaseId()).status() == Phase.Status.IN_PROGRESS;
+            && (phaseStatus == Phase.Status.NOT_STARTED || phaseStatus == Phase.Status.IN_PROGRESS);
     }
 
     private static TaskListAttributionVO attribution(Assignment link, References refs) {

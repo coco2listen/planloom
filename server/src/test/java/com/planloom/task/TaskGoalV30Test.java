@@ -127,6 +127,28 @@ class TaskGoalV30Test {
     }
 
     @Test
+    void schedulesTodoTasksInAnUnstartedPhaseUnlessDependenciesBlockThem() throws Exception {
+        JsonNode goal = createGoal("未开始阶段排程");
+        JsonNode phase = goal.at("/phases/0");
+        assertThat(phase.path("status").asString()).isEqualTo("NOT_STARTED");
+        String phaseFields = "\"phaseId\":\"" + phase.path("phaseId").asString() + "\"";
+        String available = createTask("可排入日计划", phaseFields);
+        String blocked = createTask("等待前置任务", phaseFields);
+        send(write(patch("/api/tasks/" + blocked), """
+            {"dependencies":[{"dependsOnTaskId":"%s","unmetReason":"等待交付"}]}
+            """.formatted(available)), 200);
+
+        JsonNode task = send(get("/api/tasks/" + available), 200).path("data");
+        assertThat(task.at("/schedulability/result").asString()).isEqualTo("SCHEDULABLE");
+        JsonNode blockedTask = send(get("/api/tasks/" + blocked), 200).path("data");
+        assertThat(blockedTask.at("/schedulability/reasons").valueStream().map(JsonNode::asString).toList())
+            .containsExactly("DEPENDENCY_UNMET");
+        JsonNode candidates = send(get("/api/tasks?status=TODO&schedulable=true"), 200).at("/data/items");
+        assertThat(candidates.valueStream().map(item -> item.path("taskId").asString()).toList())
+            .contains(available).doesNotContain(blocked);
+    }
+
+    @Test
     void candidateGraphRejectsPhaseCycleAndTaskAncestorWithoutPartialWrites() throws Exception {
         JsonNode cycles = send(write(post("/api/goals"),
             """
