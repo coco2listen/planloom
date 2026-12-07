@@ -35,10 +35,10 @@ export function DecisionLinkPicker({ links, onChange }: {
 
   return <FieldSet>
     <FieldLegend variant="label">关联对象</FieldLegend>
-    {links.length > 0 && <ul className="decision-edit-links">
-      {links.map(link => <li key={link.type + ':' + link.id}>
+    {links.length > 0 && <ul className="grid gap-2 p-0 list-none">
+      {links.map(link => <li key={link.type + ':' + link.id} className="flex items-baseline justify-between gap-2">
         <span>{decisionTargetLabels[link.type]} {link.name}</span>
-        <Button type="button" variant="outline" size="sm" aria-label={'移除关联 ' + link.name}
+        <Button type="button" variant="outline" size="sm" className="shrink-0" aria-label={'移除关联 ' + link.name}
           onClick={() => onChange(links.filter(item => item !== link))}>移除</Button>
       </li>)}
     </ul>}

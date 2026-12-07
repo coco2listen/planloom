@@ -15,7 +15,6 @@ import { TaskCompletionDialog } from '../components/TaskCompletionDialog';
 import { comparisonGoalLabels, groupComparison, TaskComparisonTable } from '../components/TaskComparisonTable';
 import type { TaskListItem, TaskListSearch } from '../types/task';
 import { readTaskListView, rememberTaskListView, sameTaskSearch, type TaskListView } from './task-list-state';
-import './task-list.css';
 
 const allGoals = { status: 'all', includeArchived: true } as const;
 const tagParams = { category: 'TASK', includeDisabled: true } as const;
@@ -181,9 +180,9 @@ export function TaskListPage({ search, change }: {
         return false;
       }} />}
     <p className="sr-only" role="status">{createdVisibility ? '已新建任务' : ''}</p>
-    <aside className="panel task-toast" hidden={!showCreationNotice} inert={!showCreationNotice}>
+    <aside className="panel task-toast fixed right-6 bottom-5 z-20 flex gap-3 items-center px-3 py-2 max-w-[calc(100%-48px)] text-[var(--text-sm)] hidden:[display:none]" hidden={!showCreationNotice} inert={!showCreationNotice}>
       <p role="status">已新建任务，不在当前筛选结果中</p>
-      {created && <Link to="/tasks/$taskId" params={{ taskId: created.taskId }}
+      {created && <Link to="/tasks/$taskId" params={{ taskId: created.taskId }} className="font-semibold text-[var(--color-primary)]"
         search={{ from: 'task-table' }} state={{ fromTaskList: search }} onClick={event => selected(event, created.taskId)}>查看</Link>}
       <button aria-label="关闭通知" className="list-plain-button" onClick={() => {
         setDismissed(true);

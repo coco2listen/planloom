@@ -50,7 +50,7 @@ export function RuleCard({ rule, visible, readOnly }: { rule: Rule; visible: boo
     setAction(next);
   }
 
-  return <article ref={row} className={cn({ 'rule-entry': visible, contents: !visible })} id={'rule-' + rule.ruleId} role={visible ? undefined : 'presentation'} aria-label={visible ? rule.body : undefined}>
+  return <article ref={row} className={cn(visible ? 'grid gap-2 min-w-0' : 'contents')} id={'rule-' + rule.ruleId} role={visible ? undefined : 'presentation'} aria-label={visible ? rule.body : undefined}>
     {visible && <button type="button" className="record-entry" ref={trigger} aria-haspopup="dialog"
       onClick={() => { lastAction.current = undefined; previousDetail.current = true; setDetails(true); }}>
       <span className="record-symbol"><Icon size={17} aria-hidden="true" /></span>

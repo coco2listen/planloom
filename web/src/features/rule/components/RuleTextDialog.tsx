@@ -1,45 +1,34 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, useWatch } from 'react-hook-form';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RulesDialog } from '../../../components/rules/RulesDialog';
 import { Feedback } from '../../../components/common/Feedback';
-import { ruleTextFormSchema, type RuleTextForm } from '../api/validation';
 import { useRuleWrite } from '../api/rules';
 import type { Rule } from '../types/rule';
 
 export function RuleTextDialog({ rule, open, disabled, onClose, onBack }: {
-  rule: Rule;
-  open: boolean;
-  disabled: boolean;
-  onClose: (keepDraft?: boolean) => void;
-  onBack: (keepDraft: boolean) => void;
+  rule: Rule; open: boolean; disabled: boolean; onClose: (keepDraft?: boolean) => void; onBack: (keepDraft: boolean) => void;
 }) {
-  const original = rule.body;
-  const form = useForm<RuleTextForm>({
-    resolver: zodResolver(ruleTextFormSchema), defaultValues: { body: rule.body }, mode: 'onChange',
-  });
-  const body = useWatch({ control: form.control, name: 'body' });
-  const { ref: bodyRef, ...bodyField } = form.register('body');
+  const [body, setBody] = useState(rule.body);
+  const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const api = useRuleWrite(rule.ruleId);
 
-  function reset(updated = rule) {
-    form.reset({ body: updated.body });
-    setError(undefined);
-  }
+  useEffect(() => { if (!dirty) setBody(rule.body); }, [rule.body, dirty]);
 
-  async function save({ body }: RuleTextForm) {
-    if (disabled || writing.current) return;
+  const invalid = body.trim().length === 0 || body.length > 4000;
+  const invalidSave = disabled || invalid || body === rule.body;
+
+  async function save() {
+    if (busy || invalidSave || writing.current) return;
     writing.current = true;
     setBusy(true);
     setError(undefined);
-    const input = { body };
     try {
-      const updated = await api.edit(input);
-      reset(updated);
+      const updated = await api.edit({ body });
+      setBody(updated.body);
+      setDirty(false);
       onClose();
     } catch (failure) {
       setError(failure);
@@ -49,35 +38,24 @@ export function RuleTextDialog({ rule, open, disabled, onClose, onBack }: {
     }
   }
 
-  const { dirtyFields } = form.formState;
-  const invalidSave = disabled || !form.formState.isValid || body === original;
-  useLayoutEffect(() => {
-    form.reset({ body: original }, { keepDirtyValues: true });
-  }, [form, original]);
-
   if (!open) return null;
-  const keepDraft = Boolean(dirtyFields.body && body !== original);
+  const keepDraft = dirty && body !== rule.body;
   return <RulesDialog title="编辑规则" onClose={() => onClose(keepDraft)} busy={busy} initialFocus={() => textarea.current}>
-      <form className="stack rule-form" onSubmit={event => {
-        if (busy || invalidSave) {
-          event.preventDefault();
-          return;
-        }
-        void form.handleSubmit(values => save(values))(event);
-      }}>
-        <label className="field">
-          <textarea aria-label="新正文" {...bodyField} ref={node => { bodyRef(node); textarea.current = node; }}
-            rows={4} maxLength={4000} required aria-invalid={Boolean(form.formState.errors.body)} disabled={busy} />
-        </label>
-        {form.formState.errors.body && <p className="rule-input-error">请输入规则正文。</p>}
-        <Feedback error={error} />
-        <footer className="rule-dialog-footer">
-          {body !== original && <span className="muted">有未保存的修改</span>}
-          <button type="button" className="quiet" disabled={busy} onClick={() => onBack(keepDraft)}>返回规则详情</button>
-          <button type="submit" className="button-primary" disabled={invalidSave} aria-disabled={busy || undefined}>
-            {busy ? '正在保存…' : '保存修改'}
-          </button>
-        </footer>
-      </form>
+    <form className="stack" onSubmit={e => { e.preventDefault(); void save(); }}>
+      <label className="field">
+        <textarea aria-label="新正文" ref={textarea} className="w-full resize-y" value={body}
+          onChange={e => { setBody(e.target.value); setDirty(true); }}
+          rows={4} maxLength={4000} required aria-invalid={dirty && invalid} disabled={busy} />
+      </label>
+      {dirty && invalid && <p className="text-[var(--color-destructive)] text-[var(--text-sm)]">请输入规则正文。</p>}
+      <Feedback error={error} />
+      <footer className="flex flex-wrap justify-end items-center gap-2">
+        {body !== rule.body && <span className="muted mr-auto">有未保存的修改</span>}
+        <button type="button" className="quiet" disabled={busy} onClick={() => onBack(keepDraft)}>返回规则详情</button>
+        <button type="submit" className="button-primary aria-disabled:opacity-60 aria-disabled:cursor-default" disabled={invalidSave} aria-disabled={busy || undefined}>
+          {busy ? '正在保存…' : '保存修改'}
+        </button>
+      </footer>
+    </form>
   </RulesDialog>;
 }

@@ -19,396 +19,171 @@ import { GoalTasks } from '../components/GoalTasks';
 import { goalNatures, goalStatuses, type GoalDetail, type GoalList } from '../types/goal';
 import { dateLabel, investment } from './goal-display';
 import { readGoalListView } from './goal-list-state';
-import './goal.css';
 import './goal-detail.css';
 
-const priorityShort: Record<GoalDetail['goal']['priority'], string> = {
-  HIGH: '高优',
-  MEDIUM: '中优',
-  LOW: '低优',
-};
-
-type DetailTab = 'tasks' | 'brief';
+const priorityShort: Record<GoalDetail['goal']['priority'], string> = { HIGH: '高优', MEDIUM: '中优', LOW: '低优' };
+const priorityClass: Record<GoalDetail['goal']['priority'], string> = { HIGH: 'bg-[#fdecec] text-[#a62b22]', MEDIUM: 'bg-[#f6efe0] text-[#825814]', LOW: 'bg-[#eff1f0] text-[#55625f]' };
+const chip = 'inline-flex h-6 items-center gap-1 rounded-full bg-[#f1efea] px-2.5 text-xs font-medium text-[#3d4046]';
+const pageShell = 'page-frame goal-page ui-theme mx-auto grid max-w-[1184px] gap-5 px-8 max-xl:px-6 pt-5 pb-14 max-md:px-4 max-md:pt-4 max-md:pb-[calc(84px+env(safe-area-inset-bottom,0px))] [--color-primary:#6f5a8c] [--color-ring:#6f5a8c]';
+const ringC = 2 * Math.PI * 11;
 
 export function GoalDetailPage({ goalId }: { goalId: string }) {
-  const detail = useGoalDetail(goalId);
-  const cache = useQueryClient();
-  const navigate = useNavigate();
-  const router = useRouter();
-  const locationKey = useLocation({ select: location => location.state.__TSR_key });
-  const announceDeletion = useContext(DeletionNoticeContext);
+  const detail = useGoalDetail(goalId), cache = useQueryClient(), navigate = useNavigate(), router = useRouter();
+  const locationKey = useLocation({ select: l => l.state.__TSR_key }), announceDeletion = useContext(DeletionNoticeContext);
   const { toast, showToast, dismissToast } = useDesignToast();
-  const [activeTab, setActiveTab] = useState<DetailTab>('tasks');
-  const [tabDir, setTabDir] = useState<'forward' | 'backward' | 'none'>('none');
-  const [selectedPhaseId, setSelectedPhaseId] = useState<string>('ALL');
-
-  const tabRefs = useRef<Record<DetailTab, HTMLButtonElement | null>>({ tasks: null, brief: null });
-  const [indicatorStyle, setIndicatorStyle] = useState<{ left: number; width: number }>({ left: 0, width: 0 });
-
-  useLayoutEffect(() => {
-    const btn = tabRefs.current[activeTab];
-    if (!btn) return;
-    setIndicatorStyle({ left: btn.offsetLeft - 3, width: btn.offsetWidth });
-  }, [activeTab, detail.data?.progress.tasks.total]);
-
-  useEffect(() => {
-    const onResize = () => {
-      const btn = tabRefs.current[activeTab];
-      if (btn) setIndicatorStyle({ left: btn.offsetLeft - 3, width: btn.offsetWidth });
-    };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [activeTab]);
-
-  function switchTab(next: DetailTab) {
-    if (next === activeTab) return;
-    setTabDir(next === 'brief' ? 'forward' : 'backward');
-    setActiveTab(next);
-  }
-
-  function onLifecycleApplied(message: string) {
-    showToast({ kind: 'success', message });
-  }
-
-  async function onGoalDeleted(name: string) {
-    cache.setQueriesData<GoalList>({ queryKey: ['goals', 'list'] }, list => {
-      if (!list?.items.some(item => item.goalId === goalId)) return list;
-      return { items: list.items.filter(item => item.goalId !== goalId), total: list.total - 1 };
-    });
-    if (router.history.location.state.__TSR_key === locationKey) {
-      await navigate({
-        to: '/goals',
-        search: returnSearch,
-        replace: true,
-        resetScroll: false,
-        state: { deletedGoal: { id: goalId, name } },
-      });
-    } else {
-      announceDeletion('已删除目标「' + name + '」');
-    }
-    void cache.invalidateQueries({ queryKey: statsQueryKey });
-    for (const key of ['goals', 'tasks', 'rules', 'decisions', 'app-shell']) {
-      void cache.invalidateQueries({ queryKey: [key] });
-    }
-  }
-
-  useLayoutEffect(() => {
-    window.scrollTo(0, 0);
-    setSelectedPhaseId('ALL');
-    setActiveTab('tasks');
-    setTabDir('none');
-  }, [goalId]);
-
+  const [activeTab, setActiveTab] = useState<'tasks' | 'brief'>('tasks');
+  const [selectedPhaseId, setSelectedPhaseId] = useState('ALL');
+  const [showSkeleton, setShowSkeleton] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
+  useLayoutEffect(() => { window.scrollTo(0, 0); setSelectedPhaseId('ALL'); setActiveTab('tasks'); }, [goalId]);
+  useEffect(() => {
+    if (detail.data || detail.error) { setShowSkeleton(false); return; }
+    const t = window.setTimeout(() => setShowSkeleton(true), 300);
+    return () => window.clearTimeout(t);
+  }, [detail.data, detail.error]);
+
+  const previous = readGoalListView(), returnSearch = previous?.selected === goalId ? previous.search : {};
+  const notFound = detail.error instanceof ProblemError && detail.error.status === 404;
+
+  async function onGoalDeleted(name: string) {
+    cache.setQueriesData<GoalList>({ queryKey: ['goals', 'list'] }, list =>
+      list?.items.some(i => i.goalId === goalId) ? { items: list.items.filter(i => i.goalId !== goalId), total: list.total - 1 } : list);
+    if (router.history.location.state.__TSR_key === locationKey) {
+      await navigate({ to: '/goals', search: returnSearch, replace: true, resetScroll: false, state: { deletedGoal: { id: goalId, name } } });
+    } else announceDeletion(`已删除目标「${name}」`);
+    void cache.invalidateQueries({ queryKey: statsQueryKey });
+    for (const key of ['goals', 'tasks', 'rules', 'decisions', 'app-shell']) void cache.invalidateQueries({ queryKey: [key] });
+  }
+
   function onRouteDeleted(name: string) {
-    announceDeletion('已删除阶段「' + name + '」');
+    announceDeletion(`已删除阶段「${name}」`);
     setSelectedPhaseId('ALL');
     void cache.invalidateQueries({ queryKey: ['decisions'] });
     void cache.invalidateQueries({ queryKey: ['goals'] }).then(() => {
-      if (router.history.location.state.__TSR_key === locationKey && document.activeElement === document.body) {
-        heading.current?.focus({ preventScroll: true });
-      }
+      if (router.history.location.state.__TSR_key === locationKey && document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
     });
   }
 
-  const previous = readGoalListView();
-  const returnSearch = previous?.selected === goalId ? previous.search : {};
-  const notFound = detail.error instanceof ProblemError && detail.error.status === 404;
+  const breadcrumb = (
+    <nav aria-label="当前位置">
+      <Link to="/goals" search={returnSearch} resetScroll={false} aria-label="返回目标列表" className="inline-flex items-center gap-1 text-[13px] font-medium text-[#5e6e6a] no-underline hover:text-[#4e3b65]">
+        <ChevronLeft size={14} aria-hidden="true" />目标列表
+      </Link>
+    </nav>
+  );
 
   if (!detail.data || notFound) {
     return (
-      <main className="page-frame goal-page goal-detail-page ui-theme" aria-busy={detail.isFetching}>
+      <main className={pageShell} aria-busy={detail.isFetching}>
         <title>{notFound ? '未找到目标 · Planloom' : '目标 · Planloom'}</title>
-        <nav aria-label="当前位置" className="goal-breadcrumb">
-          <Link to="/goals" search={returnSearch} resetScroll={false} aria-label="返回目标列表">
-            <ChevronLeft size={14} aria-hidden="true" />
-            目标列表
-          </Link>
-        </nav>
+        {breadcrumb}
         <ConnectionReadStatus time={detail.dataUpdatedAt} />
         {notFound ? (
-          <section className="goal-detail-not-found">
+          <section className="grid justify-items-start gap-3 rounded-[14px] border border-[#e5e8e7] bg-white p-6">
             <h1 className="page-title">未找到目标</h1>
-            <Button variant="outline" type="button" disabled={detail.isFetching} onClick={() => void detail.refetch()}>
-              {detail.isFetching ? '正在读取…' : '重新读取'}
-            </Button>
+            <Button variant="outline" type="button" disabled={detail.isFetching} onClick={() => void detail.refetch()}>{detail.isFetching ? '正在读取…' : '重新读取'}</Button>
           </section>
-        ) : detail.error ? (
-          <Feedback error={detail.error} retry={() => void detail.refetch()} />
-        ) : (
-          <GoalDetailLoading />
+        ) : detail.error ? <Feedback error={detail.error} retry={() => void detail.refetch()} /> : (
+          <div className="grid gap-4">
+            <p role="status" className="sr-only">正在读取目标…</p>
+            {showSkeleton && <><Skeleton className="h-8 w-64" /><Skeleton className="h-6 w-96 max-w-full" /><Skeleton className="h-24 w-full" />
+              <div className="grid grid-cols-2 max-md:grid-cols-1 gap-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div></>}
+          </div>
         )}
       </main>
     );
   }
 
   const { goal, phases, progress } = detail.data;
-  const goalTarget = { kind: 'goal' as const, id: goalId, name: goal.name };
-  const menuEntries = goalLifecycleMenuEntries(goalId, goal.name, goal.allowedActions, onLifecycleApplied);
+  const menuEntries = goalLifecycleMenuEntries(goalId, goal.name, goal.allowedActions, message => showToast({ kind: 'success', message }));
   if (goal.allowedActions.includes('DELETE')) {
     menuEntries.push({
-      id: 'DELETE',
-      label: '删除目标',
-      destructive: true,
-      render: menu => (
-        <ResourceDeletionDialog
-          target={goalTarget}
-          control={{ open: menu.active, close: menu.close, trigger: menu.trigger }}
-          onDeleted={() => void onGoalDeleted(goal.name)}
-        />
-      ),
+      id: 'DELETE', label: '删除目标', destructive: true,
+      render: menu => <ResourceDeletionDialog target={{ kind: 'goal', id: goalId, name: goal.name }} control={{ open: menu.active, close: menu.close, trigger: menu.trigger }} onDeleted={() => void onGoalDeleted(goal.name)} />,
     });
   }
-
-  const canUpdate = goal.allowedActions.includes('UPDATE');
-  const totalTasks = progress.tasks.total;
-  const doneTasks = progress.tasks.done;
+  const canUpdate = goal.allowedActions.includes('UPDATE'), { total: totalTasks, done: doneTasks } = progress.tasks;
   const pct = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
-  const ringCircumference = 2 * Math.PI * 11;
-  const ringOffset = ringCircumference * (1 - pct / 100);
-
-  const hasBriefContent = Boolean(
-    goal.description?.trim() ||
-    goal.expectedOutcome?.trim() ||
-    goal.completionCriteria?.trim() ||
-    goal.progressNote?.trim() ||
-    goal.currentLevel?.trim() ||
-    goal.resourceLimits?.trim(),
-  );
+  const hasBrief = Boolean([goal.description, goal.expectedOutcome, goal.completionCriteria, goal.progressNote, goal.currentLevel, goal.resourceLimits].some(v => v?.trim()));
+  const extraAttrs = ([['当前水平', goal.currentLevel], ['资源限制', goal.resourceLimits]] as const).filter(([, v]) => v?.trim());
 
   return (
-    <main className="page-frame goal-page goal-detail-page ui-theme" data-goal-status={goal.status}>
+    <main className={pageShell} data-goal-status={goal.status}>
       <title>{`${goal.name} · 目标 · Planloom`}</title>
-
-      <nav aria-label="当前位置" className="goal-breadcrumb">
-        <Link to="/goals" search={returnSearch} resetScroll={false} aria-label="返回目标列表">
-          <ChevronLeft size={14} aria-hidden="true" />
-          目标列表
-        </Link>
-      </nav>
-
+      {breadcrumb}
       <ConnectionReadStatus time={detail.dataUpdatedAt} />
       {detail.error && <Feedback error={detail.error} retry={() => void detail.refetch()} />}
 
-      <header className="gd-header">
-        <div className="gd-header-top">
-          <div className="gd-title-group">
-            <h1 className="gd-page-title" ref={heading} tabIndex={-1}>
-              {goal.name}
-            </h1>
-            <span
-              className="gd-progress-ring-pill"
-              aria-label={`总进度 ${pct}%，已完成 ${doneTasks} / ${totalTasks} 项任务`}
-              title={`已完成 ${doneTasks}/${totalTasks} 项任务`}
-            >
-              <svg className="gd-progress-ring" width="20" height="20" viewBox="0 0 28 28" aria-hidden="true">
-                <circle className="gd-ring-track" cx="14" cy="14" r="11" fill="none" strokeWidth="3" />
-                <circle
-                  className="gd-ring-fill"
-                  cx="14"
-                  cy="14"
-                  r="11"
-                  fill="none"
-                  strokeWidth="3"
-                  strokeDasharray={ringCircumference}
-                  strokeDashoffset={ringOffset}
-                  transform="rotate(-90 14 14)"
-                />
-              </svg>
-              <span>{pct}%</span>
+      <header className="grid gap-3 rounded-[16px] border border-[#e5e8e7] bg-white px-6 py-5 max-md:p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+            <h1 className="m-0 break-anywhere text-[22px] font-semibold leading-[1.3] text-[#1f2124]" ref={heading} tabIndex={-1}>{goal.name}</h1>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d8cbec] bg-[#f7f3fc] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#4e3b65]"
+              aria-label={`总进度 ${pct}%，已完成 ${doneTasks} / ${totalTasks} 项任务`} title={`已完成 ${doneTasks}/${totalTasks} 项任务`}>
+              <svg width="20" height="20" viewBox="0 0 28 28" aria-hidden="true">
+                <circle className="stroke-[#e6dff2]" cx="14" cy="14" r="11" fill="none" strokeWidth="3" />
+                <circle className="stroke-[#6f5a8c] transition-[stroke-dashoffset] duration-300" cx="14" cy="14" r="11" fill="none" strokeWidth="3"
+                  strokeDasharray={ringC} strokeDashoffset={ringC * (1 - pct / 100)} transform="rotate(-90 14 14)" />
+              </svg><span>{pct}%</span>
             </span>
           </div>
-
-          <div className="gd-header-actions">
-            {canUpdate && (
-              <GoalEditDialog
-                title="编辑目标属性"
-                triggerText="编辑属性"
-                triggerAriaLabel="编辑目标属性"
-                triggerClassName="goal-edit-prominent-btn"
-                target={{ kind: 'goal', id: goal.goalId }}
-                data={goal}
-              />
-            )}
+          <div className="flex items-center gap-2">
+            {canUpdate && <GoalEditDialog title="编辑目标属性" triggerText="编辑属性" triggerAriaLabel="编辑目标属性" triggerClassName="goal-edit-prominent-btn" target={{ kind: 'goal', id: goal.goalId }} data={goal} />}
             <GoalActionsMenu key={goalId} label="目标更多操作" entries={menuEntries} />
           </div>
         </div>
-
-        <div className="gd-meta-strip" aria-label="目标核心属性">
-          <span className="goal-detail-label" data-kind="status">
-            {goalStatuses[goal.status]}
-          </span>
-          <span
-            className="goal-detail-label goal-priority-chip"
-            data-kind="priority"
-            data-priority={goal.priority}
-            aria-label={`优先级：${priorityShort[goal.priority]}`}
-          >
-            {priorityShort[goal.priority]}
-          </span>
-          {goal.nature && <span className="goal-detail-label">{goalNatures[goal.nature]}</span>}
-          {goal.recentFocus && (
-            <span className="goal-detail-label" data-kind="focus">
-              <Sparkles size={11} aria-hidden="true" />
-              近期重点
-            </span>
-          )}
-          {goal.archivedAt && <span className="goal-detail-label">已归档</span>}
-
-          <span className="gd-meta-divider" aria-hidden="true" />
-
-          <span className="gd-meta-fact">
-            <Calendar size={13} aria-hidden="true" />
-            <span>{goal.deadlineDate ? dateLabel(goal.deadlineDate) : '无截止日期'}</span>
-          </span>
-          <span className="gd-meta-fact">
-            <Clock size={13} aria-hidden="true" />
-            <span>
-              累计投入 {investment(progress.totalInvestmentSeconds)}
-              {progress.monthInvestmentSeconds != null
-                ? ` · 本月 ${investment(progress.monthInvestmentSeconds)}`
-                : ''}
-            </span>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[#5e6e6a]" aria-label="目标核心属性">
+          <span className={chip}>{goalStatuses[goal.status]}</span>
+          <span className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold ${priorityClass[goal.priority]}`} aria-label={`优先级：${priorityShort[goal.priority]}`}>{priorityShort[goal.priority]}</span>
+          {goal.nature && <span className={chip}>{goalNatures[goal.nature]}</span>}
+          {goal.recentFocus && <span className="inline-flex h-6 items-center gap-1 rounded-full bg-[#ece5fa] px-2.5 text-xs font-semibold text-[#4e3b65]"><Sparkles size={11} aria-hidden="true" />近期重点</span>}
+          {goal.archivedAt && <span className={chip}>已归档</span>}
+          <span className="mx-1 h-3.5 w-px bg-[#dce2df]" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1 tabular-nums"><Calendar size={13} aria-hidden="true" /><span>{goal.deadlineDate ? dateLabel(goal.deadlineDate) : '无截止日期'}</span></span>
+          <span className="inline-flex items-center gap-1 tabular-nums"><Clock size={13} aria-hidden="true" />
+            <span>累计投入 {investment(progress.totalInvestmentSeconds)}{progress.monthInvestmentSeconds != null ? ` · 本月 ${investment(progress.monthInvestmentSeconds)}` : ''}</span>
           </span>
         </div>
-        {goal.blockedActions.some(action => action.reason === 'HAS_TASKS') && (
-          <p className="muted text-sm">移走或删除所属任务后可删除此目标。</p>
-        )}
+        {goal.blockedActions.some(a => a.reason === 'HAS_TASKS') && <p className="muted text-sm">移走或删除所属任务后可删除此目标。</p>}
       </header>
 
-      <div className="gd-tabs-bar">
-        <div className="pts2-seg-track" role="tablist" aria-label="目标视图切换">
-          {indicatorStyle.width > 0 && (
-            <span
-              className="pts2-seg-indicator"
-              style={{
-                width: `${indicatorStyle.width}px`,
-                transform: `translateX(${indicatorStyle.left}px)`,
-              }}
-              aria-hidden="true"
-            />
-          )}
-          <button
-            ref={el => { tabRefs.current.tasks = el; }}
-            type="button"
-            role="tab"
-            id="gd-tab-tasks"
-            aria-selected={activeTab === 'tasks'}
-            aria-controls="gd-panel-tasks"
-            className="pts2-seg-btn"
-            onClick={() => switchTab('tasks')}
-          >
-            <Layers size={14} aria-hidden="true" />
-            <span>阶段与任务</span>
-            <span className="gd-tab-count">{doneTasks}/{totalTasks}</span>
-          </button>
-          <button
-            ref={el => { tabRefs.current.brief = el; }}
-            type="button"
-            role="tab"
-            id="gd-tab-brief"
-            aria-selected={activeTab === 'brief'}
-            aria-controls="gd-panel-brief"
-            className="pts2-seg-btn"
-            onClick={() => switchTab('brief')}
-          >
-            <FileText size={14} aria-hidden="true" />
-            <span>目标说明与完成标准</span>
-          </button>
+      <div className="flex items-center">
+        <div className="inline-flex items-center gap-1 rounded-full border border-[#e5e8e7] bg-[#f1efea] p-[3px]" role="tablist" aria-label="目标视图切换">
+          {([['tasks', Layers, '阶段与任务', `${doneTasks}/${totalTasks}`], ['brief', FileText, '目标说明与完成标准', undefined]] as const).map(([tab, Icon, label, count]) => (
+            <button key={tab} type="button" role="tab" id={`gd-tab-${tab}`} aria-selected={activeTab === tab} aria-controls={`gd-panel-${tab}`}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] transition-colors ${activeTab === tab ? 'bg-white font-semibold text-[#4e3b65] shadow-xs' : 'font-medium text-[#5e6e6a] hover:text-[#1f2124]'}`}
+              onClick={() => setActiveTab(tab)}>
+              <Icon size={14} aria-hidden="true" /><span>{label}</span>
+              {count && <span className="rounded-full bg-[#ece5fa] px-1.5 text-[11px] font-semibold tabular-nums text-[#4e3b65]">{count}</span>}
+            </button>
+          ))}
         </div>
       </div>
 
       {activeTab === 'tasks' ? (
-        <div
-          key="panel-tasks"
-          id="gd-panel-tasks"
-          role="tabpanel"
-          aria-labelledby="gd-tab-tasks"
-          className="pts2-panel-slide gd-panel-wrap"
-          data-dir={tabDir !== 'none' ? tabDir : undefined}
-        >
-          <GoalTasks
-            goalId={goalId}
-            phases={phases}
-            progress={progress}
-            canCreatePhase={canUpdate}
-            selectedPhaseId={selectedPhaseId}
-            onSelectPhase={setSelectedPhaseId}
-            onPhaseDeleted={onRouteDeleted}
-          />
+        <div id="gd-panel-tasks" role="tabpanel" aria-labelledby="gd-tab-tasks" className="min-w-0">
+          <GoalTasks goalId={goalId} phases={phases} progress={progress} canCreatePhase={canUpdate} selectedPhaseId={selectedPhaseId} onSelectPhase={setSelectedPhaseId} onPhaseDeleted={onRouteDeleted} />
         </div>
       ) : (
-        <div
-          key="panel-brief"
-          id="gd-panel-brief"
-          role="tabpanel"
-          aria-labelledby="gd-tab-brief"
-          className="pts2-panel-slide gd-panel-wrap"
-          data-dir={tabDir !== 'none' ? tabDir : undefined}
-        >
-          <section className="gd-brief-stack" aria-label="目标说明与约束">
+        <div id="gd-panel-brief" role="tabpanel" aria-labelledby="gd-tab-brief" className="min-w-0">
+          <section className="grid gap-4" aria-label="目标说明与约束">
             <GoalSummary goal={goal} />
-            {(goal.currentLevel?.trim() || goal.resourceLimits?.trim()) && (
-              <section className="gd-extra-attrs" aria-label="当前水平与资源限制">
-                <dl className="goal-attributes">
-                  <Attribute label="当前水平" value={goal.currentLevel} />
-                  <Attribute label="资源限制" value={goal.resourceLimits} />
-                </dl>
+            {extraAttrs.length > 0 && (
+              <section className="rounded-[14px] border border-[#e5e8e7] bg-white p-5" aria-label="当前水平与资源限制">
+                <dl className="m-0 grid gap-4">{extraAttrs.map(([label, val]) => (
+                  <div key={label} className="grid gap-1">
+                    <dt className="text-xs font-semibold text-[#5e6e6a]">{label}</dt>
+                    <dd className="m-0 grid gap-1.5 text-sm leading-relaxed text-[#1f2124]">{val!.trim().split(/\r?\n[^\S\r\n]*\r?\n/).map((p, i) => <p key={i}>{p}</p>)}</dd>
+                  </div>
+                ))}</dl>
               </section>
             )}
-            {!hasBriefContent && (
-              <div className="goal-task-message">
-                <p className="muted">暂未填写目标说明或完成标准，可点击右上角「编辑属性」补充。</p>
-              </div>
-            )}
+            {!hasBrief && <div className="rounded-[14px] border border-dashed border-[#d0d7d4] bg-white p-6 text-sm"><p className="muted">暂未填写目标说明或完成标准，可点击右上角「编辑属性」补充。</p></div>}
           </section>
         </div>
       )}
-
       <DesignToast toast={toast} dismiss={dismissToast} />
     </main>
-  );
-}
-
-function GoalDetailLoading() {
-  const [showSkeleton, setShowSkeleton] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setShowSkeleton(true), 300);
-    return () => window.clearTimeout(timer);
-  }, []);
-  return (
-    <div className="goal-detail-loading">
-      <p role="status" className="sr-only">
-        正在读取目标…
-      </p>
-      {showSkeleton && (
-        <>
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="h-6 w-96 max-w-full" />
-          <Skeleton className="h-24 w-full" />
-          <div className="dtv-grid">
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-24 w-full" />
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function Attribute({ label, value }: { label: string; value: string | null }) {
-  const content = value?.trim() ?? '';
-  if (!content) return null;
-  const paragraphs = content.split(/\r?\n[^\S\r\n]*\r?\n/);
-  return (
-    <div className="goal-attribute-field" data-stacked="true">
-      <dt>{label}</dt>
-      <dd>
-        {paragraphs.map((paragraph, index) => (
-          <p key={index}>{paragraph}</p>
-        ))}
-      </dd>
-    </div>
   );
 }

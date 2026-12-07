@@ -13,243 +13,101 @@ import { dateLabel } from '../pages/goal-display';
 import { GoalEditDialog } from './GoalEditDialog';
 import { GoalPhasePanel } from './GoalPhasePanel';
 
-const statusMarker: Record<TaskStatus, { symbol: 'dot' | 'pause' | 'check' | 'x'; label: string }> = {
-  TODO: { symbol: 'dot', label: '待办' },
-  PAUSED: { symbol: 'pause', label: '已暂停' },
-  COMPLETED: { symbol: 'check', label: '已完成' },
-  CANCELLED: { symbol: 'x', label: '已取消' },
+const statusMarker: Record<TaskStatus, { Icon: typeof Check; label: string; cls: string }> = {
+  TODO: { Icon: Minus, label: '待办', cls: 'bg-[#f1efea] text-[#5e6e6a]' },
+  PAUSED: { Icon: Pause, label: '已暂停', cls: 'bg-[#fef6e4] text-[#8c5a00]' },
+  COMPLETED: { Icon: Check, label: '已完成', cls: 'bg-[#e6f4ea] text-[#25642d]' },
+  CANCELLED: { Icon: X, label: '已取消', cls: 'bg-[#f1efea] text-[#84908d]' },
+};
+const phaseBadge: Record<Phase['status'], string> = {
+  NOT_STARTED: 'bg-[#f1efea] text-[#5e6e6a]', IN_PROGRESS: 'bg-[#ece5fa] text-[#4e3b65]',
+  COMPLETED: 'bg-[#e6f4ea] text-[#25642d]', CANCELLED: 'bg-[#f1efea] text-[#84908d]',
 };
 
-export function GoalTasks({
-  goalId,
-  phases,
-  progress,
-  canCreatePhase,
-  selectedPhaseId,
-  onSelectPhase,
-  onPhaseDeleted,
-}: {
-  goalId: string;
-  phases: Phase[];
-  progress: GoalDetail['progress'];
-  canCreatePhase: boolean;
-  selectedPhaseId: string;
-  onSelectPhase: (phaseId: string) => void;
-  onPhaseDeleted: (name: string) => void;
+export function GoalTasks({ goalId, phases, progress, canCreatePhase, selectedPhaseId, onSelectPhase, onPhaseDeleted }: {
+  goalId: string; phases: Phase[]; progress: GoalDetail['progress']; canCreatePhase: boolean;
+  selectedPhaseId: string; onSelectPhase: (id: string) => void; onPhaseDeleted: (name: string) => void;
 }) {
   const search = { goalIds: goalId, status: 'all', includeArchived: true } as const;
   const tasks = useListTasks({ ...search, includeUnmetPredecessors: true }, { live: true });
-  const query = useQueryClient();
-  const retry = () => {
-    void tasks.refetch();
-    void query.invalidateQueries({ queryKey: goalDetailKey(goalId) });
-  };
-  const items = tasks.data?.items ?? [];
+  const query = useQueryClient(), items = tasks.data?.items ?? [];
 
   const { tasksByPhase, unphasedTasks } = useMemo(() => {
-    const phaseIdSet = new Set(phases.map(p => p.phaseId));
-    const map = new Map<string, TaskListItem[]>();
-    const unphased: TaskListItem[] = [];
-    for (const task of items) {
-      const pid = task.attributions.find(attribution => attribution.goal?.id === goalId)?.phase?.id;
-      if (pid && phaseIdSet.has(pid)) {
-        const list = map.get(pid) ?? [];
-        list.push(task);
-        map.set(pid, list);
-      } else {
-        unphased.push(task);
-      }
+    const phaseIds = new Set(phases.map(p => p.phaseId)), map = new Map<string, TaskListItem[]>(), unphased: TaskListItem[] = [];
+    for (const t of items) {
+      const pid = t.attributions.find(a => a.goal?.id === goalId)?.phase?.id;
+      if (pid && phaseIds.has(pid)) (map.get(pid) ?? map.set(pid, []).get(pid)!).push(t);
+      else unphased.push(t);
     }
     return { tasksByPhase: map, unphasedTasks: unphased };
   }, [goalId, items, phases]);
 
   const activePhaseTotal = phases.length - progress.phaseCounts.cancelled;
-  const visiblePhases = selectedPhaseId === 'ALL'
-    ? phases
-    : phases.filter(p => p.phaseId === selectedPhaseId);
+  const visiblePhases = selectedPhaseId === 'ALL' ? phases : phases.filter(p => p.phaseId === selectedPhaseId);
   const showUnphased = unphasedTasks.length > 0 && (selectedPhaseId === 'ALL' || selectedPhaseId === 'UNPHASED');
+  const chip = (label: string, done: number, total: number, active: boolean, onClick: () => void) => (
+    <button key={label} type="button" aria-pressed={active} onClick={onClick}
+      className={`grid min-w-[132px] max-w-[220px] flex-1 gap-1.5 rounded-[12px] border px-3 py-2 text-left transition-colors ${active ? 'border-[#6f5a8c] bg-[#f7f3fc] text-[#4e3b65]' : 'border-[#e5e8e7] bg-[#faf9f7] text-[#3d4046] hover:border-[#d8cbec]'}`}>
+      <span className="block h-1 w-full overflow-hidden rounded-full bg-[#e6e4df]"><span className="block h-full rounded-full bg-[#6f5a8c]" style={{ width: `${total > 0 ? Math.round((done / total) * 100) : 0}%` }} /></span>
+      <span className="flex items-center justify-between gap-2 text-xs"><span className="truncate font-medium">{label}</span><span className="shrink-0 tabular-nums text-[#5e6e6a]">{done}/{total}</span></span>
+    </button>
+  );
 
   return (
-    <section className="gd-tasks-root ui-theme min-w-0" aria-label="阶段与任务">
-      <div className="gd-milestone-card">
-        <div className="gd-milestone-head">
-          <div className="gd-milestone-title-row">
-            <h2 className="gd-milestone-title">里程碑阶段</h2>
-            <span className="gd-milestone-summary">
-              {phases.length > 0 && `阶段 ${progress.phaseCounts.completed}/${activePhaseTotal} · `}
-              任务 {progress.tasks.done}/{progress.tasks.total}
-            </span>
+    <section className="ui-theme grid min-w-0 gap-5" aria-label="阶段与任务">
+      <div className="grid gap-3 rounded-[14px] border border-[#e5e8e7] bg-white p-5 max-md:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <h2 className="m-0 text-[15px] font-semibold text-[#1f2124]">里程碑阶段</h2>
+            <span className="text-xs font-medium tabular-nums text-[#5e6e6a]">{phases.length > 0 && `阶段 ${progress.phaseCounts.completed}/${activePhaseTotal} · `}任务 {progress.tasks.done}/{progress.tasks.total}</span>
           </div>
-          {canCreatePhase && (
-            <GoalEditDialog
-              title="新建阶段"
-              triggerText="新建阶段"
-              triggerClassName="gdp-new-phase-btn"
-              target={{ kind: 'new-phase', id: goalId }}
-              data={undefined}
-            />
-          )}
+          {canCreatePhase && <GoalEditDialog title="新建阶段" triggerText="新建阶段" triggerClassName="gdp-new-phase-btn" target={{ kind: 'new-phase', id: goalId }} data={undefined} />}
         </div>
-
         {(phases.length > 0 || unphasedTasks.length > 0) && (
-          <div className="gd-stepper-track" role="group" aria-label="按阶段筛选">
-            {(phases.length > 1 || (phases.length > 0 && unphasedTasks.length > 0)) && (
-              <button
-                type="button"
-                className="gd-step-chip"
-                data-active={selectedPhaseId === 'ALL' || undefined}
-                aria-pressed={selectedPhaseId === 'ALL'}
-                onClick={() => onSelectPhase('ALL')}
-              >
-                <span className="gd-step-bar">
-                  <span
-                    className="gd-step-bar-fill"
-                    style={{
-                      width: `${progress.tasks.total > 0 ? Math.round((progress.tasks.done / progress.tasks.total) * 100) : 0}%`,
-                    }}
-                  />
-                </span>
-                <span className="gd-step-row">
-                  <span className="gd-step-name">全部阶段</span>
-                  <span className="gd-step-count">
-                    {progress.tasks.done}/{progress.tasks.total}
-                  </span>
-                </span>
-              </button>
-            )}
-
-            {phases.map(phase => {
-              const pPct = phase.tasks.total > 0 ? Math.round((phase.tasks.done / phase.tasks.total) * 100) : 0;
-              const isSelected = selectedPhaseId === phase.phaseId;
-              return (
-                <button
-                  key={phase.phaseId}
-                  type="button"
-                  className="gd-step-chip"
-                  data-phase-status={phase.status}
-                  data-active={isSelected || undefined}
-                  aria-pressed={isSelected}
-                  onClick={() => onSelectPhase(isSelected && phases.length > 1 ? 'ALL' : phase.phaseId)}
-                >
-                  <span className="gd-step-bar">
-                    <span className="gd-step-bar-fill" style={{ width: `${pPct}%` }} />
-                  </span>
-                  <span className="gd-step-row">
-                    <span className="gd-step-name">{phase.name}</span>
-                    <span className="gd-step-count">
-                      {phase.tasks.done}/{phase.tasks.total}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-
-            {unphasedTasks.length > 0 && (
-              <button
-                type="button"
-                className="gd-step-chip"
-                data-phase-status="UNPHASED"
-                data-active={selectedPhaseId === 'UNPHASED' || undefined}
-                aria-pressed={selectedPhaseId === 'UNPHASED'}
-                onClick={() => onSelectPhase(selectedPhaseId === 'UNPHASED' ? 'ALL' : 'UNPHASED')}
-              >
-                <span className="gd-step-bar">
-                  <span
-                    className="gd-step-bar-fill"
-                    style={{
-                      width: `${Math.round((unphasedTasks.filter(t => t.status === 'COMPLETED').length / unphasedTasks.length) * 100)}%`,
-                    }}
-                  />
-                </span>
-                <span className="gd-step-row">
-                  <span className="gd-step-name">未分阶段</span>
-                  <span className="gd-step-count">
-                    {unphasedTasks.filter(t => t.status === 'COMPLETED').length}/{unphasedTasks.length}
-                  </span>
-                </span>
-              </button>
-            )}
+          <div className="flex flex-wrap gap-2" role="group" aria-label="按阶段筛选">
+            {(phases.length > 1 || (phases.length > 0 && unphasedTasks.length > 0)) && chip('全部阶段', progress.tasks.done, progress.tasks.total, selectedPhaseId === 'ALL', () => onSelectPhase('ALL'))}
+            {phases.map(p => chip(p.name, p.tasks.done, p.tasks.total, selectedPhaseId === p.phaseId, () => onSelectPhase(selectedPhaseId === p.phaseId && phases.length > 1 ? 'ALL' : p.phaseId)))}
+            {unphasedTasks.length > 0 && chip('未分阶段', unphasedTasks.filter(t => t.status === 'COMPLETED').length, unphasedTasks.length, selectedPhaseId === 'UNPHASED', () => onSelectPhase(selectedPhaseId === 'UNPHASED' ? 'ALL' : 'UNPHASED'))}
           </div>
         )}
       </div>
 
       {tasks.isPending ? (
-        <GoalTasksLoading />
+        <div className="grid grid-cols-2 max-md:grid-cols-1 gap-2.5" role="status" aria-label="正在读取关联任务">
+          {[0, 1, 2, 3].map(i => <div className="flex items-center gap-2.5 rounded-[12px] border border-[#e5e8e7] bg-white p-3.5" key={i} aria-hidden="true"><Skeleton className="size-4 rounded" /><Skeleton className="h-4 w-40 max-w-full" /></div>)}
+        </div>
       ) : tasks.isError ? (
-        <div className="goal-task-message grid justify-items-start gap-2 text-sm" role="alert">
-          <div className="grid gap-1">
-            <p className="font-medium">无法读取关联任务</p>
-            <p className="text-muted-foreground">{tasks.error.message}</p>
-          </div>
-          <Button variant="outline" size="sm" type="button" disabled={tasks.isFetching} onClick={retry}>
-            重新读取
-          </Button>
+        <div className="grid justify-items-start gap-2 rounded-[14px] border border-[#e5e8e7] bg-white p-5 text-sm" role="alert">
+          <p className="font-medium">无法读取关联任务</p><p className="text-muted-foreground">{tasks.error.message}</p>
+          <Button variant="outline" size="sm" type="button" disabled={tasks.isFetching} onClick={() => { void tasks.refetch(); void query.invalidateQueries({ queryKey: goalDetailKey(goalId) }); }}>重新读取</Button>
         </div>
       ) : phases.length === 0 && items.length === 0 ? (
-        <div className="goal-task-message grid justify-items-start gap-2 text-sm">
-          <p className="text-muted-foreground" role="status">
-            暂无阶段与关联任务
-          </p>
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/tasks" search={search}>
-              <Plus size={14} aria-hidden="true" />
-              前往任务页
-            </Link>
-          </Button>
+        <div className="grid justify-items-start gap-2 rounded-[14px] border border-dashed border-[#d0d7d4] bg-white p-6 text-sm">
+          <p className="text-muted-foreground" role="status">暂无阶段与关联任务</p>
+          <Button variant="outline" size="sm" asChild><Link to="/tasks" search={search}><Plus size={14} aria-hidden="true" />前往任务页</Link></Button>
         </div>
       ) : (
-        <div className="dtv-phase-groups">
+        <div className="grid gap-5">
           {visiblePhases.map(phase => {
             const phaseTasks = tasksByPhase.get(phase.phaseId) ?? [];
-            return (
-              <section key={phase.phaseId} className="dtv-phase-group" data-phase-status={phase.status}>
-                <header className="dtv-phase-head">
-                  <div className="dtv-phase-info">
-                    <h3 className="dtv-phase-name">{phase.name}</h3>
-                    <span className="gdp-phase-status-badge" data-phase-status={phase.status}>
-                      {phaseStatuses[phase.status]}
-                    </span>
-                    <span className="gdp-node-count">
-                      {phase.tasks.done}/{phase.tasks.total}
-                    </span>
-                    {phase.expectedDate && (
-                      <span className="gdp-node-date">
-                        <Calendar size={12} aria-hidden="true" />
-                        <time dateTime={phase.expectedDate}>{dateLabel(phase.expectedDate)}</time>
-                      </span>
-                    )}
-                  </div>
-                  <GoalPhasePanel phase={phase} phases={phases} onDeleted={onPhaseDeleted} />
-                </header>
-
-                {phaseTasks.length > 0 ? (
-                  <ul className="dtv-grid" role="list">
-                    {phaseTasks.map(task => (
-                      <GoalTaskCard key={task.taskId} task={task} />
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="dtv-empty-note">该阶段暂无关联任务</p>
-                )}
-              </section>
-            );
-          })}
-
-          {showUnphased && (
-            <section className="dtv-phase-group" data-phase-status="UNPHASED">
-              <header className="dtv-phase-head">
-                <div className="dtv-phase-info">
-                  <h3 className="dtv-phase-name">未分阶段</h3>
-                  <span className="gdp-node-count">{unphasedTasks.length} 项任务</span>
+            return <section key={phase.phaseId} className="grid gap-3 rounded-[14px] border border-[#e5e8e7] bg-white p-5 max-md:p-4">
+              <header className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="m-0 text-[15px] font-semibold text-[#1f2124]">{phase.name}</h3>
+                  <span className={`inline-flex h-5 items-center rounded-full px-2 text-[11px] font-medium ${phaseBadge[phase.status]}`}>{phaseStatuses[phase.status]}</span>
+                  <span className="text-xs font-medium tabular-nums text-[#5e6e6a]">{phase.tasks.done}/{phase.tasks.total}</span>
+                  {phase.expectedDate && <span className="inline-flex items-center gap-1 text-xs tabular-nums text-[#5e6e6a]"><Calendar size={12} aria-hidden="true" /><time dateTime={phase.expectedDate}>{dateLabel(phase.expectedDate)}</time></span>}
                 </div>
+                <GoalPhasePanel phase={phase} phases={phases} onDeleted={onPhaseDeleted} />
               </header>
-              <ul className="dtv-grid" role="list">
-                {unphasedTasks.map(task => (
-                  <GoalTaskCard key={task.taskId} task={task} />
-                ))}
-              </ul>
-            </section>
-          )}
+              {phaseTasks.length > 0 ? <ul className="m-0 grid list-none grid-cols-2 max-md:grid-cols-1 gap-2.5 p-0" role="list">{phaseTasks.map(t => <GoalTaskCard key={t.taskId} task={t} />)}</ul>
+                : <p className="text-xs text-[#84908d]">该阶段暂无关联任务</p>}
+            </section>;
+          })}
+          {showUnphased && <section className="grid gap-3 rounded-[14px] border border-[#e5e8e7] bg-white p-5 max-md:p-4">
+            <header className="flex items-center gap-2"><h3 className="m-0 text-[15px] font-semibold text-[#1f2124]">未分阶段</h3><span className="text-xs font-medium tabular-nums text-[#5e6e6a]">{unphasedTasks.length} 项任务</span></header>
+            <ul className="m-0 grid list-none grid-cols-2 max-md:grid-cols-1 gap-2.5 p-0" role="list">{unphasedTasks.map(t => <GoalTaskCard key={t.taskId} task={t} />)}</ul>
+          </section>}
         </div>
       )}
     </section>
@@ -257,79 +115,22 @@ export function GoalTasks({
 }
 
 function GoalTaskCard({ task }: { task: TaskListItem }) {
-  const blockers = task.unmetPredecessors ?? [];
-  const marker = statusMarker[task.status];
-  const isActionable = task.status === 'TODO' && !task.archived && task.notSchedulableReasons.length === 0 && blockers.length === 0;
-
+  const blockers = task.unmetPredecessors ?? [], { Icon, label, cls } = statusMarker[task.status];
+  const actionable = task.status === 'TODO' && !task.archived && task.notSchedulableReasons.length === 0 && blockers.length === 0;
   return (
-    <li
-      className="dtv-card"
-      data-task-status={task.status}
-      data-actionable={isActionable || undefined}
-      data-blocked={blockers.length > 0 || undefined}
-    >
-      <div className="dtv-card-head">
-        <span className="gdp-task-marker" role="img" aria-label={taskStatuses[task.status]}>
-          {marker.symbol === 'check' ? (
-            <Check size={11} strokeWidth={2.75} aria-hidden="true" />
-          ) : marker.symbol === 'pause' ? (
-            <Pause size={10} strokeWidth={2.5} aria-hidden="true" />
-          ) : marker.symbol === 'x' ? (
-            <X size={11} strokeWidth={2.5} aria-hidden="true" />
-          ) : (
-            <Minus size={10} strokeWidth={2.5} aria-hidden="true" />
-          )}
-        </span>
-
-        <Link className="dtv-task-link" to="/tasks/$taskId" params={{ taskId: task.taskId }}>
-          {task.name}
-        </Link>
-
-        <div className="dtv-task-tags">
-          {isActionable ? (
-            <span className="dtv-actionable-tag">可执行</span>
-          ) : (
-            <span className="gdp-task-status-tag" data-task-status={task.status}>
-              {marker.label}
-            </span>
-          )}
-          {task.archived && <span className="gdp-task-archived">已归档</span>}
+    <li className="grid gap-2 rounded-[12px] border border-[#e5e8e7] bg-[#fcfbf9] px-3.5 py-3 transition-colors hover:border-[#c9badf] hover:bg-white">
+      <div className="flex items-center gap-2.5">
+        <span className={`grid size-5 flex-none place-items-center rounded-full ${cls}`} role="img" aria-label={taskStatuses[task.status]}><Icon size={11} strokeWidth={2.5} aria-hidden="true" /></span>
+        <Link className="min-w-0 flex-1 break-anywhere text-sm font-medium text-[#1f2124] no-underline hover:text-[#4e3b65]" to="/tasks/$taskId" params={{ taskId: task.taskId }}>{task.name}</Link>
+        <div className="flex flex-none items-center gap-1.5">
+          <span className={`inline-flex h-5 items-center rounded-full px-2 text-[11px] font-medium ${actionable ? 'bg-[#ece5fa] text-[#4e3b65]' : cls}`}>{actionable ? '可执行' : label}</span>
+          {task.archived && <span className="inline-flex h-5 items-center rounded-full bg-[#f1efea] px-2 text-[11px] text-[#5e6e6a]">已归档</span>}
         </div>
       </div>
-
-      {blockers.length > 0 && (
-        <details className="dtv-blockers">
-          <summary>
-            <TaskDependencyLockIcon />
-            <span className="dtv-blocker-summary">
-              被 {blockers.map(item => item.name).join('、')} 阻塞
-            </span>
-            <span className="goal-task-blocker-toggle" aria-hidden="true" />
-          </summary>
-          <ul aria-label="未完成的前置任务">
-            {blockers.map(blocker => (
-              <li key={blocker.id}>
-                {blocker.name}（{taskStatuses[blocker.status]}）
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      {blockers.length > 0 && <details className="rounded-lg bg-[#fef6e4]/70 px-2.5 py-1.5 text-xs text-[#8c5a00]">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium"><TaskDependencyLockIcon /><span className="truncate">被 {blockers.map(i => i.name).join('、')} 阻塞</span></summary>
+        <ul className="mt-1.5 grid list-disc gap-0.5 ps-5" aria-label="未完成的前置任务">{blockers.map(b => <li key={b.id}>{b.name}（{taskStatuses[b.status]}）</li>)}</ul>
+      </details>}
     </li>
-  );
-}
-
-function GoalTasksLoading() {
-  return (
-    <div className="dtv-grid" role="status" aria-label="正在读取关联任务">
-      {[0, 1, 2, 3].map(index => (
-        <div className="dtv-card" key={index} aria-hidden="true">
-          <div className="dtv-card-head">
-            <Skeleton className="size-4 rounded" />
-            <Skeleton className="h-4 w-40 max-w-full" />
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }
