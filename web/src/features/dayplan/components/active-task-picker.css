@@ -34,6 +34,7 @@
   align-items: flex-start;
   gap: 5px;
   width: max-content;
+  max-width: calc(100vw - 16px);
   max-height: calc(100dvh - 16px);
   margin: 0;
   padding: 2px 3px 8px;
@@ -45,7 +46,6 @@
 
 .active-task-menu {
   flex: 0 0 auto;
-  width: 124px;
   max-height: min(250px, 54dvh);
   overflow: auto;
   padding: 4px;
@@ -54,6 +54,21 @@
   border-radius: 9px;
   box-shadow: 0 2px 5px #35214324;
 }
+
+.active-task-menu[data-picker-level="goal"] {
+  width: max-content;
+  min-width: 176px;
+  max-width: 224px;
+}
+
+.active-task-menu[data-picker-level="goal"] button {
+  min-height: 36px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.active-task-parent-name { display: none; }
 
 .active-task-menu[data-picker-level="phase"] { width: 104px; }
 .active-task-menu[data-picker-level="task"] { width: 186px; }
@@ -91,6 +106,13 @@
 
 @media (max-width: 767px) {
   .active-task-trigger { min-height: 44px; }
+  .active-task-menu[data-picker-level="goal"] { max-width: 176px; }
+  [data-goal-truncated] > .active-task-parent-name {
+    display: block;
+    padding: 0 8px 4px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

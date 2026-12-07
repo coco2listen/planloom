@@ -98,13 +98,13 @@ export function ActiveTaskPicker({
     const menu = popup.current!;
     function position() {
       const anchor = trigger.current!.getBoundingClientRect();
-      const left = Math.max(8, Math.min(anchor.left, window.innerWidth - 438));
+      const left = Math.max(8, Math.min(anchor.left, window.innerWidth - menu.offsetWidth - 8));
       menu.style.left = left + 'px';
-      menu.style.maxWidth = (window.innerWidth - left - 8) + 'px';
       const menus = [...menu.children] as HTMLElement[];
       for (let index = 1; index < menus.length; index++) {
-        const parentRow = menus[index - 1].querySelector('[aria-expanded="true"]');
+        const parentRow = menus[index - 1].querySelector<HTMLButtonElement>('[aria-expanded="true"]');
         if (parentRow) {
+          if (index === 1) menus[index].toggleAttribute('data-goal-truncated', parentRow.scrollWidth > parentRow.clientWidth);
           const offset = parentRow.getBoundingClientRect().top - menu.getBoundingClientRect().top + menu.scrollTop;
           menus[index].style.marginTop = Math.max(0, offset) + 'px';
         }
@@ -184,7 +184,7 @@ export function ActiveTaskPicker({
       {open && <>
         <section className="active-task-menu" aria-label="目标" data-picker-level="goal">
           <div className="active-task-menu-title">目标</div>
-          {goals.map(item => <button key={item.id} type="button" aria-expanded={item === goal}
+          {goals.map(item => <button key={item.id} type="button" title={item.name} aria-expanded={item === goal}
             onClick={() => openChild({ goalId: item.id }, 1)}>{item.name}</button>)}
           {error && <p role="alert">无法读取任务</p>}
           {error && onRetry && <button type="button" onClick={onRetry}>重新读取任务</button>}
@@ -193,6 +193,7 @@ export function ActiveTaskPicker({
         </section>
         {goal && <section key={goal.id} className="active-task-menu" aria-label="阶段" data-picker-level="phase">
           <div className="active-task-menu-title">阶段</div>
+          <div className="active-task-parent-name">{goal.name}</div>
           {goal.phases.map(item => <button key={item.id} type="button" aria-expanded={item === phase}
             onClick={() => openChild({ goalId: goal.id, phaseId: item.id }, 2)}>{item.name}</button>)}
         </section>}
