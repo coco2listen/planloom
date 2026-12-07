@@ -28,33 +28,42 @@ export function TimelineResultFields({ task, review, reviewTaskId, reviewCarrier
     enabled: !!task,
     retry: false,
     refetchOnWindowFocus: false,
-    queryFn: async ({ signal }) => {
-      const taskId = task!.taskId;
-      return { version: 0, impact: await previewTaskCompletion(taskId, signal) };
-    },
+    queryFn: async ({ signal }) => ({ version: 0, impact: await previewTaskCompletion(task!.taskId, signal) }),
   });
-  return <div className="day-result-fields">
-    <fieldset>
-      <legend>本次结果</legend>
-      <label><input type="radio" value="COMPLETED" disabled={requiresReview && !confirmReview}
-        {...register('executionResult', { onChange: () => setCompletion(undefined) })} />本次已完成</label>
-      <label><input type="radio" value="INCOMPLETE" {...register('executionResult', { onChange: () => setCompletion(undefined) })} />本次未完成</label>
-    </fieldset>
-    {requiresReview && !confirmReview && <p className="muted">本轮复习当前无法确认达标。</p>}
-    {completed && confirmReview && review && reviewCarrier &&
-      <ReviewPassFields review={review} taskId={reviewTaskId} carrier={reviewCarrier} stopRunningSegmentId={stopRunningSegmentId} />}
-    {completed && task && <fieldset>
-      <label><input type="checkbox" disabled={!preview.data}
-        onChange={event => setCompletion(event.target.checked && preview.data
-          ? { baseVersion: preview.data.version, impact: preview.data.impact }
-          : undefined)} />同时完成整个任务</label>
-      {preview.data && <>
-        <p>任务完成标准 · {preview.data.impact.completionCriteria ?? '未填写'}</p>
-        {preview.data.impact.incompleteDescendants.length > 0 && <p>未完成的子任务仍保持待办。</p>}
-        {preview.data.impact.firstReviewDueDate && <p>第 1 轮复习到期于 {preview.data.impact.firstReviewDueDate}。</p>}
-      </>}
-      {preview.isFetching && <p role="status">正在读取任务完成标准…</p>}
-      {preview.isError && <p role="status">暂时无法读取任务完成标准。</p>}
-    </fieldset>}
-  </div>;
+
+  return (
+    <div className="grid gap-2">
+      <fieldset className="grid gap-2">
+        <legend>本次结果</legend>
+        <label className="flex items-center gap-2">
+          <input type="radio" value="COMPLETED" disabled={requiresReview && !confirmReview}
+            {...register('executionResult', { onChange: () => setCompletion(undefined) })} />本次已完成
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="radio" value="INCOMPLETE" {...register('executionResult', { onChange: () => setCompletion(undefined) })} />本次未完成
+        </label>
+      </fieldset>
+      {requiresReview && !confirmReview && <p className="muted">本轮复习当前无法确认达标。</p>}
+      {completed && confirmReview && review && reviewCarrier && (
+        <ReviewPassFields review={review} taskId={reviewTaskId} carrier={reviewCarrier} stopRunningSegmentId={stopRunningSegmentId} />
+      )}
+      {completed && task && (
+        <fieldset className="grid gap-2">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" disabled={!preview.data}
+              onChange={e => setCompletion(e.target.checked && preview.data
+                ? { baseVersion: preview.data.version, impact: preview.data.impact }
+                : undefined)} />同时完成整个任务
+          </label>
+          {preview.data && <>
+            <p>任务完成标准 · {preview.data.impact.completionCriteria ?? '未填写'}</p>
+            {preview.data.impact.incompleteDescendants.length > 0 && <p>未完成的子任务仍保持待办。</p>}
+            {preview.data.impact.firstReviewDueDate && <p>第 1 轮复习到期于 {preview.data.impact.firstReviewDueDate}。</p>}
+          </>}
+          {preview.isFetching && <p role="status">正在读取任务完成标准…</p>}
+          {preview.isError && <p role="status">暂时无法读取任务完成标准。</p>}
+        </fieldset>
+      )}
+    </div>
+  );
 }

@@ -1,171 +1,89 @@
-import type { z } from 'zod';
-import type { createQuickFeedbackSchema, recordActivityResultSchema, updateQuickFeedbackSchema } from './validation';
 import { request } from '../../../lib/http';
 import { isWrittenPlanItem } from '../../dayplan/api/dayplan';
 import type { TaskCompletionResult } from '../../task/types/task';
-import type { ApiResponse } from '../../../types/api';
 import type { DayPlanItemVO } from '../../dayplan/types/dayplan';
 import type {
-  CreatePlanItemSegmentDTO, CreateScheduleActivityDTO, DispositionVO, CreateUnplannedActivityDTO, CreateUnplannedActivitySegmentDTO,
-  ExecutionSegmentVO, QuickFeedbackVO, StartPlanItemTimerDTO, StartUnplannedActivityTimerDTO, StopTimerDTO,
-  UnplannedActivityDeletionPreviewVO, UnplannedActivityVO, UpdateExecutionSegmentDTO, UpdateExecutionStatusDTO, UpdatePlanItemExecutionDTO,
-  UpdateUnplannedActivityDTO, VersionedActionDTO,
+  CreateScheduleActivityDTO, DispositionVO, ExecutionSegmentVO, QuickFeedbackKind, QuickFeedbackVO,
+  UnplannedActivityDeletionPreviewVO, UnplannedActivityVO, UpdateExecutionStatusDTO, VersionedActionDTO,
 } from '../types/execution';
 
-export interface ExecutionWrite<Payload, Response> {
-  write: (payload: Payload) => Promise<ApiResponse<Response>>;
-}
+type Owner = 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY';
+const writtenActivity = (v: UnplannedActivityVO, id?: string) =>
+  typeof v?.unplannedActivityId === 'string' && (id === undefined || v.unplannedActivityId === id)
+  && Number.isInteger(v?.version) && Array.isArray(v?.segments);
+const writtenSegment = (v: ExecutionSegmentVO, id?: string) =>
+  typeof v?.segmentId === 'string' && (id === undefined || v.segmentId === id)
+  && Number.isInteger(v?.version) && (v?.state === 'RUNNING' || v?.state === 'ENDED');
+const writtenFeedback = (v: QuickFeedbackVO, id?: string) =>
+  typeof v?.quickFeedbackId === 'string' && (id === undefined || v.quickFeedbackId === id) && Number.isInteger(v?.version);
+const feedbackPath = (r: QuickFeedbackVO) =>
+  r.unplannedActivityId ? `/api/unplanned-activities/${r.unplannedActivityId}/quick-feedback/${r.kind}` : `/api/quick-feedback/${r.quickFeedbackId}`;
+const ownerPath = (owner: Owner, id: string) => owner === 'PLAN_ITEM' ? `/api/plan-items/${id}` : `/api/unplanned-activities/${id}`;
+const ownerValid = (owner: Owner, id: string) => (v: unknown) =>
+  owner === 'PLAN_ITEM' ? isWrittenPlanItem(v as DayPlanItemVO, id) : writtenActivity(v as UnplannedActivityVO, id);
+const segValid = (owner: Owner, id: string) => (v: ExecutionSegmentVO) =>
+  writtenSegment(v) && v.ownerId === id && v.ownerType === owner;
+const isNull = (v: null) => v === null;
 
-function executionWrite<Payload, Response>(path: string, method: 'POST' | 'PATCH',
-  validateData: (value: Response) => boolean): ExecutionWrite<Payload, Response> {
-  return { write: json => request<Response>(path, { method, json, validateData }) };
-}
+export const ensureScheduleActivity = async (date: string, json: CreateScheduleActivityDTO) =>
+  (await request<UnplannedActivityVO>(`/api/days/${date}/schedule-activities`, { method: 'POST', json, validateData: writtenActivity })).data.data;
 
-function writtenActivity(value: UnplannedActivityVO, id?: string) {
-  return typeof value?.unplannedActivityId === 'string' && (id === undefined || value.unplannedActivityId === id)
-    && Number.isInteger(value?.version) && Array.isArray(value?.segments);
-}
+export const updateUnplannedActivity = (id: string, json: Record<string, unknown>) =>
+  request<UnplannedActivityVO>(`/api/unplanned-activities/${id}`, { method: 'PATCH', json, validateData: v => writtenActivity(v, id) });
 
-function writtenSegment(value: ExecutionSegmentVO, id?: string) {
-  return typeof value?.segmentId === 'string' && (id === undefined || value.segmentId === id)
-    && Number.isInteger(value?.version) && (value?.state === 'RUNNING' || value?.state === 'ENDED');
-}
+export const recordActivityResult = (id: string, json: Record<string, unknown>) =>
+  request<UnplannedActivityVO>(`/api/unplanned-activities/${id}/execution-result`, { method: 'POST', json, validateData: v => writtenActivity(v, id) });
 
-function writtenFeedback(value: QuickFeedbackVO, id?: string) {
-  return typeof value?.quickFeedbackId === 'string' && (id === undefined || value.quickFeedbackId === id)
-    && Number.isInteger(value?.version);
-}
+export const previewUnplannedActivityDeletion = (id: string, signal?: AbortSignal) =>
+  request<UnplannedActivityDeletionPreviewVO>(`/api/unplanned-activities/${id}/deletion-preview`, { method: 'POST', signal });
 
-export function createUnplannedActivity(date: string) {
-  return executionWrite<CreateUnplannedActivityDTO, UnplannedActivityVO>(`/api/days/${date}/unplanned-activities`, 'POST', writtenActivity);
-}
+export const deleteUnplannedActivity = (id: string) =>
+  request<null>(`/api/unplanned-activities/${id}`, { method: 'DELETE', validateData: isNull });
 
-export async function ensureScheduleActivity(date: string, json: CreateScheduleActivityDTO) {
-  const { data } = await request<UnplannedActivityVO>(`/api/days/${date}/schedule-activities`, {
-    method: 'POST', json, validateData: writtenActivity,
+export const updatePlanItemExecution = (id: string, json: Record<string, unknown>) =>
+  request<DayPlanItemVO>(`/api/plan-items/${id}/execution`, { method: 'PATCH', json, validateData: v => isWrittenPlanItem(v, id) });
+
+export const updatePlanItemExecutionStatus = (id: string, json: UpdateExecutionStatusDTO) =>
+  request<DayPlanItemVO>(`/api/plan-items/${id}/execution/status`, { method: 'POST', json, validateData: v => isWrittenPlanItem(v, id) });
+
+export const completePlanItemWithTask = (id: string, json: { baseVersion: number; taskBaseVersion: number; stopRunningSegmentId?: string }) =>
+  request<{ planItem: DayPlanItemVO; task: TaskCompletionResult }>(`/api/plan-items/${id}/execution/complete-with-task`, {
+    method: 'POST', json, validateData: v => isWrittenPlanItem(v?.planItem, id) && v.task?.task?.status === 'COMPLETED' && typeof v.task?.taskId === 'string',
   });
-  return data.data;
-}
 
-export function updateUnplannedActivity(id: string) {
-  return executionWrite<UpdateUnplannedActivityDTO, UnplannedActivityVO>(`/api/unplanned-activities/${id}`, 'PATCH', value => writtenActivity(value, id));
-}
+export const updateDisposition = (owner: Owner, id: string, disposition: DispositionVO | null) =>
+  request<DayPlanItemVO | UnplannedActivityVO>(`${ownerPath(owner, id)}/disposition`, { method: 'PATCH', json: { disposition }, validateData: ownerValid(owner, id) });
 
-export function recordActivityResult(id: string) {
-  return executionWrite<z.output<typeof recordActivityResultSchema>, UnplannedActivityVO>(
-    `/api/unplanned-activities/${id}/execution-result`, 'POST', value => writtenActivity(value, id));
-}
-
-export function previewUnplannedActivityDeletion(id: string, signal?: AbortSignal) {
-  return request<UnplannedActivityDeletionPreviewVO>(`/api/unplanned-activities/${id}/deletion-preview`, {
-    method: 'POST', signal,
+export const createQuickFeedback = (owner: Owner, id: string, json: { kind: QuickFeedbackKind; replaces?: { quickFeedbackId: string; baseVersion: number } }) =>
+  request<QuickFeedbackVO>(`${ownerPath(owner, id)}/quick-feedback`, {
+    method: 'POST', json, validateData: v => writtenFeedback(v) && (owner === 'PLAN_ITEM' ? v.planItemId : v.unplannedActivityId) === id,
   });
-}
 
-export function deleteUnplannedActivity(id: string) {
-  return request<null>(`/api/unplanned-activities/${id}`, { method: 'DELETE', validateData: value => value === null });
-}
+export const updateQuickFeedback = (row: QuickFeedbackVO, json: Record<string, unknown>) =>
+  request<QuickFeedbackVO>(feedbackPath(row), { method: 'PATCH', json, validateData: v => writtenFeedback(v, row.quickFeedbackId) });
 
-export function updatePlanItemExecution(id: string) {
-  return executionWrite<UpdatePlanItemExecutionDTO, DayPlanItemVO>(`/api/plan-items/${id}/execution`, 'PATCH', value => isWrittenPlanItem(value, id));
-}
+export const deleteQuickFeedback = (row: QuickFeedbackVO) =>
+  request<null>(feedbackPath(row) + (row.unplannedActivityId ? '' : `?baseVersion=${row.version}`), { method: 'DELETE', validateData: isNull });
 
-export function executionStatusWrite(id: string) {
-  return executionWrite<UpdateExecutionStatusDTO, DayPlanItemVO>(`/api/plan-items/${id}/execution/status`, 'POST', value => isWrittenPlanItem(value, id));
-}
+export const startTimer = (owner: Owner, id: string, json: Record<string, unknown>) =>
+  request<ExecutionSegmentVO>(`${ownerPath(owner, id)}/timer`, { method: 'POST', json, validateData: segValid(owner, id) });
 
-export function updatePlanItemExecutionStatus(id: string, payload: UpdateExecutionStatusDTO) {
-  return executionStatusWrite(id).write(payload);
-}
+export const stopTimer = (id: string, json: Record<string, unknown>) =>
+  request<ExecutionSegmentVO>(`/api/execution-segments/${id}/stop`, { method: 'POST', json, validateData: v => writtenSegment(v, id) && v.state === 'ENDED' });
 
-export function completePlanItemWithTaskWrite(id: string) {
-  return executionWrite<{
-    baseVersion: number;
-    taskBaseVersion: number;
-    stopRunningSegmentId?: string;
-  }, { planItem: DayPlanItemVO; task: TaskCompletionResult }>(
-    `/api/plan-items/${id}/execution/complete-with-task`, 'POST', value => isWrittenPlanItem(value?.planItem, id)
-      && value.task?.task?.status === 'COMPLETED' && typeof value.task?.taskId === 'string');
-}
+export const createSegment = (owner: Owner, id: string, json: Record<string, unknown>) =>
+  request<ExecutionSegmentVO>(`${ownerPath(owner, id)}/execution-segments`, { method: 'POST', json, validateData: segValid(owner, id) });
 
-export function completePlanItemWithTask(id: string,
-  payload: Parameters<ReturnType<typeof completePlanItemWithTaskWrite>['write']>[0]) {
-  return completePlanItemWithTaskWrite(id).write(payload);
-}
+export const updateExecutionSegment = (id: string, json: Record<string, unknown>) =>
+  request<ExecutionSegmentVO>(`/api/execution-segments/${id}`, { method: 'PATCH', json, validateData: v => writtenSegment(v, id) });
 
-export function updateDisposition(owner: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY', id: string) {
-  type Payload = { disposition: DispositionVO | null };
-  if (owner === 'PLAN_ITEM') {
-    return executionWrite<Payload, DayPlanItemVO>(`/api/plan-items/${id}/disposition`, 'PATCH',
-      value => isWrittenPlanItem(value, id));
-  }
-  return executionWrite<Payload, UnplannedActivityVO>(`/api/unplanned-activities/${id}/disposition`, 'PATCH',
-    value => writtenActivity(value, id));
-}
+const fact = <T,>(path: string, baseVersion: number, validateData: (v: T) => boolean) => ({
+  setVoided: (voided: boolean, json: VersionedActionDTO) => request<T>(`${path}/${voided ? 'void' : 'restore'}`, { method: 'POST', json, validateData }),
+  remove: () => request<null>(`${path}?baseVersion=${baseVersion}`, { method: 'DELETE', validateData: isNull }),
+});
 
-export function createQuickFeedback(owner: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY', id: string) {
-  const collection = owner === 'PLAN_ITEM' ? 'plan-items' : 'unplanned-activities';
-  return executionWrite<z.output<typeof createQuickFeedbackSchema>, QuickFeedbackVO>(`/api/${collection}/${id}/quick-feedback`,
-    'POST', value => writtenFeedback(value) && (owner === 'PLAN_ITEM' ? value.planItemId : value.unplannedActivityId) === id);
-}
-
-function feedbackPath(row: QuickFeedbackVO) {
-  return row.unplannedActivityId
-    ? `/api/unplanned-activities/${row.unplannedActivityId}/quick-feedback/${row.kind}`
-    : `/api/quick-feedback/${row.quickFeedbackId}`;
-}
-
-export function updateQuickFeedback(row: QuickFeedbackVO) {
-  return executionWrite<z.output<typeof updateQuickFeedbackSchema>, QuickFeedbackVO>(
-    feedbackPath(row), 'PATCH', value => writtenFeedback(value, row.quickFeedbackId));
-}
-
-export function deleteQuickFeedback(row: QuickFeedbackVO) {
-  const query = row.unplannedActivityId ? '' : `?baseVersion=${row.version}`;
-  return request<null>(feedbackPath(row) + query, { method: 'DELETE', validateData: value => value === null });
-}
-
-export const startPlanItemTimer = (id: string) =>
-  executionWrite<StartPlanItemTimerDTO, ExecutionSegmentVO>(`/api/plan-items/${id}/timer`, 'POST', value => writtenSegment(value) && value.ownerId === id && value.ownerType === 'PLAN_ITEM');
-
-export const startUnplannedActivityTimer = (id: string) =>
-  executionWrite<StartUnplannedActivityTimerDTO, ExecutionSegmentVO>(`/api/unplanned-activities/${id}/timer`, 'POST', value => writtenSegment(value) && value.ownerId === id && value.ownerType === 'UNPLANNED_ACTIVITY');
-
-export const stopTimer = (id: string) =>
-  executionWrite<StopTimerDTO, ExecutionSegmentVO>(`/api/execution-segments/${id}/stop`, 'POST', value => writtenSegment(value, id) && value.state === 'ENDED');
-
-export function createPlanItemExecutionSegment(id: string) {
-  return executionWrite<CreatePlanItemSegmentDTO, ExecutionSegmentVO>(`/api/plan-items/${id}/execution-segments`, 'POST', value => writtenSegment(value) && value.ownerId === id && value.ownerType === 'PLAN_ITEM');
-}
-
-export function createUnplannedActivityExecutionSegment(id: string) {
-  return executionWrite<CreateUnplannedActivitySegmentDTO, ExecutionSegmentVO>(`/api/unplanned-activities/${id}/execution-segments`, 'POST', value => writtenSegment(value) && value.ownerId === id && value.ownerType === 'UNPLANNED_ACTIVITY');
-}
-
-export function updateExecutionSegment(id: string) {
-  return executionWrite<UpdateExecutionSegmentDTO, ExecutionSegmentVO>(`/api/execution-segments/${id}`, 'PATCH', value => writtenSegment(value, id));
-}
-
-function executionFact<Response>(path: string, baseVersion: number, validateData: (value: Response) => boolean) {
-  return {
-    setVoided: (voided: boolean, payload: VersionedActionDTO) =>
-      request<Response>(`${path}/${voided ? 'void' : 'restore'}`, { method: 'POST', json: payload, validateData }),
-    remove: () =>
-      request<null>(`${path}?baseVersion=${baseVersion}`, { method: 'DELETE', validateData: value => value === null }),
-  };
-}
-
-export const segmentFact = (id: string, version: number) =>
-  executionFact<ExecutionSegmentVO>(`/api/execution-segments/${id}`, version, value => writtenSegment(value, id));
-
-export function noteFact(owner: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY', id: string, version: number) {
-  return owner === 'PLAN_ITEM'
-    ? executionFact<DayPlanItemVO>(`/api/plan-items/${id}/execution/note`, version, value => isWrittenPlanItem(value, id))
-    : executionFact<UnplannedActivityVO>(`/api/unplanned-activities/${id}/note`, version, value => writtenActivity(value, id));
-}
-
-export function setActivityVoided(id: string, voided: boolean, payload: VersionedActionDTO) {
-  return request<UnplannedActivityVO>(`/api/unplanned-activities/${id}/${voided ? 'void' : 'restore'}`, {
-    method: 'POST', json: payload, validateData: value => writtenActivity(value, id),
-  });
-}
+export const segmentFact = (id: string, version: number) => fact<ExecutionSegmentVO>(`/api/execution-segments/${id}`, version, v => writtenSegment(v, id));
+export const noteFact = (owner: Owner, id: string, version: number) =>
+  fact<DayPlanItemVO | UnplannedActivityVO>(`${ownerPath(owner, id)}${owner === 'PLAN_ITEM' ? '/execution/note' : '/note'}`, version, ownerValid(owner, id));
+export const setActivityVoided = (id: string, voided: boolean, json: VersionedActionDTO) =>
+  request<UnplannedActivityVO>(`/api/unplanned-activities/${id}/${voided ? 'void' : 'restore'}`, { method: 'POST', json, validateData: v => writtenActivity(v, id) });

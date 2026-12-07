@@ -58,7 +58,7 @@ export function BusinessTimeZonePicker({ items, value, disabled, loading, inputR
     onValueChange={item => { if (item) onChange(item.zoneId); }}>
     <Field>
       <FieldLabel htmlFor={id}>业务时区</FieldLabel>
-      <InputGroup className="settings-time-zone-input">
+      <InputGroup className="min-h-9 border-[var(--color-border-strong)] bg-[var(--color-card)] [&_[data-slot=input-group-control]]:border-0 [&_[data-slot=input-group-control]]:bg-transparent [&_[data-slot=input-group-control]]:outline-none [&_[data-slot=input-group-addon]]:mr-0 [&_[data-slot=button]]:min-h-0 [&_[data-slot=button]]:border-transparent [&_[data-slot=button]]:bg-transparent">
         <Combobox.Input id={id} ref={inputRef} render={<InputGroupInput />} readOnly={loading} aria-busy={loading || undefined}
           onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }} />
         <InputGroupAddon align="inline-end">
@@ -69,15 +69,15 @@ export function BusinessTimeZonePicker({ items, value, disabled, loading, inputR
       </InputGroup>
     </Field>
     {children}
-    {open && !loading && <div className="settings-time-zone-results">
-      <Combobox.Empty className="settings-time-zone-empty">没有匹配的时区</Combobox.Empty>
-      <Combobox.List className="settings-time-zone-list">
+    {open && !loading && <div className="flex flex-col col-start-1 min-h-0 self-stretch overflow-hidden border border-[var(--color-border)] rounded-[var(--radius-lg)] bg-[var(--color-card)] text-[var(--color-foreground)] shadow-[var(--shadow-ui-popover)]">
+      <Combobox.Empty className="p-2 text-[var(--color-ui-secondary)] empty:hidden">没有匹配的时区</Combobox.Empty>
+      <Combobox.List className="min-h-0 max-h-64 [@media(max-height:520px)]:max-h-[clamp(3rem,20dvh,6rem)] overflow-y-auto overscroll-contain p-1 data-[empty]:p-0">
         {(group: (typeof groups)[number]) => <Combobox.Group key={group.value} items={group.items}>
-          <Combobox.GroupLabel className="settings-time-zone-group">{group.value}</Combobox.GroupLabel>
+          <Combobox.GroupLabel className="p-2 text-[var(--color-ui-secondary)] text-[var(--text-ui-caption)]">{group.value}</Combobox.GroupLabel>
           <Combobox.Collection>
-            {(item: TimeZone) => <Combobox.Item key={item.zoneId} value={item} className="settings-time-zone-option">
+            {(item: TimeZone) => <Combobox.Item key={item.zoneId} value={item} className="relative rounded-[var(--radius-md)] py-1 pr-6 pl-2 [overflow-wrap:anywhere] cursor-default data-[highlighted]:bg-[var(--color-settings-action-fill)] data-[highlighted]:text-[var(--color-settings-action-ink)]">
               {timeZoneLabel(item)}
-              <Combobox.ItemIndicator className="settings-time-zone-indicator"><Check aria-hidden="true" /></Combobox.ItemIndicator>
+              <Combobox.ItemIndicator className="absolute top-1/2 right-2 -translate-y-1/2 [&_svg]:w-4 [&_svg]:h-4"><Check aria-hidden="true" /></Combobox.ItemIndicator>
             </Combobox.Item>}
           </Combobox.Collection>
         </Combobox.Group>}

@@ -4,7 +4,6 @@ import { ConnectionReadStatus } from '../../../components/common/ConnectionReadS
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '../../../components/reui/alert';
 import { Button } from '../../../components/ui/button';
 import { useServiceUnavailable } from '../../../app/service-health';
-import './SettingsReadState.css';
 
 type SettingsReadStateProps = {
   read: {
@@ -27,15 +26,16 @@ export function SettingsReadState({ read, label, rows, lastRowHeight, failure, s
   const disconnected = useServiceUnavailable();
   if (disconnected) return read.data === undefined ? <ConnectionReadStatus time={read.dataUpdatedAt} /> : null;
   if (read.isPending) {
-    return <div className="settings-loading" role="status" aria-label={label}>
-      {Array.from({ length: rows }, (_, index) => <div key={index}
+    return <div className="settings-loading grid gap-1" role="status" aria-label={label}>
+      {Array.from({ length: rows }, (_, index) => <div key={index} className="grid grid-cols-[104px_minmax(0,1fr)] items-center gap-2 min-h-9"
         style={{ minHeight: index === rows - 1 ? lastRowHeight : undefined }}>
-        <span /><span style={{ width: 192 + index * 28 }} />
+        <span className="h-3 w-[88px] max-w-full rounded-full bg-[var(--color-muted)]" />
+        <span className="h-3 max-w-full rounded-full bg-[var(--color-muted)]" style={{ width: 192 + index * 28 }} />
       </div>)}
     </div>;
   }
   if (!read.isError) return null;
-  return <Alert className="settings-read-failure" variant="destructive">
+  return <Alert className="[&_[data-slot=alert-title]]:[overflow-wrap:anywhere]" variant="destructive">
     <CircleAlert aria-hidden="true" />
     <AlertTitle className="line-clamp-none">{failure}</AlertTitle>
     {read.data !== undefined && stale && <AlertDescription>缓存数据</AlertDescription>}

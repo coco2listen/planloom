@@ -12,9 +12,7 @@ import { saveScheduleTemplateSchema } from '../api/validation';
 import { SchedulePreferencesDialog } from '../components/SchedulePreferencesDialog';
 import { ScheduleTemplateGrid } from '../components/ScheduleTemplateGrid';
 import { cellHasChanges, type CellDraft, type GridLocation } from '../components/scheduleCellDraft';
-import {
-  ScheduleConnectionBanner, ScheduleReadState, ScheduleToast, useScheduleToast,
-} from '../components/ScheduleStates';
+import { DesignAlert, DesignConnectionBanner, DesignLoading, DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { useScheduleConnection } from '../hooks/useScheduleConnection';
 import { TagManager } from '../components/TagManager';
 import { applySuggestions, clockMinute, gridSuggestions, hour, readTemplateGrid, restoreHours, templatePayload, type GridCell } from '../components/templateGrid';
@@ -37,9 +35,9 @@ export function SchedulePage() {
     error: schedule.error, dataUpdatedAt: schedule.dataUpdatedAt, reload: readLatest,
   });
   return <main className="ui-theme schedule-page">
-    <ScheduleConnectionBanner state={connectionBanner} />
-    <ScheduleReadState pending={schedule.isPending} fetching={schedule.isFetching}
-      error={!data ? schedule.error ?? undefined : undefined} retry={() => void retry().catch(() => {})} />
+    <DesignConnectionBanner state={connectionBanner} />
+    {(schedule.isPending || (!data && schedule.error && schedule.isFetching)) ? <DesignLoading />
+      : !data && schedule.error ? <DesignAlert title="读取失败" action="重试" confirm={() => void retry().catch(() => {})} showIcon>请确认服务连接后重试。</DesignAlert> : null}
     {data && <ScheduleWorkspace data={data} readLatest={readLatest} suspended={suspended} />}
   </main>;
 }
@@ -56,7 +54,7 @@ function ScheduleWorkspace({ data, readLatest, suspended }: {
   const activePanel = useRef<SchedulePanel>(undefined);
   const tagsTrigger = useRef<HTMLButtonElement>(null);
   const [highlighted, setHighlighted] = useState<GridLocation>();
-  const { toast, showToast, dismissToast } = useScheduleToast();
+  const { toast, showToast, dismissToast } = useDesignToast();
   const boundary = draft?.boundary ?? clockMinute(data.dayBoundary.localTime);
   const cells = draft?.cells ?? readTemplateGrid(data, boundary);
   const cellDirty = cellHasChanges(cell);
@@ -160,6 +158,6 @@ function ScheduleWorkspace({ data, readLatest, suspended }: {
       </div>
     </Dialog>}
     <UnsavedChanges blocker={blocker} discard={() => { setCell(undefined); setDraft(undefined); }} />
-    <ScheduleToast toast={toast} dismiss={dismissToast} />
+    <DesignToast toast={toast} dismiss={dismissToast} />
   </>;
 }

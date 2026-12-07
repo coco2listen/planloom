@@ -5,6 +5,7 @@ import type { DayPlanVO } from '../../dayplan/types/dayplan';
 import { stopTimerForm } from '../components/ExecutionDetails';
 
 type OpenDayForm = DayForm & { dialogId: string };
+
 export function useExecutionCommands(
   refresh: (throwOnError?: boolean, cancelRefetch?: boolean) => Promise<unknown>,
   readTimer: () => Promise<DayPlanVO | undefined>,
@@ -16,23 +17,19 @@ export function useExecutionCommands(
   const commandRunning = useRef(false);
   const timerReading = useRef(false);
   const focusAfterCommand = useRef<() => void>(undefined);
+
   useLayoutEffect(() => {
     if (pending) return;
     const focus = focusAfterCommand.current;
     focusAfterCommand.current = undefined;
     focus?.();
   }, [pending]);
-  function openForm(action: DayForm) {
-    setForms(current => [...current, { ...action, dialogId: crypto.randomUUID() }]);
-  }
 
-  function closeForm(dialogId: string) {
-    setForms(current => current.filter(form => form.dialogId !== dialogId));
-  }
+  const openForm = (action: DayForm) => setForms(current => [...current, { ...action, dialogId: crypto.randomUUID() }]);
+  const closeForm = (dialogId: string) => setForms(current => current.filter(form => form.dialogId !== dialogId));
 
-  async function run(form: DayForm) {
+  async function run(action: DayForm) {
     if (commandRunning.current) return;
-    const action = form;
     commandRunning.current = true;
     setPending(true);
     setTimerReadError('');
@@ -40,18 +37,12 @@ export function useExecutionCommands(
     const heading = trigger?.closest('.day-page')?.querySelector('h1');
     const focusAction = () => {
       if (document.activeElement !== document.body && document.activeElement !== trigger) return;
-      if (action.restoreFocus) {
-        action.restoreFocus();
-        return;
-      }
+      if (action.restoreFocus) return action.restoreFocus();
       const target = trigger?.isConnected && !trigger.matches(':disabled') ? trigger : heading;
       if (target?.isConnected) target.focus({ preventScroll: true });
     };
     try {
-      const input = {};
-      const attempt = Symbol();
-      await action.prepare?.(input, attempt);
-      await action.submit(input, attempt);
+      await action.submit({});
       await refresh();
       action.afterSave?.();
       focusAfterCommand.current = focusAction;
@@ -65,19 +56,15 @@ export function useExecutionCommands(
 
   async function correctTimer(segmentId: string, triggerEl?: HTMLElement | null) {
     const trigger = triggerEl ?? (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null);
-    const restoreFocus = trigger ? () => {
-      if (trigger.isConnected) trigger.focus({ preventScroll: true });
-    } : undefined;
+    const restoreFocus = trigger ? () => { if (trigger.isConnected) trigger.focus({ preventScroll: true }); } : undefined;
     const latest = await readTimer();
     const running = latest?.runningTimer;
     if (!running || running.segmentId !== segmentId) return false;
-    if (latest.day.businessDate === running.businessDate) {
-      openForm({ ...stopTimerForm(running, latest.day.zoneId, latest.businessNow), restoreFocus });
-      return true;
-    }
-    const origin = (await getDayPlan(running.businessDate)).data.data;
-    if (origin.runningTimer?.segmentId !== segmentId) return false;
-    openForm({ ...stopTimerForm(origin.runningTimer, origin.day.zoneId, origin.businessNow), restoreFocus });
+    const targetDay = latest.day.businessDate === running.businessDate
+      ? latest
+      : (await getDayPlan(running.businessDate)).data.data;
+    if (targetDay.runningTimer?.segmentId !== segmentId) return false;
+    openForm({ ...stopTimerForm(targetDay.runningTimer, targetDay.day.zoneId, targetDay.businessNow), restoreFocus });
     return true;
   }
 

@@ -11,7 +11,6 @@ import { schedulePageQueryKey, updateScheduleSettings } from '../api/schedule';
 import { usePreferenceGroup } from '../hooks/usePreferenceGroup';
 import type { SchedulePageVO } from '../types/schedule';
 import { PreferenceFields, preferenceValues, usePreferenceFields } from './PreferenceFields';
-import './SchedulePreferencesDialog.css';
 
 type Settings = Pick<SchedulePageVO, 'settings' | 'repetitionSettings'>;
 const fields = ['focusMinutes', 'restMinutes', 'researchAdviceEnabled'] as const;
@@ -78,14 +77,14 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
   }
 
   return <Dialog title="时长与偏好" open={open} close={close} onClosed={onClosed} restoreFocus={restoreFocus} busy={busy} design>
-    <form className="schedule-preference-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
+    <form className="grid gap-3" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
       <PreferenceFields form={form} disabled={suspended || busy || schedule.saved}
         status={schedule.saved && <UiStatusPill kind="saved" />} />
       <Feedback error={schedule.error} />
       <RepetitionFields form={repetitionForm} disabled={suspended || busy || repetition.saved}
         status={repetition.saved && <UiStatusPill kind="saved" />} />
       <Feedback error={repetition.error} />
-      <div className="schedule-preference-actions">
+      <div className="flex justify-end flex-wrap gap-2 pt-2">
         <Button type="button" variant="outline" ref={closeButton} onClick={close} disabled={busy}>{partial ? '关闭' : '取消'}</Button>
         <Button type="submit" ref={saveButton} disabled={blocked || !attempted}>{saving ? '保存中…' : '保存'}</Button>
       </div>

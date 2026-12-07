@@ -5,136 +5,53 @@ import type { ApiResponse } from '../../../types/api';
 import type {
   ActivityTagCategory, ActivityTagListVO, ActivityTagVO, CreateActivityTagDTO, CreateScheduleExceptionDTO,
   EffectiveScheduleVO, SaveScheduleTemplateDTO, ScheduleExceptionVO, SchedulePageVO, ScheduleSettingsVO,
-  UpdateActivityTagDTO, UpdateScheduleExceptionDTO, UpdateScheduleSettingsDTO,
-  ScheduleTemplateVO,
+  ScheduleTemplateVO, UpdateActivityTagDTO, UpdateScheduleExceptionDTO, UpdateScheduleSettingsDTO,
 } from '../types/schedule';
 
 type ActivityTagsParams = { category?: ActivityTagCategory; includeDisabled?: boolean };
-
-const schedulePath = '/api/schedule';
-const exceptionPath = '/api/schedule/exceptions';
-const activityTagsPath = '/api/activity-tags';
+const schedulePath = '/api/schedule', exceptionPath = '/api/schedule/exceptions', tagsPath = '/api/activity-tags';
 
 function withQuery(path: string, params?: Record<string, string | number | boolean | undefined>) {
-  const query = new URLSearchParams();
-  for (const [name, value] of Object.entries(params ?? {})) {
-    if (value !== undefined) query.append(name, String(value));
-  }
-  const search = query.toString();
-  return search ? `${path}?${search}` : path;
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params ?? {})) if (v !== undefined) q.append(k, String(v));
+  return q.size ? `${path}?${q}` : path;
 }
 
-export function schedulePageQueryKey() {
-  return [schedulePath] as const;
-}
+export const schedulePageQueryKey = () => [schedulePath] as const;
+export const effectiveScheduleQueryKey = (date?: string) => date === undefined ? [`${schedulePath}/effective`] as const : [`${schedulePath}/effective`, date] as const;
+export const getSchedulePage = (signal?: AbortSignal) => request<SchedulePageVO>(schedulePath, { signal });
+export const getEffectiveSchedule = (date: string, signal?: AbortSignal) => request<EffectiveScheduleVO>(withQuery(`${schedulePath}/effective`, { from: date, to: date }), { signal });
+export const listActivityTags = (params?: ActivityTagsParams, signal?: AbortSignal) => request<ActivityTagListVO>(withQuery(tagsPath, params), { signal });
 
-export function getSchedulePage(signal?: AbortSignal) {
-  return request<SchedulePageVO>(schedulePath, { signal });
-}
+export const useGetSchedulePage = (options?: Pick<UseQueryOptions<ApiResponse<SchedulePageVO>>, 'enabled' | 'refetchInterval' | 'refetchOnMount'>) =>
+  useQuery({ queryKey: schedulePageQueryKey(), queryFn: ({ signal }) => getSchedulePage(signal), ...options });
 
-export function getEffectiveSchedule(date: string, signal?: AbortSignal) {
-  return request<EffectiveScheduleVO>(withQuery(schedulePath + '/effective', { from: date, to: date }), { signal });
-}
-
-export function listActivityTags(params?: ActivityTagsParams, signal?: AbortSignal) {
-  return request<ActivityTagListVO>(withQuery(activityTagsPath, params), { signal });
-}
-
-export function useGetSchedulePage(
-  options?: Pick<UseQueryOptions<ApiResponse<SchedulePageVO>>, 'enabled' | 'refetchInterval' | 'refetchOnMount'>,
-) {
-  return useQuery({
-    queryKey: schedulePageQueryKey(),
-    queryFn: ({ signal }) => getSchedulePage(signal),
-    ...options,
-  });
-}
-
-export function effectiveScheduleQueryKey(date?: string) {
-  const prefix = [schedulePath + '/effective'] as const;
-  return date === undefined ? prefix : [...prefix, date] as const;
-}
-
-export function useGetEffectiveSchedule(date: string, enabled: boolean) {
-  return useQuery({
-    queryKey: effectiveScheduleQueryKey(date),
-    queryFn: ({ signal }) => getEffectiveSchedule(date, signal),
-    enabled,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    select: response => response.data.data.days[0],
-  });
-}
+export const useGetEffectiveSchedule = (date: string, enabled: boolean) => useQuery({
+  queryKey: effectiveScheduleQueryKey(date), queryFn: ({ signal }) => getEffectiveSchedule(date, signal),
+  enabled, refetchOnMount: 'always', refetchOnWindowFocus: false, refetchOnReconnect: false, select: r => r.data.data.days[0],
+});
 
 export function useListActivityTags<TData = ApiResponse<ActivityTagListVO>>(
-  params?: ActivityTagsParams,
-  options?: Pick<UseQueryOptions<ApiResponse<ActivityTagListVO>, Error, TData>, 'select'>,
+  params?: ActivityTagsParams, options?: Pick<UseQueryOptions<ApiResponse<ActivityTagListVO>, Error, TData>, 'select'>,
 ) {
-  return useQuery({
-    queryKey: params ? [activityTagsPath, params] as const : [activityTagsPath] as const,
-    queryFn: ({ signal }) => listActivityTags(params, signal),
-    ...options,
-  });
+  return useQuery({ queryKey: params ? [tagsPath, params] as const : [tagsPath] as const, queryFn: ({ signal }) => listActivityTags(params, signal), ...options });
 }
 
-export function saveScheduleTemplate(payload: SaveScheduleTemplateDTO) {
-  return request<ScheduleTemplateVO>(`${schedulePath}/template`, {
-    method: 'PUT', json: payload,
-    validateData: value => Array.isArray(value?.baseSlots),
-  });
-}
-
-export function createScheduleException(payload: CreateScheduleExceptionDTO) {
-  return request<ScheduleExceptionVO>(exceptionPath, {
-    method: 'POST', json: payload,
-    validateData: value => scheduleExceptionSchema.safeParse(value).success && value.businessDate === payload.businessDate,
-  });
-}
-
-export function updateScheduleException(id: string, payload: UpdateScheduleExceptionDTO) {
-  return request<ScheduleExceptionVO>(`${exceptionPath}/${id}`, {
-    method: 'PUT', json: payload,
-    validateData: value => scheduleExceptionSchema.safeParse(value).success && value.exceptionId === id,
-  });
-}
-
-export function deleteScheduleException(id: string) {
-  return request<null>(`${exceptionPath}/${id}`, {
-    method: 'DELETE', validateData: value => value === null,
-  });
-}
-
-export function createActivityTag(payload: CreateActivityTagDTO) {
-  return request<ActivityTagVO>(activityTagsPath, {
-    method: 'POST', json: payload,
-    validateData: value => activityTagSchema.safeParse(value).success && value.category === payload.category,
-  });
-}
-
-export function updateActivityTag(id: string, payload: UpdateActivityTagDTO) {
-  return request<ActivityTagVO>(`${activityTagsPath}/${id}`, {
-    method: 'PATCH', json: payload,
-    validateData: value => activityTagSchema.safeParse(value).success && value.activityTagId === id,
-  });
-}
-
-export function disableActivityTag(id: string) {
-  return request<ActivityTagVO>(`${activityTagsPath}/${id}/disable`, {
-    method: 'POST',
-    validateData: value => activityTagSchema.safeParse(value).success && value.activityTagId === id && value.disabledAt !== null,
-  });
-}
-
-export function enableActivityTag(id: string) {
-  return request<ActivityTagVO>(`${activityTagsPath}/${id}/enable`, {
-    method: 'POST',
-    validateData: value => activityTagSchema.safeParse(value).success && value.activityTagId === id && value.disabledAt === null,
-  });
-}
-
-export function updateScheduleSettings(json: UpdateScheduleSettingsDTO) {
-  return request<ScheduleSettingsVO>(`${schedulePath}/settings`, {
-    method: 'PATCH', json, validateData: value => scheduleSettingsSchema.safeParse(value).success,
-  });
-}
+export const saveScheduleTemplate = (json: SaveScheduleTemplateDTO) =>
+  request<ScheduleTemplateVO>(`${schedulePath}/template`, { method: 'PUT', json, validateData: v => Array.isArray(v?.baseSlots) });
+export const createScheduleException = (json: CreateScheduleExceptionDTO) =>
+  request<ScheduleExceptionVO>(exceptionPath, { method: 'POST', json, validateData: v => scheduleExceptionSchema.safeParse(v).success && v.businessDate === json.businessDate });
+export const updateScheduleException = (id: string, json: UpdateScheduleExceptionDTO) =>
+  request<ScheduleExceptionVO>(`${exceptionPath}/${id}`, { method: 'PUT', json, validateData: v => scheduleExceptionSchema.safeParse(v).success && v.exceptionId === id });
+export const deleteScheduleException = (id: string) =>
+  request<null>(`${exceptionPath}/${id}`, { method: 'DELETE', validateData: v => v === null });
+export const createActivityTag = (json: CreateActivityTagDTO) =>
+  request<ActivityTagVO>(tagsPath, { method: 'POST', json, validateData: v => activityTagSchema.safeParse(v).success && v.category === json.category });
+export const updateActivityTag = (id: string, json: UpdateActivityTagDTO) =>
+  request<ActivityTagVO>(`${tagsPath}/${id}`, { method: 'PATCH', json, validateData: v => activityTagSchema.safeParse(v).success && v.activityTagId === id });
+export const disableActivityTag = (id: string) =>
+  request<ActivityTagVO>(`${tagsPath}/${id}/disable`, { method: 'POST', validateData: v => activityTagSchema.safeParse(v).success && v.activityTagId === id && v.disabledAt !== null });
+export const enableActivityTag = (id: string) =>
+  request<ActivityTagVO>(`${tagsPath}/${id}/enable`, { method: 'POST', validateData: v => activityTagSchema.safeParse(v).success && v.activityTagId === id && v.disabledAt === null });
+export const updateScheduleSettings = (json: UpdateScheduleSettingsDTO) =>
+  request<ScheduleSettingsVO>(`${schedulePath}/settings`, { method: 'PATCH', json, validateData: v => scheduleSettingsSchema.safeParse(v).success });
