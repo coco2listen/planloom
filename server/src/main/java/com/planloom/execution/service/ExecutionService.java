@@ -1371,6 +1371,9 @@ public class ExecutionService {
         return milliseconds == null ? null : Instant.ofEpochMilli(milliseconds).atOffset(ZoneOffset.UTC);
     }
 
+    record ExecutionTimerStarted(long segmentId, long deadlineAt) {
+    }
+
     private record SegmentRange(Instant start, Instant end) {
     }
 

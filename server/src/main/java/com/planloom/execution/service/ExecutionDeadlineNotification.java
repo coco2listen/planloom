@@ -69,7 +69,7 @@ public class ExecutionDeadlineNotification {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    void scheduleCommittedDeadline(ExecutionTimerStarted event) {
+    void scheduleCommittedDeadline(ExecutionService.ExecutionTimerStarted event) {
         scheduleDeadline(event.segmentId(), event.deadlineAt());
     }
 
