@@ -23,8 +23,8 @@ import org.springframework.core.task.TaskRejectedException;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.sqlite.SQLiteErrorCode;
 
@@ -70,18 +70,9 @@ public class ExecutionDeadlineNotification {
         }
     }
 
-    public void scheduleAfterCommit(ExecutionSegment segment) {
-        Long deadline = segment.getTimerDeadlineAt();
-        if (deadline == null) {
-            return;
-        }
-        long id = segment.getId();
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                scheduleDeadline(id, deadline);
-            }
-        });
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void scheduleCommittedDeadline(ExecutionTimerStarted event) {
+        scheduleDeadline(event.segmentId(), event.deadlineAt());
     }
 
     private void scheduleDeadline(long id, long deadline) {

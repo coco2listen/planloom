@@ -93,6 +93,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -141,7 +142,7 @@ public class ExecutionService {
     private final Clock clock;
     private final DayPlanItemLookupService items;
     private final ExecutionSegmentMapper segments;
-    private final ExecutionDeadlineNotification notifications;
+    private final ApplicationEventPublisher events;
     private final IdentifierGenerator ids;
     private final PlanItemMapper planItems;
     private final ScheduleService schedule;
@@ -924,7 +925,10 @@ public class ExecutionService {
         segment.setCreatedAt(now.toEpochMilli());
         segment.setUpdatedAt(now.toEpochMilli());
         segments.insert(segment);
-        notifications.scheduleAfterCommit(segment);
+        Long timerDeadlineAt = segment.getTimerDeadlineAt();
+        if (timerDeadlineAt != null) {
+            events.publishEvent(new ExecutionTimerStarted(segment.getId(), timerDeadlineAt));
+        }
         return segment.getId();
     }
 
