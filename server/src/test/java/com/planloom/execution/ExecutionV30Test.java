@@ -36,8 +36,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -162,6 +164,26 @@ class ExecutionV30Test {
             assertThat(db.queryForObject("SELECT ended_at FROM execution_segment WHERE id=?", Long.class, segment))
                 .isNull();
         }
+    }
+
+    @Test
+    void rolledBackPlanItemTimerDoesNotScheduleDeadline() throws Exception {
+        Instant deadline = Instant.parse(DATE + "T12:05:00Z");
+        db.update("UPDATE plan_item SET end_at=? WHERE id=130", deadline.toEpochMilli());
+        db.execute("""
+            CREATE TRIGGER fail_timer_start BEFORE UPDATE OF status ON plan_item
+            WHEN OLD.id = 130 AND NEW.status = 'IN_PROGRESS'
+            BEGIN SELECT RAISE(ABORT, 'TEST_TIMER_START_ERROR'); END
+            """);
+
+        assertThat(send(post(ITEM + "/timer"), ZERO, 500).path("code").asString()).isEqualTo("INTERNAL_ERROR");
+        assertThat(db.queryForObject("SELECT count(*) FROM execution_segment WHERE plan_item_id=130", Integer.class))
+            .isZero();
+        verifyNoInteractions(scheduler);
+
+        db.execute("DROP TRIGGER fail_timer_start");
+        send(post(ITEM + "/timer"), ZERO, 201);
+        verify(scheduler).schedule(any(Runnable.class), eq(deadline));
     }
 
     @Test
