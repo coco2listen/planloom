@@ -2,10 +2,10 @@ package com.planloom.stats.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planloom.common.exception.PreviewRefVO;
-import com.planloom.stats.model.enums.StatsCategoryKind;
-import com.planloom.stats.model.enums.StatsDimension;
-import com.planloom.stats.model.enums.StatsFilterKind;
-import com.planloom.stats.model.enums.StatsPeriod;
+import com.planloom.stats.model.enums.StatsEnums.StatsCategoryKind;
+import com.planloom.stats.model.enums.StatsEnums.StatsDimension;
+import com.planloom.stats.model.enums.StatsEnums.StatsFilterKind;
+import com.planloom.stats.model.enums.StatsEnums.StatsPeriod;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;

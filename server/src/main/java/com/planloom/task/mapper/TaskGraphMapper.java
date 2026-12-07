@@ -2,6 +2,8 @@ package com.planloom.task.mapper;
 
 import com.planloom.task.model.entity.TaskDependency;
 import java.util.List;
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
 
@@ -13,8 +15,13 @@ public interface TaskGraphMapper {
     @Select("SELECT * FROM task_dependency ORDER BY task_id, depends_on_task_id")
     List<TaskDependency> dependencies();
 
+    @Insert("""
+        INSERT INTO task_dependency (task_id, depends_on_task_id, unmet_reason, unmet_reason_at, created_at)
+        VALUES (#{taskId}, #{dependsOnTaskId}, #{unmetReason}, #{unmetReasonAt}, #{createdAt})
+        """)
     void insertDependency(TaskDependency dependency);
 
+    @Delete("DELETE FROM task_dependency WHERE task_id = #{taskId}")
     void deleteDependencies(long taskId);
 
     record ParentRow(long taskId, Long parentId) {

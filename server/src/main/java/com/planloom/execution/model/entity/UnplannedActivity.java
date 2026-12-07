@@ -1,11 +1,11 @@
 package com.planloom.execution.model.entity;
 
-import com.planloom.execution.model.enums.ActivityExecutionResult;
+import com.planloom.execution.model.enums.ExecutionEnums.ActivityExecutionResult;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.planloom.execution.model.enums.DispositionKind;
+import com.planloom.execution.model.enums.ExecutionEnums.DispositionKind;
 import java.time.LocalDate;
 import lombok.Getter;
 import lombok.Setter;

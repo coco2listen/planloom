@@ -1,6 +1,6 @@
 package com.planloom.task.mapper;
 
-import com.planloom.task.model.enums.TaskNoteKind;
+import com.planloom.task.model.enums.TaskEnums.TaskNoteKind;
 import java.util.List;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;

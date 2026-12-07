@@ -1,7 +1,7 @@
 package com.planloom.decision;
 
 import com.planloom.config.FileClockTestConfig;
-import com.planloom.decision.model.enums.LinkTargetType;
+import com.planloom.decision.model.enums.DecisionEnums.LinkTargetType;
 import com.planloom.decision.service.DecisionService;
 import com.planloom.SqlObservation.Sample;
 import com.planloom.IsolatedWorkspace;

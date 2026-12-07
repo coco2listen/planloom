@@ -1,7 +1,7 @@
 package com.planloom.stats.mapper;
 
-import com.planloom.stats.model.enums.StatsDimension;
-import com.planloom.stats.model.enums.StatsFilterKind;
+import com.planloom.stats.model.enums.StatsEnums.StatsDimension;
+import com.planloom.stats.model.enums.StatsEnums.StatsFilterKind;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;

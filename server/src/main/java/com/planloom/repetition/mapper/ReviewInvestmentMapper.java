@@ -1,7 +1,14 @@
 package com.planloom.repetition.mapper;
 
+import com.planloom.execution.model.enums.ExecutionEnums.SegmentOwnerType;
+import com.planloom.repetition.model.vo.RepetitionResponseVO.ReviewInvestmentVO;
+import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -37,7 +44,22 @@ public interface ReviewInvestmentMapper {
             AND (c.directly_linked OR s.ended_at <= c.confirmed_at)
         ORDER BY s.started_at, s.id
         """)
-    public List<InvestmentRow> investments(@Param("ids") String sequenceIds);
+    List<InvestmentRow> investments(@Param("ids") String sequenceIds);
+
+    default Map<ReviewRoundKey, List<ReviewInvestmentVO>> investments(Set<Long> sequenceIds) {
+        if (sequenceIds.isEmpty()) {
+            return Map.of();
+        }
+        return investments(sequenceIds.toString()).stream()
+            .collect(Collectors.groupingBy(row -> new ReviewRoundKey(row.sequenceId(), row.round()),
+                Collectors.mapping(row -> {
+                    boolean planned = row.planItemId() != null;
+                    return new ReviewInvestmentVO(row.businessDate(), Long.toString(row.id()),
+                        planned ? SegmentOwnerType.PLAN_ITEM : SegmentOwnerType.UNPLANNED_ACTIVITY,
+                        Long.toString(planned ? row.planItemId() : row.unplannedActivityId()),
+                        Instant.ofEpochMilli(row.startedAt()), Instant.ofEpochMilli(row.endedAt()));
+                }, Collectors.toList())));
+    }
 
     record InvestmentRow(long sequenceId, int round, long id, Long planItemId, Long unplannedActivityId,
         LocalDate businessDate, long startedAt, long endedAt) {

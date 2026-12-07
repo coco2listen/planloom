@@ -1,14 +1,14 @@
 package com.planloom.common.exception;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.ElementKind;
-import jakarta.servlet.http.HttpServletRequest;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.StreamSupport;
 import lombok.extern.slf4j.Slf4j;
-import org.sqlite.SQLiteErrorCode;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +16,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -25,9 +26,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.HandlerMapping;
+import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.sqlite.SQLiteErrorCode;
 import tools.jackson.databind.DatabindException;
 import tools.jackson.databind.exc.InvalidNullException;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
@@ -36,20 +38,19 @@ import tools.jackson.databind.exc.UnrecognizedPropertyException;
 @Slf4j
 public class GlobalExceptionHandler {
     private static final int SQLITE_PRIMARY_CODE_MASK = 0xff;
-    private static final String SEGMENT_OUTSIDE_BUSINESS_DAY = "(SEGMENT_OUTSIDE_BUSINESS_DAY)";
-    private static final String ACTIVITY_VOIDED = "(ACTIVITY_VOIDED)";
-    private static final String SEGMENT_OVERLAP = "(SEGMENT_OVERLAP)";
-    private static final String PLAN_ALREADY_PUBLISHED = "(PLAN_ALREADY_PUBLISHED)";
-    private static final String ACTIVITY_TAG_NAME_CONSTRAINT = "(UNIQUE constraint failed: activity_tag.name)";
-
-    private static final String ATTRIBUTION_PERIOD_OVERLAP = "(ATTRIBUTION_PERIOD_OVERLAP)";
-    private static final String ATTRIBUTION_CORRECTION_DATE_RANGE = "(CHECK constraint failed: date_to >= date_from)";
-    private static final String PHASE_SELF_EDGE =
-        "(CHECK constraint failed: predecessor_phase_id <> successor_phase_id)";
-    private static final String TASK_DEPENDENCY_SELF_EDGE = "(CHECK constraint failed: task_id <> depends_on_task_id)";
-    private static final String TASK_PARENT_SELF_EDGE =
-        "(CHECK constraint failed: parent_id IS NULL OR parent_id <> id)";
-    private static final String DECISION_SELF_EDGE = "(CHECK constraint failed: decision_id <> depends_on_decision_id)";
+    private static final String SEGMENT_OUTSIDE_DAY = "(SEGMENT_OUTSIDE_BUSINESS_DAY)";
+    private static final String SEGMENT_OVERLAP_MSG = "(SEGMENT_OVERLAP)";
+    private static final Map<String, GraphViolation.Relation> SELF_EDGES = Map.of(
+        "(CHECK constraint failed: predecessor_phase_id <> successor_phase_id)",
+        GraphViolation.Relation.PHASE_PRECEDENCE,
+        "(CHECK constraint failed: task_id <> depends_on_task_id)", GraphViolation.Relation.TASK_DEPENDENCY,
+        "(CHECK constraint failed: parent_id IS NULL OR parent_id <> id)", GraphViolation.Relation.TASK_PARENT,
+        "(CHECK constraint failed: decision_id <> depends_on_decision_id)",
+        GraphViolation.Relation.DECISION_DEPENDENCY);
+    private static final Map<String, ProblemCode> CONFLICTS = Map.of(
+        "(ACTIVITY_VOIDED)", ProblemCode.RECORD_VOIDED,
+        "(UNIQUE constraint failed: activity_tag.name)", ProblemCode.ACTIVITY_TAG_NAME_TAKEN,
+        "(PLAN_ALREADY_PUBLISHED)", ProblemCode.PLAN_ALREADY_PUBLISHED);
 
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<Problem> business(BusinessException e) {
@@ -58,9 +59,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<Problem> invalid(MethodArgumentNotValidException e) {
-        List<FieldError> errors = e.getBindingResult().getFieldErrors().stream()
-            .map(fe -> new FieldError(fe.getField(), "字段不合法")).toList();
-        return Problems.response(Problems.validation(errors));
+        return Problems.response(Problems.validation(e.getBindingResult().getFieldErrors().stream()
+            .map(fe -> new FieldError(fe.getField(), "字段不合法")).toList()));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -78,36 +78,19 @@ public class GlobalExceptionHandler {
         MethodArgumentTypeMismatchException.class, ConstraintViolationException.class})
     ResponseEntity<Problem> invalidRequest(Exception e) {
         List<String> fields = switch (e) {
-            case org.springframework.web.bind.MissingRequestHeaderException missing -> List.of(missing.getHeaderName());
+            case MissingRequestHeaderException missing -> List.of(missing.getHeaderName());
             case MissingServletRequestParameterException missing -> List.of(missing.getParameterName());
             case MethodArgumentTypeMismatchException mismatch -> List.of(mismatch.getName());
             case HandlerMethodValidationException validation -> validation.getParameterValidationResults().stream()
                 .map(result -> parameterName(result.getMethodParameter())).toList();
             case ConstraintViolationException validation -> validation.getConstraintViolations().stream()
-                .flatMap(violation -> StreamSupport.stream(violation.getPropertyPath().spliterator(), false))
+                .flatMap(v -> StreamSupport.stream(v.getPropertyPath().spliterator(), false))
                 .filter(node -> node.getKind() == ElementKind.PARAMETER).map(node -> node.getName())
                 .filter(Objects::nonNull).toList();
             default -> List.of();
         };
-        List<FieldError> errors = (fields.isEmpty() ? List.of("request") : fields).stream()
-            .distinct().sorted().map(field -> new FieldError(field, "请求参数不合法")).toList();
-        return Problems.response(Problems.validation(errors));
-    }
-
-    private static String parameterName(MethodParameter parameter) {
-        RequestParam query = parameter.getParameterAnnotation(RequestParam.class);
-        if (query != null && !query.name().isBlank()) {
-            return query.name();
-        }
-        PathVariable path = parameter.getParameterAnnotation(PathVariable.class);
-        if (path != null && !path.name().isBlank()) {
-            return path.name();
-        }
-        RequestHeader header = parameter.getParameterAnnotation(RequestHeader.class);
-        if (header != null && !header.name().isBlank()) {
-            return header.name();
-        }
-        return Objects.requireNonNullElse(parameter.getParameterName(), "request");
+        return Problems.response(Problems.validation((fields.isEmpty() ? List.of("request") : fields).stream()
+            .distinct().sorted().map(field -> new FieldError(field, "请求参数不合法")).toList()));
     }
 
     @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
@@ -156,67 +139,48 @@ public class GlobalExceptionHandler {
         if (baseCode == SQLiteErrorCode.SQLITE_BUSY.code || baseCode == SQLiteErrorCode.SQLITE_LOCKED.code) {
             return Problems.of(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "数据库繁忙");
         }
-        if (baseCode != SQLiteErrorCode.SQLITE_CONSTRAINT.code || error.getMessage() == null) {
+        String message = error.getMessage();
+        if (baseCode != SQLiteErrorCode.SQLITE_CONSTRAINT.code || message == null) {
             return null;
         }
-        String message = error.getMessage();
-        if (message.endsWith(SEGMENT_OUTSIDE_BUSINESS_DAY)) {
-            return Problems.of(
-                HttpStatus.UNPROCESSABLE_CONTENT,
-                ProblemCode.START_OUTSIDE_BUSINESS_DATE,
+        if (message.endsWith(SEGMENT_OUTSIDE_DAY)) {
+            return Problems.of(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.START_OUTSIDE_BUSINESS_DATE,
                 "开始时间不在该业务日期内");
         }
-        if (message.endsWith(ACTIVITY_VOIDED)) {
-            return conflict(ProblemCode.RECORD_VOIDED);
-        }
-        if (message.endsWith(SEGMENT_OVERLAP)) {
-            Problem problem = conflict(ProblemCode.SEGMENT_OVERLAP);
+        if (message.endsWith(SEGMENT_OVERLAP_MSG)) {
+            Problem problem = Problems.of(HttpStatus.CONFLICT, ProblemCode.SEGMENT_OVERLAP, "数据库约束阻止了修改");
             problem.setSegmentConflicts(List.of());
             return problem;
         }
-        if (message.endsWith(ACTIVITY_TAG_NAME_CONSTRAINT)) {
-            return conflict(ProblemCode.ACTIVITY_TAG_NAME_TAKEN);
+        for (Map.Entry<String, ProblemCode> entry : CONFLICTS.entrySet()) {
+            if (message.endsWith(entry.getKey())) {
+                return Problems.of(HttpStatus.CONFLICT, entry.getValue(), "数据库约束阻止了修改");
+            }
         }
-        if (message.endsWith(ATTRIBUTION_PERIOD_OVERLAP)
-            || message.endsWith("(UNIQUE constraint failed: task_goal_period.task_id, task_goal_period.goal_id)")
-            || message.endsWith("(CHECK constraint failed: valid_to_at IS NULL OR valid_to_at > valid_from_at)")
-            || message.endsWith("(UNIQUE constraint failed: task_goal_link.task_id, task_goal_link.goal_id)")
-            || message.endsWith("(CHECK constraint failed: to_goal_id IS NULL OR to_goal_id <> from_goal_id)")) {
-            return Problems.of(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.ATTRIBUTION_INVALID, "任务归属区间或目标重复");
-        }
-        if (message.endsWith(ATTRIBUTION_CORRECTION_DATE_RANGE)) {
-            return Problems.of(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.INVALID_TIME_RANGE, "归属更正的日期区间无效");
-        }
-        GraphViolation.Relation relation = graphCheck(message);
-        if (relation != null) {
-            Problem problem = Problems.of(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.GRAPH_INVALID, "图关系不能引用自身");
-            problem.setGraphViolation(new GraphViolation(relation, GraphViolation.Kind.CYCLE, List.of()));
-            return problem;
-        }
-        if (message.endsWith(PLAN_ALREADY_PUBLISHED)) {
-            return conflict(ProblemCode.PLAN_ALREADY_PUBLISHED);
+        for (Map.Entry<String, GraphViolation.Relation> entry : SELF_EDGES.entrySet()) {
+            if (message.endsWith(entry.getKey())) {
+                Problem problem = Problems.of(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.GRAPH_INVALID, "图关系不能引用自身");
+                problem.setGraphViolation(new GraphViolation(entry.getValue(), GraphViolation.Kind.CYCLE, List.of()));
+                return problem;
+            }
         }
         return null;
     }
 
-    private static GraphViolation.Relation graphCheck(String message) {
-        if (message.endsWith(PHASE_SELF_EDGE)) {
-            return GraphViolation.Relation.PHASE_PRECEDENCE;
+    private static String parameterName(MethodParameter parameter) {
+        RequestParam query = parameter.getParameterAnnotation(RequestParam.class);
+        if (query != null && !query.name().isBlank()) {
+            return query.name();
         }
-        if (message.endsWith(TASK_DEPENDENCY_SELF_EDGE)) {
-            return GraphViolation.Relation.TASK_DEPENDENCY;
+        PathVariable path = parameter.getParameterAnnotation(PathVariable.class);
+        if (path != null && !path.name().isBlank()) {
+            return path.name();
         }
-        if (message.endsWith(TASK_PARENT_SELF_EDGE)) {
-            return GraphViolation.Relation.TASK_PARENT;
+        RequestHeader header = parameter.getParameterAnnotation(RequestHeader.class);
+        if (header != null && !header.name().isBlank()) {
+            return header.name();
         }
-        if (message.endsWith(DECISION_SELF_EDGE)) {
-            return GraphViolation.Relation.DECISION_DEPENDENCY;
-        }
-        return null;
-    }
-
-    private static Problem conflict(ProblemCode code) {
-        return Problems.of(HttpStatus.CONFLICT, code, "数据库约束阻止了修改");
+        return Objects.requireNonNullElse(parameter.getParameterName(), "request");
     }
 
     private static String path(DatabindException e) {

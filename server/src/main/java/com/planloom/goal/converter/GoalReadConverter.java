@@ -1,22 +1,22 @@
 package com.planloom.goal.converter;
 
+import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.mapper.GoalMapper.PhaseTaskCount;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
-import com.planloom.goal.model.vo.DueHintVO;
-import com.planloom.goal.model.vo.GoalDetailVO;
-import com.planloom.goal.model.vo.GoalHeaderVO;
-import com.planloom.goal.model.vo.GoalHeaderVO.Action;
-import com.planloom.goal.model.vo.GoalHeaderVO.BlockReason;
-import com.planloom.goal.model.vo.GoalHeaderVO.BlockedActionVO;
-import com.planloom.goal.model.vo.GoalListItemVO;
-import com.planloom.goal.model.vo.GoalProgressVO;
-import com.planloom.goal.model.vo.GoalProgressVO.ProgressRatioVO;
-import com.planloom.goal.model.vo.GoalProgressVO.StatusCountsVO;
-import com.planloom.goal.model.vo.GoalTaskDependencyVO;
-import com.planloom.goal.model.vo.PhaseVO;
-import com.planloom.goal.service.GoalDeletionService;
+import com.planloom.goal.model.vo.GoalResponseVO.DueHintVO;
+import com.planloom.goal.model.vo.GoalResponseVO.GoalDetailVO;
+import com.planloom.goal.model.vo.GoalResponseVO.GoalHeaderVO;
+import com.planloom.goal.model.vo.GoalResponseVO.GoalHeaderVO.Action;
+import com.planloom.goal.model.vo.GoalResponseVO.GoalHeaderVO.BlockReason;
+import com.planloom.goal.model.vo.GoalResponseVO.GoalHeaderVO.BlockedActionVO;
+import com.planloom.goal.model.vo.GoalResponseVO.GoalListItemVO;
+import com.planloom.goal.model.vo.GoalResponseVO.GoalProgressVO;
+import com.planloom.goal.model.vo.GoalResponseVO.GoalProgressVO.ProgressRatioVO;
+import com.planloom.goal.model.vo.GoalResponseVO.GoalProgressVO.StatusCountsVO;
+import com.planloom.goal.model.vo.GoalResponseVO.GoalTaskDependencyVO;
+import com.planloom.goal.model.vo.GoalResponseVO.PhaseVO;
 import com.planloom.task.service.TaskExecutionReadService.Investment;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -32,7 +32,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class GoalReadConverter {
-    private final GoalDeletionService goalDeletion;
+    private final GoalMapper goals;
 
     public GoalListItemVO item(Goal goal, Goal.Status status, PhaseProgress progress, Investment investment,
         LocalDate today,
@@ -99,7 +99,8 @@ public class GoalReadConverter {
                 case CANCELLED, COMPLETED -> List.of(Action.ARCHIVE);
             });
         }
-        List<BlockReason> restrictions = goalDeletion.restrictions(goal.id());
+        List<BlockReason> restrictions = goals.assignedTaskCount(goal.id()) == 0
+            ? List.of() : List.of(BlockReason.HAS_TASKS);
         if (restrictions.isEmpty()) {
             actions.add(Action.DELETE);
         }

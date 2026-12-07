@@ -1,10 +1,10 @@
 package com.planloom.common.exception;
 
-import com.planloom.dayplan.model.vo.SchedulingConflictVO;
-import com.planloom.execution.model.enums.ExecutionFact;
-import com.planloom.execution.model.vo.QuickFeedbackVO;
-import com.planloom.schedule.model.vo.CoverageIssueVO;
-import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
+import com.planloom.dayplan.model.vo.DayPlanResponseVO.SchedulingConflictVO;
+import com.planloom.execution.model.enums.ExecutionEnums.ExecutionFact;
+import com.planloom.execution.model.vo.ExecutionResponseVO.QuickFeedbackVO;
+import com.planloom.schedule.model.vo.ScheduleResponseVO.CoverageIssueVO;
+import com.planloom.task.model.vo.TaskResponseVO.TaskDetailVO.PredecessorVO;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;

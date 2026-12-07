@@ -13,19 +13,14 @@ public record Goal(
     boolean recentFocus) {
     public enum Priority {
         HIGH,
-
         MEDIUM,
-
         LOW
     }
 
     public enum Status {
         ACTIVE,
-
         PAUSED,
-
         COMPLETED,
-
         CANCELLED
     }
 }

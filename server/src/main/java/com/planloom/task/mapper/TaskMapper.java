@@ -3,7 +3,7 @@ package com.planloom.task.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.entity.TaskDependency;
-import com.planloom.task.model.enums.TaskStatus;
+import com.planloom.task.model.enums.TaskEnums.TaskStatus;
 import java.util.List;
 import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;

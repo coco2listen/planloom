@@ -1,6 +1,6 @@
 package com.planloom.dayreview.mapper;
 
-import com.planloom.execution.model.enums.SegmentVoidSource;
+import com.planloom.execution.model.enums.ExecutionEnums.SegmentVoidSource;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;

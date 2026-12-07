@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -36,6 +35,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.sqlite.SQLiteConnection;
 import org.sqlite.SQLiteErrorCode;
 
@@ -43,11 +45,17 @@ import org.sqlite.SQLiteErrorCode;
 @Slf4j
 class DatabaseStartup {
     private static final Profiles TEST_PROFILE = Profiles.of("test");
-    private static final String DATASOURCE_URL = "spring.datasource.url";
     private static final String SQLITE = "jdbc:sqlite:";
+    private static final String DATASOURCE_URL_PROPERTY = "spring.datasource.url";
     private static final String SQLITE_OK = "ok";
-    private static final String CURRENT_SETUP = "SELECT 1 FROM global_setting WHERE setup_completed_at IS NOT NULL";
-    private static final String DAY_BOUNDARY = "SELECT 1 FROM day_boundary_setting";
+    private static final List<String[]> BUILTIN_TAGS = List.of(
+        new String[] {"STUDY", "学习", "TASK"},
+        new String[] {"REVIEW", "复习", "TASK"},
+        new String[] {"MEAL", "用餐", "LIFE"},
+        new String[] {"EXERCISE", "运动", "LIFE"},
+        new String[] {"SLEEP", "睡眠", "LIFE"},
+        new String[] {"REST", "休息", "LIFE"},
+        new String[] {"FREE", "自由", "LIFE"});
 
     @Bean
     static BeanPostProcessor databasePathCheck(Environment environment) {
@@ -63,17 +71,18 @@ class DatabaseStartup {
     }
 
     private static void validateDataSource(DataSource dataSource, Environment environment) {
-        if (!(dataSource instanceof HikariDataSource source) || source.getDataSource() != null
-            || source.getDataSourceClassName() != null || source.getDataSourceJNDI() != null) {
+        boolean badSource = !(dataSource instanceof HikariDataSource source) || source.getDataSource() != null
+            || source.getDataSourceClassName() != null || source.getDataSourceJNDI() != null;
+        if (badSource) {
             throw new IllegalArgumentException("Planloom requires a Hikari SQLite DataSource using a JDBC URL");
         }
-        String url = source.getJdbcUrl();
+        String url = ((HikariDataSource)dataSource).getJdbcUrl();
         if (url == null || !url.startsWith(SQLITE) || !Path.of(url.substring(SQLITE.length())).isAbsolute()) {
             throw new IllegalArgumentException("Planloom requires an absolute SQLite database path");
         }
         if (!environment.acceptsProfiles(TEST_PROFILE)) {
             String fixedUrl = SQLITE + Path.of(System.getProperty("user.home"), "Planloom", "planloom.db");
-            if (!fixedUrl.equals(url) || !fixedUrl.equals(environment.getProperty(DATASOURCE_URL))) {
+            if (!fixedUrl.equals(url) || !fixedUrl.equals(environment.getProperty(DATASOURCE_URL_PROPERTY))) {
                 throw new IllegalArgumentException("Planloom requires the fixed SQLite path ~/Planloom/planloom.db");
             }
         }
@@ -101,9 +110,8 @@ class DatabaseStartup {
 
             @Override
             public void handle(Event event, Context context) {
-                Connection connection = context.getConnection();
-                try (Statement statement = connection.createStatement()) {
-                    if (connection.getAutoCommit()) {
+                try (Statement statement = context.getConnection().createStatement()) {
+                    if (context.getConnection().getAutoCommit()) {
                         throw new FlywayException("V30 proposal cleanup requires the migration transaction");
                     }
                     statement.executeUpdate(
@@ -143,7 +151,6 @@ class DatabaseStartup {
                     checkIntegrity(statement);
                 }
             }
-
             MigrationInfoService info = flyway.info();
             boolean future = Arrays.stream(info.applied()).map(MigrationInfo::getState)
                 .anyMatch(state -> state == MigrationState.FUTURE_SUCCESS || state == MigrationState.FUTURE_FAILED);
@@ -152,10 +159,9 @@ class DatabaseStartup {
             }
             if (existing && info.pending().length > 0) {
                 MigrationInfo current = info.current();
-                String version = current == null ? null : current.getVersion().getVersion();
-                backup(source, backup, flyway.getConfiguration().getTable(), version);
+                backup(source, backup, flyway.getConfiguration().getTable(),
+                    current == null ? null : current.getVersion().getVersion());
             }
-
             flyway.migrate();
             seedDefaults(source, clock.instant(), ids);
         } catch (IOException | SQLException | RuntimeException failure) {
@@ -190,9 +196,8 @@ class DatabaseStartup {
 
     private static void verifyBackupVersion(Statement statement, String historyTable, String expectedVersion)
         throws SQLException {
-
-        String quotedTable = "\"" + historyTable.replace("\"", "\"\"") + "\"";
-        try (ResultSet table = statement.executeQuery("PRAGMA table_info(" + quotedTable + ")")) {
+        String quoted = "\"" + historyTable.replace("\"", "\"\"") + "\"";
+        try (ResultSet table = statement.executeQuery("PRAGMA table_info(" + quoted + ")")) {
             if (!table.next()) {
                 if (expectedVersion == null) {
                     return;
@@ -200,10 +205,9 @@ class DatabaseStartup {
                 throw new SQLException("Flyway history is missing from the SQLite backup");
             }
         }
-        try (ResultSet rows = statement.executeQuery("SELECT version FROM " + quotedTable
+        try (ResultSet rows = statement.executeQuery("SELECT version FROM " + quoted
             + " WHERE success = 1 AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1")) {
-            String actualVersion = rows.next() ? rows.getString(1) : null;
-            if (!Objects.equals(actualVersion, expectedVersion)) {
+            if (!Objects.equals(rows.next() ? rows.getString(1) : null, expectedVersion)) {
                 throw new SQLException("Flyway version changed while preparing the SQLite backup");
             }
         }
@@ -222,85 +226,37 @@ class DatabaseStartup {
         }
     }
 
-    private static void seedDefaults(DataSource source, Instant now, IdentifierGenerator ids) throws SQLException {
-        try (Connection connection = source.getConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                seedCurrent(connection, now, ids);
-                connection.commit();
-            } catch (SQLException | RuntimeException failure) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackFailure) {
-                    failure.addSuppressed(rollbackFailure);
+    private static void seedDefaults(DataSource source, Instant now, IdentifierGenerator ids) {
+        JdbcTemplate jdbc = new JdbcTemplate(source);
+        new TransactionTemplate(new DataSourceTransactionManager(source)).executeWithoutResult(status -> {
+            boolean hasSetup = !jdbc.queryForList("SELECT 1 FROM global_setting WHERE setup_completed_at IS NOT NULL")
+                .isEmpty();
+            boolean hasBoundary = !jdbc.queryForList("SELECT 1 FROM day_boundary_setting").isEmpty();
+            if (hasSetup) {
+                if (!hasBoundary) {
+                    throw new IllegalStateException(
+                        "Initialized Planloom database is missing the business day boundary setting");
                 }
-                throw failure;
+                return;
             }
-        }
-    }
-
-    private static void seedCurrent(Connection connection, Instant now, IdentifierGenerator ids) throws SQLException {
-        if (hasRow(connection, CURRENT_SETUP)) {
-            if (!hasRow(connection, DAY_BOUNDARY)) {
-                throw new SQLException("Initialized Planloom database is missing the business day boundary setting");
+            ZoneId zone = ZoneId.systemDefault();
+            long millis = now.toEpochMilli();
+            jdbc.update("""
+                INSERT INTO global_setting (id, setup_completed_at, updated_at) VALUES (1, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET setup_completed_at = excluded.setup_completed_at
+                """, millis, millis);
+            if (!hasBoundary) {
+                jdbc.update("""
+                    INSERT INTO day_boundary_setting (id, effective_from_date, boundary_time, zone_id, created_at)
+                    VALUES (?, ?, '00:00', ?, ?)
+                    """, ids.nextId(null), now.atZone(zone).toLocalDate().toString(), zone.getId(), millis);
             }
-            return;
-        }
-        ZoneId zone = ZoneId.systemDefault();
-        long millis = now.toEpochMilli();
-        insert(connection, """
-            INSERT INTO global_setting (id, setup_completed_at, updated_at) VALUES (1, ?, ?)
-            ON CONFLICT (id) DO UPDATE SET setup_completed_at = excluded.setup_completed_at
-            """, millis, millis);
-        if (!hasRow(connection, DAY_BOUNDARY)) {
-            insert(connection, """
-                INSERT INTO day_boundary_setting (id, effective_from_date, boundary_time, zone_id, created_at)
-                VALUES (?, ?, '00:00', ?, ?)
-                """, ids.nextId(null), now.atZone(zone).toLocalDate().toString(), zone.getId(), millis);
-        }
-        insertTags(connection, ids, millis);
-    }
-
-    private static void insertTags(Connection connection, IdentifierGenerator ids, long millis)
-        throws SQLException {
-
-        List<BuiltinTag> builtins = List.of(
-            new BuiltinTag("STUDY", "学习", "TASK"),
-            new BuiltinTag("REVIEW", "复习", "TASK"),
-            new BuiltinTag("MEAL", "用餐", "LIFE"),
-            new BuiltinTag("EXERCISE", "运动", "LIFE"),
-            new BuiltinTag("SLEEP", "睡眠", "LIFE"),
-            new BuiltinTag("REST", "休息", "LIFE"),
-            new BuiltinTag("FREE", "自由", "LIFE"));
-        for (BuiltinTag tag : builtins) {
-            insertTag(connection, ids, millis, tag);
-        }
-    }
-
-    private static void insertTag(Connection connection, IdentifierGenerator ids, long millis, BuiltinTag tag)
-        throws SQLException {
-
-        insert(connection, """
-            INSERT INTO activity_tag (id, name, category, builtin_code, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
-            """, ids.nextId(null), tag.name(), tag.category(), tag.code(), millis, millis);
-    }
-
-    private static boolean hasRow(Connection connection, String sql) throws SQLException {
-        try (Statement statement = connection.createStatement(); ResultSet result = statement.executeQuery(sql)) {
-            return result.next();
-        }
-    }
-
-    private static void insert(Connection connection, String sql, Object... values) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            for (int i = 0; i < values.length; i++) {
-                statement.setObject(i + 1, values[i]);
+            for (String[] tag : BUILTIN_TAGS) {
+                jdbc.update("""
+                    INSERT INTO activity_tag (id, name, category, builtin_code, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
+                    """, ids.nextId(null), tag[1], tag[2], tag[0], millis, millis);
             }
-            statement.executeUpdate();
-        }
-    }
-
-    private record BuiltinTag(String code, String name, String category) {
+        });
     }
 }

@@ -1,33 +1,39 @@
 package com.planloom.task.controller;
 
 import com.planloom.common.result.Result;
-import com.planloom.goal.model.dto.GoalListQueryDTO.Deadline;
+import com.planloom.goal.model.dto.GoalRequestDTO.GoalListQueryDTO.Deadline;
 import com.planloom.goal.model.entity.Goal.Priority;
-import com.planloom.task.model.dto.CreateRootTaskDTO;
-import com.planloom.task.model.dto.CreateTaskDTO;
-import com.planloom.task.model.dto.TaskListQueryDTO;
-import com.planloom.task.model.dto.UpdateTaskDTO;
-import com.planloom.task.model.dto.UpdateTaskDetailsDTO;
-import com.planloom.task.model.enums.TaskAction;
-import com.planloom.task.model.enums.StartedFilter;
-import com.planloom.task.model.enums.TaskSort;
-import com.planloom.task.model.enums.TaskStatus;
-import com.planloom.task.model.enums.TaskStatusFilter;
-import com.planloom.task.model.vo.TaskDetailVO;
-import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
-import com.planloom.task.model.vo.TaskExecutionFactsPageVO;
-import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
-import com.planloom.task.model.vo.TaskCompletionPreviewVO;
-import com.planloom.task.model.vo.TaskCompletionResultVO;
-import com.planloom.task.model.vo.TaskCompletionUndoPreviewVO;
-import com.planloom.task.model.vo.TaskListVO;
-import com.planloom.task.model.vo.TaskVO;
+import com.planloom.task.model.dto.TaskRequestDTO.CreateRootTaskDTO;
+import com.planloom.task.model.dto.TaskRequestDTO.CreateTaskDTO;
+import com.planloom.task.model.dto.TaskRequestDTO.TaskListQueryDTO;
+import com.planloom.task.model.dto.TaskRequestDTO.UpdateTaskDTO;
+import com.planloom.task.model.dto.TaskRequestDTO.UpdateTaskDetailsDTO;
+import com.planloom.task.model.dto.TaskRequestDTO.UpdateTaskNoteDTO;
+import com.planloom.task.model.enums.TaskEnums.TaskAction;
+import com.planloom.task.model.enums.TaskEnums.StartedFilter;
+import com.planloom.task.model.enums.TaskEnums.TaskSort;
+import com.planloom.task.model.enums.TaskEnums.TaskStatus;
+import com.planloom.task.model.enums.TaskEnums.TaskStatusFilter;
+import com.planloom.task.model.vo.TaskResponseVO.TaskDetailVO;
+import com.planloom.task.model.dto.TaskRequestDTO.TaskExecutionFactSearchDTO;
+import com.planloom.task.model.vo.TaskResponseVO.TaskExecutionFactsPageVO;
+import com.planloom.task.model.vo.TaskResponseVO.TaskExecutionHistoryPageVO;
+import com.planloom.task.model.vo.TaskResponseVO.TaskCompletionPreviewVO;
+import com.planloom.task.model.vo.TaskResponseVO.TaskCompletionResultVO;
+import com.planloom.task.model.vo.TaskResponseVO.TaskCompletionUndoPreviewVO;
+import com.planloom.task.model.vo.TaskResponseVO.TaskDeletionPreviewVO;
+import com.planloom.task.model.vo.TaskResponseVO.TaskListVO;
+import com.planloom.task.model.vo.TaskResponseVO.TaskNoteVO;
+import com.planloom.task.model.vo.TaskResponseVO.TaskNotesVO;
+import com.planloom.task.model.vo.TaskResponseVO.TaskVO;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskService;
 import com.planloom.task.service.TaskCompletionService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
@@ -36,10 +42,12 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -51,6 +59,7 @@ import static com.planloom.common.web.ListQueryParameters.enumValue;
 import static com.planloom.common.web.ListQueryParameters.enumList;
 import static com.planloom.common.web.ListQueryParameters.invalid;
 import static com.planloom.common.web.RecordIds.parseId;
+import static com.planloom.common.web.RecordIds.recordId;
 
 @RestController
 @RequestMapping("/api/tasks")
@@ -208,6 +217,32 @@ public class TaskController {
     public Result<TaskVO> unarchiveTask(@PathVariable String taskId) {
 
         return Result.success(completion.setArchived(taskId(taskId), false));
+    }
+
+    @PostMapping("/{id}/deletion-preview")
+    public Result<TaskDeletionPreviewVO> previewTaskDeletion(
+        @PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id) {
+        return Result.success(tasks.previewDeletion(recordId(id)));
+    }
+
+    @DeleteMapping("/{id}")
+    public Result<Void> deleteTask(@PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id) {
+        tasks.delete(recordId(id));
+        return Result.success(null);
+    }
+
+    @GetMapping("/{taskId}/notes")
+    public Result<TaskNotesVO> listNotes(
+        @PathVariable("taskId") @Pattern(regexp = "[0-9]{1,19}") String taskId,
+        @RequestParam(value = "stageName", required = false) @Size(min = 1, max = 200) String stageName) {
+        return Result.success(tasks.listNotes(recordId(taskId), stageName));
+    }
+
+    @PutMapping("/{taskId}/notes")
+    public Result<TaskNoteVO> updateNote(
+        @PathVariable("taskId") @Pattern(regexp = "[0-9]{1,19}") String taskId,
+        @Valid @RequestBody UpdateTaskNoteDTO change) {
+        return Result.success(tasks.updateNote(recordId(taskId), change));
     }
 
     private static long taskId(String value) {

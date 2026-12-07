@@ -1,8 +1,8 @@
 package com.planloom.common.exception;
 
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
-import com.planloom.execution.model.enums.SegmentOwnerType;
-import com.planloom.execution.model.enums.SegmentState;
+import com.planloom.execution.model.enums.ExecutionEnums.SegmentOwnerType;
+import com.planloom.execution.model.enums.ExecutionEnums.SegmentState;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 

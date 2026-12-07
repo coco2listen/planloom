@@ -1,16 +1,16 @@
 package com.planloom.task.controller;
 
 import com.planloom.common.result.Result;
-import com.planloom.task.model.dto.CreateCollectionItemDTO;
-import com.planloom.task.model.dto.CreateItemCollectionDTO;
-import com.planloom.task.model.dto.RecordItemProcessingDTO;
-import com.planloom.task.model.dto.UpdateCollectionItemDTO;
-import com.planloom.task.model.vo.CollectionItemVO;
-import com.planloom.task.model.vo.ItemCollectionDetailVO;
-import com.planloom.task.model.vo.ItemCollectionListVO;
-import com.planloom.task.model.vo.ItemCollectionVO;
-import com.planloom.task.model.vo.ItemProcessingHistoryVO;
-import com.planloom.task.model.vo.ItemProcessingRecordVO;
+import com.planloom.task.model.dto.TaskRequestDTO.CreateCollectionItemDTO;
+import com.planloom.task.model.dto.TaskRequestDTO.CreateItemCollectionDTO;
+import com.planloom.task.model.dto.TaskRequestDTO.RecordItemProcessingDTO;
+import com.planloom.task.model.dto.TaskRequestDTO.UpdateCollectionItemDTO;
+import com.planloom.task.model.vo.TaskResponseVO.CollectionItemVO;
+import com.planloom.task.model.vo.TaskResponseVO.ItemCollectionDetailVO;
+import com.planloom.task.model.vo.TaskResponseVO.ItemCollectionListVO;
+import com.planloom.task.model.vo.TaskResponseVO.ItemCollectionVO;
+import com.planloom.task.model.vo.TaskResponseVO.ItemProcessingHistoryVO;
+import com.planloom.task.model.vo.TaskResponseVO.ItemProcessingRecordVO;
 import com.planloom.task.service.ItemCollectionService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;

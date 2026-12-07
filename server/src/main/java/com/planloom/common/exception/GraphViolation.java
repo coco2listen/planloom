@@ -5,19 +5,14 @@ import java.util.List;
 public record GraphViolation(Relation relation, Kind kind, List<String> path) {
     public enum Relation {
         TASK_DEPENDENCY,
-
         TASK_PARENT,
-
         PHASE_PRECEDENCE,
-
         DECISION_DEPENDENCY
     }
 
     public enum Kind {
         CYCLE,
-
         ANCESTOR,
-
         DESCENDANT
     }
 }

@@ -1,18 +1,17 @@
 package com.planloom.rule.controller;
 
 import com.planloom.common.result.Result;
-import com.planloom.rule.model.dto.ChangeRuleScopeDTO;
-import com.planloom.rule.model.dto.CreateRuleDTO;
-import com.planloom.rule.model.dto.EnableRuleDTO;
-import com.planloom.rule.model.dto.UpdateRuleTextDTO;
-import com.planloom.rule.model.vo.RuleListVO;
-import com.planloom.rule.model.vo.RuleVO;
-import com.planloom.rule.model.vo.RuleWriteOutcomeVO;
-import com.planloom.rule.service.RuleCoreService;
+import com.planloom.common.web.ListQueryParameters;
+import com.planloom.rule.model.dto.RuleRequestDTO.ChangeRuleScopeDTO;
+import com.planloom.rule.model.dto.RuleRequestDTO.CreateRuleDTO;
+import com.planloom.rule.model.dto.RuleRequestDTO.EnableRuleDTO;
+import com.planloom.rule.model.dto.RuleRequestDTO.UpdateRuleTextDTO;
+import com.planloom.rule.model.vo.RuleResponseVO.RuleListVO;
+import com.planloom.rule.model.vo.RuleResponseVO.RuleVO;
+import com.planloom.rule.model.vo.RuleResponseVO.RuleWriteOutcomeVO;
 import com.planloom.rule.service.RuleService;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -34,26 +33,23 @@ import org.springframework.web.bind.annotation.RestController;
 public class RuleController {
     private static final String INCLUDE_DISABLED = "true";
     private static final String EXCLUDE_DISABLED = "false";
-    private static final java.util.regex.Pattern DATE_PATTERN =
-        java.util.regex.Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
     private final RuleService rules;
 
     @GetMapping
     public Result<RuleListVO> listRules(
         @RequestParam MultiValueMap<String, String> query) {
 
-        LocalDate date = date(query);
-        String disabled = scalar(query, "includeDisabled");
+        LocalDate date = ListQueryParameters.date(query, "date");
+        String disabled = ListQueryParameters.scalar(query, "includeDisabled");
         List<String> goals = query.get("goalIds");
-        boolean goalsWithoutDate = date == null && goals != null;
-        boolean disabledWithDate = date != null && disabled != null;
-        if (goalsWithoutDate || disabledWithDate) {
-            throw RuleCoreService.invalid(date == null ? "goalIds" : "includeDisabled", "规则列表筛选参数组合无效");
+        boolean invalidPair = (date == null && goals != null) || (date != null && disabled != null);
+        if (invalidPair) {
+            throw RuleService.invalid(date == null ? "goalIds" : "includeDisabled", "规则列表筛选参数组合无效");
         }
         if (disabled != null && !INCLUDE_DISABLED.equals(disabled) && !EXCLUDE_DISABLED.equals(disabled)) {
-            throw RuleCoreService.invalid("includeDisabled", "须为 true 或 false");
+            throw RuleService.invalid("includeDisabled", "须为 true 或 false");
         }
-        return Result.success(rules.list(date, RuleCoreService.parseIds(goals), Boolean.parseBoolean(disabled)));
+        return Result.success(rules.list(date, RuleService.parseIds(goals), Boolean.parseBoolean(disabled)));
     }
 
     @PostMapping
@@ -69,7 +65,7 @@ public class RuleController {
         @PathVariable String ruleId,
         @Valid @RequestBody UpdateRuleTextDTO input) {
 
-        return Result.success(rules.update(id(ruleId), input));
+        return Result.success(rules.update(RuleService.parseId(ruleId, "ruleId"), input));
     }
 
     @PutMapping("/{ruleId}/scope")
@@ -77,14 +73,14 @@ public class RuleController {
         @PathVariable String ruleId,
         @Valid @RequestBody ChangeRuleScopeDTO input) {
 
-        return Result.success(rules.scope(id(ruleId), input));
+        return Result.success(rules.scope(RuleService.parseId(ruleId, "ruleId"), input));
     }
 
     @PostMapping("/{ruleId}/disable")
     public Result<RuleWriteOutcomeVO> disableRule(
         @PathVariable String ruleId) {
 
-        return Result.success(rules.disable(id(ruleId)));
+        return Result.success(rules.disable(RuleService.parseId(ruleId, "ruleId")));
     }
 
     @PostMapping("/{ruleId}/enable")
@@ -92,36 +88,6 @@ public class RuleController {
         @PathVariable String ruleId,
         @Valid @RequestBody EnableRuleDTO input) {
 
-        return Result.success(rules.enable(id(ruleId), input));
-    }
-
-    private static long id(String ruleId) {
-        return RuleCoreService.parseId(ruleId, "ruleId");
-    }
-
-    private static String scalar(MultiValueMap<String, String> query, String key) {
-        List<String> values = query.get(key);
-        if (values == null) {
-            return null;
-        }
-        if (values.size() != 1 || values.getFirst().isBlank()) {
-            throw RuleCoreService.invalid(key, "须提供一个参数值");
-        }
-        return values.getFirst();
-    }
-
-    private static LocalDate date(MultiValueMap<String, String> query) {
-        String value = scalar(query, "date");
-        if (value == null) {
-            return null;
-        }
-        try {
-            if (DATE_PATTERN.matcher(value).matches()) {
-                return LocalDate.parse(value);
-            }
-        } catch (DateTimeParseException error) {
-            throw RuleCoreService.invalid("date", "须提供有效的业务日期");
-        }
-        throw RuleCoreService.invalid("date", "须提供有效的业务日期");
+        return Result.success(rules.enable(RuleService.parseId(ruleId, "ruleId"), input));
     }
 }

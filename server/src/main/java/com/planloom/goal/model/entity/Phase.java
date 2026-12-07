@@ -14,11 +14,8 @@ public record Phase(
 
     public enum Status {
         NOT_STARTED,
-
         IN_PROGRESS,
-
         COMPLETED,
-
         CANCELLED;
 
         public boolean satisfiesPrecedence() {

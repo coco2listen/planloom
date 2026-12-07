@@ -1,17 +1,20 @@
 package com.planloom.dayplan.controller;
 
+import com.planloom.common.exception.BusinessException;
+import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.result.Result;
-import com.planloom.dayplan.model.dto.CreateDayPlanDTO;
-import com.planloom.dayplan.model.dto.CreatePlanItemDTO;
-import com.planloom.dayplan.model.dto.PlanItemChangeDTO;
-import com.planloom.dayplan.model.dto.UpdatePlanItemDTO;
-import com.planloom.dayplan.model.vo.CreateDayPlanVO;
-import com.planloom.dayplan.model.vo.DayPlanItemVO;
-import com.planloom.dayplan.model.vo.DayPlanVO;
-import com.planloom.dayplan.model.vo.FormalPlanSummaryVO;
-import com.planloom.dayplan.model.vo.PlanItemChangeVO;
-import com.planloom.dayplan.service.BreakTimerService;
+import com.planloom.dayplan.model.dto.DayPlanRequestDTO.CreateDayPlanDTO;
+import com.planloom.dayplan.model.dto.DayPlanRequestDTO.CreatePlanItemDTO;
+import com.planloom.dayplan.model.dto.DayPlanRequestDTO.PlanItemChangeDTO;
+import com.planloom.dayplan.model.dto.DayPlanRequestDTO.UpdatePlanItemDTO;
+import com.planloom.dayplan.model.vo.DayPlanResponseVO.CreateDayPlanVO;
+import com.planloom.dayplan.model.vo.DayPlanResponseVO.DayPlanItemVO;
+import com.planloom.dayplan.model.vo.DayPlanResponseVO.DayPlanVO;
+import com.planloom.dayplan.model.vo.DayPlanResponseVO.FormalPlanSummaryVO;
+import com.planloom.dayplan.model.vo.DayPlanResponseVO.PlanItemChangeVO;
 import com.planloom.dayplan.service.DayPlanService;
+import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
@@ -28,21 +31,36 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.ResponseStatus;
-import static com.planloom.dayplan.service.DayPlanIds.id;
+import static com.planloom.common.web.RecordIds.recordId;
 
 @Validated
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class DayPlanController {
+    private static final String CHIME_FILE = "/System/Library/Sounds/Glass.aiff";
+    private static final long PLAY_TIMEOUT_SECONDS = 4L;
     private final DayPlanService service;
-    private final BreakTimerService breakTimer;
 
     @PostMapping("/break-timers/chime")
     public Result<Void> playBreakTimerChime() {
 
-        breakTimer.playChime();
-        return Result.success(null);
+        Process process = null;
+        try {
+            process = new ProcessBuilder("/usr/bin/afplay", CHIME_FILE).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            if (process.waitFor(PLAY_TIMEOUT_SECONDS, TimeUnit.SECONDS) && process.exitValue() == 0) {
+                return Result.success(null);
+            }
+        } catch (IOException ignored) {
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } finally {
+            if (process != null && process.isAlive()) {
+                process.destroyForcibly();
+            }
+        }
+        throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "无法播放休息结束提示音");
     }
 
     @GetMapping("/days/{businessDate}")
@@ -83,14 +101,14 @@ public class DayPlanController {
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,
         @Valid @RequestBody UpdatePlanItemDTO input) {
 
-        return Result.success(service.updatePlanItem(id(item), input));
+        return Result.success(service.updatePlanItem(recordId(item), input));
     }
 
     @DeleteMapping("/plan-items/{planItemId}")
     public Result<FormalPlanSummaryVO> deletePlanItem(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item) {
 
-        return Result.success(service.deletePlanItem(id(item)));
+        return Result.success(service.deletePlanItem(recordId(item)));
     }
 
 }

@@ -1,7 +1,7 @@
 package com.planloom.goal.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.planloom.goal.model.dto.GoalListQueryDTO;
+import com.planloom.goal.model.dto.GoalRequestDTO.GoalListQueryDTO;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;

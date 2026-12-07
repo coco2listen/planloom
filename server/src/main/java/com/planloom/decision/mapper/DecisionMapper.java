@@ -2,8 +2,8 @@ package com.planloom.decision.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.planloom.decision.model.entity.Decision;
-import com.planloom.decision.model.enums.DecisionStatus;
-import com.planloom.decision.model.enums.LinkTargetType;
+import com.planloom.decision.model.enums.DecisionEnums.DecisionStatus;
+import com.planloom.decision.model.enums.DecisionEnums.LinkTargetType;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
