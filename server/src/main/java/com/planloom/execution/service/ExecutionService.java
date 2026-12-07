@@ -1059,12 +1059,29 @@ public class ExecutionService {
     private void requireReviewCompletionDateUnchanged(ExecutionSegment changed, Long newEnd) {
         Long planId = changed.getPlanItemId();
         Long activityId = changed.getUnplannedActivityId();
-        CurrentItem planned = planId == null ? null : items.currentItem(planId).orElse(null);
-        UnplannedActivity unplanned = activityId == null ? null : activity(activityId);
-        ReviewRoundKey key = unplanned != null ? reviewKey(unplanned)
-            : (planned == null || planned.reviewSequenceId() == null ? null
-                : new ReviewRoundKey(planned.reviewSequenceId(), planned.reviewRound()));
-        if (key == null) {
+        ReviewRoundKey key;
+        String ownerColumn;
+        long ownerId;
+        LocalDate ownerDate;
+        if (planId != null) {
+            CurrentItem planned = items.currentItem(planId).orElse(null);
+            if (planned == null || planned.reviewSequenceId() == null) {
+                return;
+            }
+            key = new ReviewRoundKey(planned.reviewSequenceId(), planned.reviewRound());
+            ownerColumn = PLAN_ITEM_ID_COLUMN;
+            ownerId = planId;
+            ownerDate = planned.date();
+        } else if (activityId != null) {
+            UnplannedActivity unplanned = activity(activityId);
+            key = reviewKey(unplanned);
+            if (key == null) {
+                return;
+            }
+            ownerColumn = ACTIVITY_ID_COLUMN;
+            ownerId = activityId;
+            ownerDate = LocalDate.parse(unplanned.getBusinessDate());
+        } else {
             return;
         }
         RoundPass pass = reviewPasses.roundPass(key).orElse(null);
@@ -1082,8 +1099,7 @@ public class ExecutionService {
             }
             return;
         }
-        List<ExecutionSegment> ownerSegs = planned != null
-            ? ownerSegments(PLAN_ITEM_ID_COLUMN, planId) : ownerSegments(ACTIVITY_ID_COLUMN, activityId);
+        List<ExecutionSegment> ownerSegs = ownerSegments(ownerColumn, ownerId);
         List<ExecutionSegment> ended = ownerSegs.stream()
             .filter(s -> s.getVoidedAt() == null && s.getEndedAt() != null)
             .filter(s -> presentAtConfirmation(s, pass.confirmedAt())).toList();
@@ -1093,7 +1109,6 @@ public class ExecutionService {
         if (Objects.equals(before, after)) {
             return;
         }
-        LocalDate ownerDate = planned != null ? planned.date() : LocalDate.parse(unplanned.getBusinessDate());
         LocalDate beforeDate = before == null ? ownerDate : days.currentDate(Instant.ofEpochMilli(before));
         LocalDate afterDate = after == null ? ownerDate : days.currentDate(Instant.ofEpochMilli(after));
         if (!beforeDate.equals(afterDate) && !pass.completionDate().equals(afterDate)) {

@@ -16,6 +16,8 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -197,6 +199,38 @@ class RepetitionV30Test {
             .path("summary").path("reviewActualSeconds");
         assertThat(roundedEffort.isIntegralNumber()).isTrue();
         assertThat(roundedEffort.asLong()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void confirmedCompletionDateIsProtectedForBothCarrierTypes(boolean planned) throws Exception {
+        String sequence = sequenceId(learning(null, "2026-11-15", 201));
+        if (planned) {
+            db.update("UPDATE business_day SET published_at = ? WHERE business_date = ?", NOW, YESTERDAY);
+            db.update("""
+                INSERT INTO plan_item (id, business_date, kind, task_id, activity_tag_id, review_sequence_id,
+                    review_round, start_at, end_at, created_at, updated_at)
+                SELECT 142, ?, 'REVIEW', 120, id, ?, 1, ?, ?, ?, ? FROM activity_tag WHERE builtin_code = 'STUDY'
+                """, YESTERDAY, Long.parseLong(sequence), NOW - DAY_MILLIS, NOW - DAY_MILLIS + 60_000, NOW, NOW);
+        } else {
+            activity(140L, YESTERDAY, sequence, 1);
+        }
+        db.update("""
+            INSERT INTO execution_segment (id, plan_item_id, unplanned_activity_id, business_date, started_at,
+                ended_at, created_at, updated_at) VALUES (150, ?, ?, ?, ?, ?, ?, ?)
+            """, planned ? 142L : null, planned ? null : 140L, YESTERDAY, NOW - DAY_MILLIS, NOW - 60_000, NOW, NOW);
+        String carrier = planned ? "{\"planItemId\":\"142\"}" : "{\"unplannedActivityId\":\"140\"}";
+        data(post(passPath(sequence, 1)), "{\"carrier\":" + carrier + "}", 201);
+
+        String segment = "/api/execution-segments/150";
+        data(patch(segment), """
+            {"baseVersion":0,"timeRange":{"start":{"local":"%sT12:00"},"end":{"local":"%sT11:30"}}}
+            """.formatted(YESTERDAY, TODAY), 200);
+        assertThat(send(post(segment + "/void"), "{\"baseVersion\":1}", 409).path("code").asString())
+            .isEqualTo("ACTIVITY_HAS_REVIEW_PASS");
+        assertThat(db.queryForObject("SELECT actual_completion_business_date FROM review_pass", String.class))
+            .isEqualTo(TODAY);
+        assertThat(integer("SELECT COUNT(*) FROM execution_segment WHERE id=150 AND voided_at IS NULL")).isOne();
     }
 
     @Test
