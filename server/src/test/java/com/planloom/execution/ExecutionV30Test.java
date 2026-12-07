@@ -10,7 +10,6 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -58,6 +57,9 @@ class ExecutionV30Test {
     private static final String ACTIVITY = "/api/unplanned-activities/140";
     private static final String SEGMENTS = "/api/execution-segments/";
     private static final String ZERO = "{\"baseVersion\":0}";
+    private static final String DEADLINE_TIME = "12:05";
+    private static final Instant DEADLINE = Instant.parse(DATE + "T" + DEADLINE_TIME + ":00Z");
+    private static final Duration NOTIFICATION_OBSERVATION_WINDOW = Duration.ofSeconds(3);
 
     @TempDir
     static Path root;
@@ -76,6 +78,7 @@ class ExecutionV30Test {
         home = Files.createTempDirectory(root, "execution-");
         clock("12:00");
         IsolatedWorkspace.configure(properties, home);
+        Files.createFile(home.resolve("notification.log"));
         Path helper = Files.writeString(home.resolve("notify"), """
             #!/bin/sh
             printf '%s\\n' "$*" >> "${0%/*}/notification.log"
@@ -132,30 +135,24 @@ class ExecutionV30Test {
     @ValueSource(booleans = {false, true})
     void committedTimerSchedulesOneNoticeUnlessStoppedBeforeDeadline(boolean stopped) throws Exception {
         long start = Instant.parse(DATE + "T11:50:00Z").toEpochMilli();
-        Instant deadline = Instant.parse(DATE + "T12:05:00Z");
         db.update("""
             UPDATE unplanned_activity SET task_id=NULL, schedule_start_at=?, schedule_end_at=? WHERE id=140
-            """, start, deadline.toEpochMilli());
-        when(scheduler.getClock()).thenReturn(Clock.fixed(deadline, ZoneOffset.UTC));
+            """, start, DEADLINE.toEpochMilli());
 
         String segment = send(post(ACTIVITY + "/timer"), ZERO, 201).at("/data/segmentId").asString();
-        ArgumentCaptor<Runnable> callback = ArgumentCaptor.forClass(Runnable.class);
-        verify(scheduler).schedule(callback.capture(), eq(deadline));
+        Runnable callback = captureDeadlineCallback();
         if (stopped) {
             clock("12:04");
             send(post(SEGMENTS + segment + "/stop"), ZERO, 200);
         }
 
-        clock("12:05");
-        callback.getValue().run();
-        callback.getValue().run();
+        triggerDeadlineTwice(callback);
         assertThat(db.queryForObject("SELECT notice_used FROM unplanned_activity WHERE id=140", Integer.class))
             .isEqualTo(stopped ? 0 : 1);
-        Path delivered = home.resolve("notification.log");
         if (stopped) {
-            assertThat(delivered).doesNotExist();
+            assertDeliveredNotices();
         } else {
-            assertDeliveredNotice("deliver schedule-140 " + deadline.toEpochMilli() + " 计划外投入");
+            assertDeliveredNotices("deliver schedule-140 " + DEADLINE.toEpochMilli() + " 计划外投入");
             assertThat(db.queryForObject("SELECT ended_at FROM execution_segment WHERE id=?", Long.class, segment))
                 .isNull();
         }
@@ -163,44 +160,38 @@ class ExecutionV30Test {
 
     @Test
     void planItemTimerClaimsAndDeliversDeadlineNoticeWhileTimerKeepsRunning() throws Exception {
-        Instant deadline = Instant.parse(DATE + "T12:05:00Z");
-        db.update("UPDATE plan_item SET end_at=? WHERE id=130", deadline.toEpochMilli());
-        when(scheduler.getClock()).thenReturn(Clock.fixed(deadline, ZoneOffset.UTC));
+        db.update("UPDATE plan_item SET end_at=? WHERE id=130", DEADLINE.toEpochMilli());
 
         String segment = send(post(ITEM + "/timer"), ZERO, 201).at("/data/segmentId").asString();
-        ArgumentCaptor<Runnable> callback = ArgumentCaptor.forClass(Runnable.class);
-        verify(scheduler).schedule(callback.capture(), eq(deadline));
-
-        clock("12:05");
-        callback.getValue().run();
-        callback.getValue().run();
+        triggerDeadlineTwice(captureDeadlineCallback());
 
         assertThat(db.queryForObject("SELECT notice_used FROM plan_item WHERE id=130", Integer.class)).isEqualTo(1);
-        assertDeliveredNotice("deliver plan-130 " + deadline.toEpochMilli() + " 任务");
+        assertDeliveredNotices("deliver plan-130 " + DEADLINE.toEpochMilli() + " 任务");
         assertThat(db.queryForObject("SELECT ended_at FROM execution_segment WHERE id=?", Long.class, segment))
             .isNull();
     }
 
-    private static void assertDeliveredNotice(String expected) throws Exception {
-        Path delivered = home.resolve("notification.log");
-        long timeout = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
-        String output = "";
-        while (System.nanoTime() < timeout) {
-            if (Files.exists(delivered)) {
-                output = Files.readString(delivered);
-                if (output.endsWith("\n")) {
-                    break;
-                }
-            }
-            Thread.sleep(10);
-        }
-        assertThat(output).isEqualTo(expected + "\n");
+    private Runnable captureDeadlineCallback() {
+        ArgumentCaptor<Runnable> callback = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler).schedule(callback.capture(), eq(DEADLINE));
+        return callback.getValue();
+    }
+
+    private void triggerDeadlineTwice(Runnable callback) throws Exception {
+        when(scheduler.getClock()).thenReturn(Clock.fixed(DEADLINE, ZoneOffset.UTC));
+        clock(DEADLINE_TIME);
+        callback.run();
+        callback.run();
+    }
+
+    private static void assertDeliveredNotices(String... expected) throws Exception {
+        Thread.sleep(NOTIFICATION_OBSERVATION_WINDOW);
+        assertThat(Files.readAllLines(home.resolve("notification.log"))).containsExactly(expected);
     }
 
     @Test
     void rolledBackPlanItemTimerDoesNotScheduleDeadline() throws Exception {
-        Instant deadline = Instant.parse(DATE + "T12:05:00Z");
-        db.update("UPDATE plan_item SET end_at=? WHERE id=130", deadline.toEpochMilli());
+        db.update("UPDATE plan_item SET end_at=? WHERE id=130", DEADLINE.toEpochMilli());
         db.execute("""
             CREATE TRIGGER fail_timer_start BEFORE UPDATE OF status ON plan_item
             WHEN OLD.id = 130 AND NEW.status = 'IN_PROGRESS'
@@ -214,7 +205,7 @@ class ExecutionV30Test {
 
         db.execute("DROP TRIGGER fail_timer_start");
         send(post(ITEM + "/timer"), ZERO, 201);
-        verify(scheduler).schedule(any(Runnable.class), eq(deadline));
+        verify(scheduler).schedule(any(Runnable.class), eq(DEADLINE));
     }
 
     @Test
