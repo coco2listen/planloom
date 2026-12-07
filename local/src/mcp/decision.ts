@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
-import { id, queryPath, text, timestamp, uniqueStrings, version } from "./schemas.js";
+import { id, queryPath, text, uniqueStrings } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
 import { registerWriteTool } from "./write.js";
 
@@ -12,21 +12,6 @@ const optionalFields = {
   links: z.array(z.strictObject({ targetType, targetId: id })).optional(),
   dependsOnDecisionIds: z.array(id).optional(),
 };
-const decision = z.looseObject({
-  decisionId: id,
-  question: text,
-  conclusion: text.nullable(),
-  status,
-  links: z.array(z.looseObject({ type: targetType, id, name: text })),
-  dependsOn: z.array(z.looseObject({ decisionId: id, question: text, status })),
-  updatedAt: timestamp,
-});
-
-const decisionList = z.looseObject({
-  items: z.array(decision),
-  total: version,
-  statusCounts: z.looseObject({ pending: version, confirmed: version, skipped: version }),
-});
 
 export function registerDecisionTools(server: McpServer) {
   registerReadTool(server, "list_decisions", {
@@ -36,16 +21,13 @@ export function registerDecisionTools(server: McpServer) {
       targetType: targetType.optional().describe("Supply together with targetId."),
       targetId: id.optional().describe("Supply together with targetType. Object ID as a decimal string."),
     }),
-    request: args => ({
-      path: queryPath("/api/decisions", args),
-      responses: { 200: decisionList },
-    }),
+    request: args => ({ path: queryPath("/api/decisions", args) }),
   });
 
   registerWriteTool(server, "create_decision", {
     description: "Save a planning decision with optional links and dependencies. CONFIRMED requires a conclusion.",
     inputSchema: z.strictObject({ question, status, ...optionalFields }),
-    request: body => ({ path: "/api/decisions", method: "POST", body, responses: { 201: decision } }),
+    request: body => ({ path: "/api/decisions", method: "POST", body, status: 201 }),
   });
 
   registerWriteTool(server, "update_decision", {
@@ -57,8 +39,6 @@ export function registerDecisionTools(server: McpServer) {
       ...optionalFields,
     }).refine(args => Object.keys(args).length > 1, "Supply at least one field to update.")
       .meta({ minProperties: 2 }),
-    request: ({ decisionId, ...body }) => ({
-      path: `/api/decisions/${decisionId}`, method: "PATCH", body, responses: { 200: decision },
-    }),
+    request: ({ decisionId, ...body }) => ({ path: `/api/decisions/${decisionId}`, method: "PATCH", body }),
   });
 }

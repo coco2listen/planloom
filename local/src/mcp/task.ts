@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import { priority } from "../protocol/goal.js";
-import { minutes, reviewSequence, status, task, taskCandidateList, taskDetailCore, taskList, taskWriteResult } from "../protocol/task.js";
+import { minutes, status } from "../protocol/task.js";
 import { date, id, queryPath, text, uniqueFilter } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
 import { registerWriteTool } from "./write.js";
@@ -32,7 +32,6 @@ export const newGoalTaskDependency = (clientRef: z.ZodType<string>) => z.union([
   z.strictObject({ taskRef: clientRef, unmetReason }),
   z.strictObject({ taskId: id, unmetReason }),
 ]);
-const taskDetail = z.looseObject(taskDetailCore);
 
 export function registerTaskTools(server: McpServer) {
   registerReadTool(server, "list_tasks", {
@@ -54,16 +53,13 @@ export function registerTaskTools(server: McpServer) {
       includeUnmetPredecessors: z.boolean().optional().describe("Include direct predecessors that are not completed."),
       sort: z.enum(["DUE_DATE", "PRIORITY", "LAST_EXECUTED", "UPDATED_AT", "NAME"]).optional(),
     }),
-    request: args => ({
-      path: queryPath("/api/tasks", args),
-      responses: { 200: args.includeScope ? taskCandidateList : taskList },
-    }),
+    request: args => ({ path: queryPath("/api/tasks", args) }),
   });
 
   registerReadTool(server, "get_task_detail", {
     description: "Read task scope, current phase and goal, relationships, recent execution, and review sequences.",
     inputSchema: z.strictObject({ taskId: id }),
-    request: ({ taskId }) => ({ path: `/api/tasks/${taskId}`, responses: { 200: taskDetail } }),
+    request: ({ taskId }) => ({ path: `/api/tasks/${taskId}` }),
   });
 
   registerWriteTool(server, "record_task_learning_completion", {
@@ -75,8 +71,7 @@ export function registerTaskTools(server: McpServer) {
       content: text.min(1).max(4000).regex(/\S/).describe("What the user explicitly reported learning."),
     }),
     request: ({ taskId, ...body }) => ({
-      path: `/api/tasks/${taskId}/learning-completion`, method: "PUT", body,
-      responses: { 200: reviewSequence, 201: reviewSequence },
+      path: `/api/tasks/${taskId}/learning-completion`, method: "PUT", body, status: [200, 201],
     }),
   });
 
@@ -89,7 +84,7 @@ export function registerTaskTools(server: McpServer) {
       dependencies: z.array(newDependency).optional(),
       phaseId: id.optional().describe("The single owning phase. Independent tasks may omit it."),
     }),
-    request: body => ({ path: "/api/tasks", method: "POST", body, responses: { 201: task } }),
+    request: body => ({ path: "/api/tasks", method: "POST", body, status: 201 }),
   });
 
   registerWriteTool(server, "update_task", {
@@ -104,10 +99,7 @@ export function registerTaskTools(server: McpServer) {
       dependencies: z.array(dependency).optional().describe("Replace hard predecessors. An empty list removes all of them."),
     }).refine(({ taskId, ...fields }) => Object.keys(fields).length > 0, "Supply at least one field to update.")
       .meta({ minProperties: 2 }),
-    request: ({ taskId, ...body }) => ({
-      path: `/api/tasks/${taskId}`, method: "PATCH", body,
-      responses: { 200: taskWriteResult },
-    }),
+    request: ({ taskId, ...body }) => ({ path: `/api/tasks/${taskId}`, method: "PATCH", body }),
   });
 
   const transitions = {
@@ -120,11 +112,7 @@ export function registerTaskTools(server: McpServer) {
     registerWriteTool(server, `${action}_task`, {
       description,
       inputSchema: z.strictObject({ taskId: id }),
-      request: ({ taskId }) => ({
-        path: `/api/tasks/${taskId}/${action}`,
-        method: "POST",
-        responses: { 200: task },
-      }),
+      request: ({ taskId }) => ({ path: `/api/tasks/${taskId}/${action}`, method: "POST" }),
     });
   }
 }

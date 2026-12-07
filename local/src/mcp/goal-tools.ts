@@ -1,7 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
-import { createdGoalResponse, goalDetailResponse } from "./goal-responses.js";
-import { goal, goalListResponse, goalNature, goalStatus, phaseResponse, priority, updatedGoalResponse } from "../protocol/goal.js";
+import { goalNature, goalStatus, priority } from "../protocol/goal.js";
 import { date, id, queryPath, uniqueFilter } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
 import { registerWriteTool } from "./write.js";
@@ -86,13 +85,13 @@ export function registerGoalTools(server: McpServer) {
       includeDependencyBlockers: z.boolean().optional().describe("Include direct dependency blockers when all TODO tasks for a goal are locked."),
       sort: z.enum(["PRIORITY", "DEADLINE", "UPDATED_AT", "CREATED_AT", "INVESTMENT", "NAME"]).optional(),
     }),
-    request: args => ({ path: queryPath("/api/goals", args), responses: { 200: goalListResponse } }),
+    request: args => ({ path: queryPath("/api/goals", args) }),
   });
 
   registerReadTool(server, "get_goal_detail", {
     description: "Read a goal with its phases, dependencies and progress.",
     inputSchema: z.strictObject({ goalId: id }),
-    request: ({ goalId }) => ({ path: `/api/goals/${goalId}`, responses: { 200: goalDetailResponse } }),
+    request: ({ goalId }) => ({ path: `/api/goals/${goalId}` }),
   });
 
   registerWriteTool(server, "create_goal", {
@@ -103,7 +102,7 @@ export function registerGoalTools(server: McpServer) {
       phases: z.array(newPhase).optional(),
       tasks: z.array(newTask).optional(),
     }),
-    request: args => ({ path: "/api/goals", method: "POST", body: args, responses: { 201: createdGoalResponse } }),
+    request: args => ({ path: "/api/goals", method: "POST", body: args, status: 201 }),
   });
 
   registerWriteTool(server, "update_goal", {
@@ -111,29 +110,21 @@ export function registerGoalTools(server: McpServer) {
     inputSchema: z.strictObject({ goalId: id, name: name.optional(), ...goalProperties })
       .refine(({ goalId, ...changes }) => Object.keys(changes).length > 0, "Supply a goal property to change.")
       .meta({ minProperties: 2 }),
-    request: ({ goalId, ...body }) => ({
-      path: `/api/goals/${goalId}`, method: "PATCH", body,
-      responses: { 200: updatedGoalResponse },
-    }),
+    request: ({ goalId, ...body }) => ({ path: `/api/goals/${goalId}`, method: "PATCH", body }),
   });
 
   for (const action of ["pause", "resume", "cancel"] as const) {
     registerWriteTool(server, `${action}_goal`, {
       description: `Apply the user's confirmed decision to ${action} this goal.`,
       inputSchema: z.strictObject({ goalId: id }),
-      request: ({ goalId }) => ({
-        path: `/api/goals/${goalId}/${action}`, method: "POST",
-        responses: { 200: z.looseObject({ outcome: z.literal("APPLIED"), goal }) },
-      }),
+      request: ({ goalId }) => ({ path: `/api/goals/${goalId}/${action}`, method: "POST" }),
     });
   }
 
   registerWriteTool(server, "change_goal_route", {
     description: "Apply confirmed phase and task route edits atomically. Specify the owning phase for each new task.",
     inputSchema: z.strictObject({ goalId: id, edits: z.array(routeEdit).min(1) }),
-    request: ({ goalId, ...body }) => ({
-      path: `/api/goals/${goalId}/route-changes`, method: "POST", body, responses: { 200: goalDetailResponse },
-    }),
+    request: ({ goalId, ...body }) => ({ path: `/api/goals/${goalId}/route-changes`, method: "POST", body }),
   });
 
   registerWriteTool(server, "create_phase", {
@@ -142,9 +133,7 @@ export function registerGoalTools(server: McpServer) {
       goalId: id, name, description, predecessorPhaseIds: z.array(id).optional(),
       expectedDate: date.optional(),
     }),
-    request: ({ goalId, ...body }) => ({
-      path: `/api/goals/${goalId}/phases`, method: "POST", body, responses: { 201: phaseResponse },
-    }),
+    request: ({ goalId, ...body }) => ({ path: `/api/goals/${goalId}/phases`, method: "POST", body, status: 201 }),
   });
 
   registerWriteTool(server, "update_phase", {
@@ -153,10 +142,7 @@ export function registerGoalTools(server: McpServer) {
       phaseId: id, name: name.optional(), description, expectedDate: optionalDate, predecessorPhaseIds: z.array(id).optional(),
     }).refine(({ phaseId, ...changes }) => Object.keys(changes).length > 0, "Supply a phase property to change.")
       .meta({ minProperties: 2 }),
-    request: ({ phaseId, ...body }) => ({
-      path: `/api/phases/${phaseId}`, method: "PATCH", body,
-      responses: { 200: phaseResponse },
-    }),
+    request: ({ phaseId, ...body }) => ({ path: `/api/phases/${phaseId}`, method: "PATCH", body }),
   });
 
   registerWriteTool(server, "switch_phase", {
@@ -164,8 +150,6 @@ export function registerGoalTools(server: McpServer) {
     inputSchema: z.strictObject({
       goalId: id, startPhaseIds: z.array(id),
     }),
-    request: ({ goalId, ...body }) => ({
-      path: `/api/goals/${goalId}/phase-switches`, method: "POST", body, responses: { 200: goalDetailResponse },
-    }),
+    request: ({ goalId, ...body }) => ({ path: `/api/goals/${goalId}/phase-switches`, method: "POST", body }),
   });
 }

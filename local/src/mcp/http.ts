@@ -72,20 +72,23 @@ function localOrigin(): URL {
   return new URL(`http://127.0.0.1:${port}`);
 }
 
-export type PlanloomRequest<Schemas extends Readonly<Record<number, z.ZodType>>> = {
+export type PlanloomRequest<Schemas extends Readonly<Record<number, z.ZodType>> = Readonly<Record<number, z.ZodType>>> = {
   path: string;
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   signal?: AbortSignal;
-  responses: Schemas;
+  responses?: Schemas;
+  status?: number | number[];
   readOnly?: boolean;
 };
+
+const envelope = z.object({ code: z.literal("SUCCESS"), message: z.string(), data: z.unknown() });
 
 async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>(
   request: PlanloomRequest<Schemas>,
   body: string | undefined,
   origin: URL,
-): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]>; headers: Headers }> {
+): Promise<{ status: number; data: unknown; headers: Headers }> {
   request.signal?.throwIfAborted();
   const url = new URL(request.path, origin);
   if (url.origin !== origin.origin || !url.pathname.startsWith("/api/")) {
@@ -128,17 +131,21 @@ async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>
     throw new PlanloomError("business", result.data);
   }
 
-  const schema = request.responses[response.status];
-  const result = schema && z.object({ code: z.literal("SUCCESS"), message: z.string(), data: schema }).safeParse(payload);
+  const schema = request.responses?.[response.status];
+  const expected = request.status ?? 200;
+  const statusOk = request.responses ? Boolean(schema) : Array.isArray(expected) ? expected.includes(response.status) : response.status === expected;
+  const result = statusOk && (schema
+    ? z.object({ code: z.literal("SUCCESS"), message: z.string(), data: schema }).safeParse(payload)
+    : envelope.safeParse(payload));
   if (!result || !result.success) {
     throw invalidResponse(response.status);
   }
-  return { status: response.status, data: result.data.data as z.output<Schemas[keyof Schemas]>, headers: response.headers };
+  return { status: response.status, data: result.data.data, headers: response.headers };
 }
 
 export async function requestPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>(
   request: PlanloomRequest<Schemas>,
-): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]>; headers: Headers }> {
+): Promise<{ status: number; data: unknown; headers: Headers }> {
   request.signal?.throwIfAborted();
   const origin = localOrigin();
   const body = request.body === undefined ? undefined : JSON.stringify(request.body);

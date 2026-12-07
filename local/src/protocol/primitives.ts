@@ -6,11 +6,4 @@ export const timestamp = z.iso.datetime({ offset: true });
 export const version = z.int().nonnegative();
 export const text = z.string();
 export const timeRange = z.looseObject({ startAt: timestamp, endAt: timestamp });
-
 export const reference = z.looseObject({ type: text, id, name: text.nullable(), deleted: z.boolean() });
-
-export type KnownFields<T> = T extends (infer Item)[]
-  ? KnownFields<Item>[]
-  : T extends object
-    ? { [Key in keyof T as string extends Key ? never : Key]: KnownFields<T[Key]> }
-    : T;

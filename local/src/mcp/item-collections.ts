@@ -1,8 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
-import {
-  collectionItem, itemCollection, itemCollectionDetail, itemCollectionList, itemProcessingHistory, itemProcessingRecord,
-} from "../protocol/item-collections.js";
 import { date, id, queryPath, text } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
 import { registerWriteTool } from "./write.js";
@@ -19,26 +16,26 @@ export function registerItemCollectionTools(server: McpServer) {
   registerReadTool(server, "list_item_collections", {
     description: "List collection names and IDs. With taskId, return only collections linked to that task.",
     inputSchema: z.strictObject({ taskId: id.optional() }),
-    request: args => ({ path: queryPath(path, args), responses: { 200: itemCollectionList } }),
+    request: args => ({ path: queryPath(path, args) }),
   });
 
   registerWriteTool(server, "create_item_collection", {
     description: "Create a collection and link it to the named task in the same transaction.",
     inputSchema: z.strictObject({ taskId: id, name: label }),
-    request: body => ({ path, method: "POST", body, responses: { 201: itemCollection } }),
+    request: body => ({ path, method: "POST", body, status: 201 }),
   });
 
   registerReadTool(server, "get_item_collection", {
     description: "Read the current shared content of a collection. Processing records are available separately per item.",
     inputSchema: z.strictObject({ collectionId: id }),
-    request: ({ collectionId }) => ({ path: collectionPath(collectionId), responses: { 200: itemCollectionDetail } }),
+    request: ({ collectionId }) => ({ path: collectionPath(collectionId) }),
   });
 
   registerWriteTool(server, "link_task_item_collection", {
     description: "Link an existing collection to a task. Repeating the same association leaves one link and does not add processing records.",
     inputSchema: z.strictObject({ taskId: id, collectionId: id }),
     request: ({ taskId, collectionId }) => ({
-      path: `/api/tasks/${taskId}/item-collections/${collectionId}`, method: "PUT", responses: { 200: z.null() },
+      path: `/api/tasks/${taskId}/item-collections/${collectionId}`, method: "PUT",
     }),
   });
 
@@ -46,7 +43,7 @@ export function registerItemCollectionTools(server: McpServer) {
     description: "Add a trackable item to the shared collection.",
     inputSchema: z.strictObject({ collectionId: id, title: label, content: longText }),
     request: ({ collectionId, ...body }) => ({
-      path: `${collectionPath(collectionId)}/items`, method: "POST", body, responses: { 201: collectionItem },
+      path: `${collectionPath(collectionId)}/items`, method: "POST", body, status: 201,
     }),
   });
 
@@ -56,7 +53,7 @@ export function registerItemCollectionTools(server: McpServer) {
       .refine(({ title, content }) => title !== undefined || content !== undefined, "Supply a field to update.")
       .meta({ minProperties: 3 }),
     request: ({ collectionId, itemId, ...body }) => ({
-      path: itemPath(collectionId, itemId), method: "PATCH", body, responses: { 200: collectionItem },
+      path: itemPath(collectionId, itemId), method: "PATCH", body,
     }),
   });
 
@@ -64,7 +61,7 @@ export function registerItemCollectionTools(server: McpServer) {
     description: "Read records across source tasks or for one source task, newest recorded first. Total counts the selected scope.",
     inputSchema: z.strictObject({ ...scope, taskId: id.optional(), before: text.max(128).optional() }),
     request: ({ collectionId, itemId, ...query }) => ({
-      path: queryPath(processingPath(collectionId, itemId), query), responses: { 200: itemProcessingHistory },
+      path: queryPath(processingPath(collectionId, itemId), query),
     }),
   });
 
@@ -72,7 +69,7 @@ export function registerItemCollectionTools(server: McpServer) {
     description: "Record one confirmed occurrence, with its source task and actual business date.",
     inputSchema: z.strictObject({ ...scope, taskId: id, businessDate: date, result: longText }),
     request: ({ collectionId, itemId, ...body }) => ({
-      path: processingPath(collectionId, itemId), method: "POST", body, responses: { 201: itemProcessingRecord },
+      path: processingPath(collectionId, itemId), method: "POST", body, status: 201,
     }),
   });
 }
