@@ -1,5 +1,6 @@
 package com.planloom.execution.service;
 
+import cn.hutool.extra.spring.SpringUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
 import com.planloom.execution.mapper.ExecutionSegmentMapper;
@@ -22,10 +23,9 @@ import org.springframework.context.event.EventListener;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.sqlite.SQLiteErrorCode;
 
 @Component
@@ -42,11 +42,10 @@ public class ExecutionDeadlineNotification {
     private final ExecutionSegmentMapper segments;
     private final UnplannedActivityMapper activities;
     private final DayPlanItemLookupService items;
-    private final TransactionTemplate transaction;
 
     public ExecutionDeadlineNotification(Clock clock, TaskScheduler scheduler,
         ExecutionSegmentMapper segments, UnplannedActivityMapper activities,
-        DayPlanItemLookupService items, PlatformTransactionManager transactions,
+        DayPlanItemLookupService items,
         @Value("${planloom.notification.executable:local/notification/build/Planloom Notifications.app/"
             + "Contents/MacOS/planloom-notification}") Path helper) {
         this.clock = clock;
@@ -55,7 +54,6 @@ public class ExecutionDeadlineNotification {
         this.activities = activities;
         this.items = items;
         this.helper = helper.toAbsolutePath();
-        this.transaction = new TransactionTemplate(transactions);
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -115,7 +113,7 @@ public class ExecutionDeadlineNotification {
 
         Notice claimed;
         try {
-            claimed = transaction.execute(status -> claim(id, deadline));
+            claimed = SpringUtil.getBean(ExecutionDeadlineNotification.class).claim(id, deadline);
         } catch (RuntimeException failure) {
             if (!contention(failure)) {
                 log.warn("无法领取原定结束通知机会", failure);
@@ -132,7 +130,8 @@ public class ExecutionDeadlineNotification {
         }
     }
 
-    private Notice claim(long id, long deadline) {
+    @Transactional(rollbackFor = RuntimeException.class)
+    public Notice claim(long id, long deadline) {
         ExecutionSegment segment = segments.selectById(id);
         if (segment == null || !Objects.equals(segment.getTimerDeadlineAt(), deadline)) {
             return null;
@@ -197,6 +196,6 @@ public class ExecutionDeadlineNotification {
         }
     }
 
-    private record Notice(String key, String title, long endAt) {
+    public record Notice(String key, String title, long endAt) {
     }
 }
