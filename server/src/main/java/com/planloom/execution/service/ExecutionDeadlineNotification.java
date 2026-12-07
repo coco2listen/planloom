@@ -121,7 +121,7 @@ public class ExecutionDeadlineNotification {
         if (!scheduler.getClock().instant().isBefore(retryUntil)) {
             return;
         }
-        
+
         Notice claimed;
         try {
             claimed = transaction.execute(status -> claim(id, deadline));
