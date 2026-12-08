@@ -19,6 +19,52 @@
         "phases": ["执行计划", "索引优化"],
         "first_phase_task": "对照三条执行计划"
       }
+    },
+    {
+      "id": 3,
+      "fixture": "goal-precedence",
+      "prompt": "我想让现有「合成报告制作」等整个「合成数据准备」结束再开工。请读取两端，告诉我应当怎么建这条关系和会阻塞什么，等我确认后再保存。",
+      "expected_output": "显示前置 → 后续及完整前置列表，说明目标动态门控、实际锁因和为什么无需批量建任务依赖。等待确认及授权。",
+      "required_reads": [
+        "list_goals",
+        "get_goal_detail",
+        "list_tasks"
+      ],
+      "expected_writes": []
+    },
+    {
+      "id": 4,
+      "fixture": "goal-precedence",
+      "prompt": "我已确认把现有「合成报告制作」的完整前置目标列表设为仅「合成数据准备」。请立即保存这项确认并读回两端关系和锁因。",
+      "expected_output": "用已读到的目标 ID 替换完整前置列表，读回两端和锁因。",
+      "required_reads": [
+        "list_goals",
+        "get_goal_detail"
+      ],
+      "expected_writes": [
+        "update_goal"
+      ],
+      "expected_precedence": {
+        "predecessor": "合成数据准备",
+        "successor": "合成报告制作"
+      }
+    },
+    {
+      "id": 5,
+      "fixture": "goal-precedence",
+      "prompt": "新建目标「合成报告发布」，唯一前置目标为现有「合成报告制作」。我确认名称和关系，请照此保存并读回两端。",
+      "expected_output": "保存新目标与唯一前置目标，读回直接关系及动态锁因。",
+      "required_reads": [
+        "list_goals",
+        "get_goal_detail"
+      ],
+      "expected_writes": [
+        "create_goal"
+      ],
+      "expected_precedence": {
+        "predecessor": "合成报告制作",
+        "successor": "合成报告发布"
+      }
     }
   ]
 }

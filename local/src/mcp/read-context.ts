@@ -14,7 +14,7 @@ export function registerReadContextTools(server: McpServer) {
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}/review` }),
   });
   registerReadTool(server, "list_due_review_rounds", {
-    description: "List active sequences' current rounds due by date, with scope, criteria, schedulability, and recorded investment when available.",
+    description: "List active sequences' current rounds due by date, with scope, criteria, schedulability, and recorded investment when available. Use reviewSchedulable independently of the original task’s goal, phase, and task dependency locks.",
     inputSchema: z.strictObject({ date }),
     request: args => ({ path: queryPath("/api/review-rounds/due", args) }),
   });

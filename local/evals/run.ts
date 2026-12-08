@@ -15,6 +15,8 @@ type Scenario = {
   expected_writes: string[]
   expected_goal?: { name: string; phases: [string, string]; first_phase_task: string }
   expected_schedule_days?: 1 | 2
+  fixture?: 'goal-precedence' | 'scheduling-lock'
+  expected_precedence?: { predecessor: string; successor: string }
 }
 
 type Event = {
@@ -22,9 +24,11 @@ type Event = {
   item?: { type: string; server?: string; tool?: string; status?: string; error?: unknown; arguments?: unknown }
 }
 
-async function read<T>(url: string, path: string): Promise<T> {
+async function request<T>(url: string, path: string, body?: object): Promise<T> {
   const response = await fetch(url + path, {
-    headers: { 'X-Planloom-Request': '1' }, signal: AbortSignal.timeout(5000),
+    headers: { 'X-Planloom-Request': '1', 'Content-Type': 'application/json' },
+    ...(body && { method: 'POST', body: JSON.stringify(body) }),
+    signal: AbortSignal.timeout(5000),
   })
   assert(response.ok, path + ' 返回 HTTP ' + response.status)
   const result = await response.json()
@@ -32,17 +36,43 @@ async function read<T>(url: string, path: string): Promise<T> {
   return result.data
 }
 
+type GoalHeader = { goalId: string; name: string; predecessorGoalIds: string[]; successorGoalIds: string[] }
+
+async function seedPrecedence(url: string, fixture: NonNullable<Scenario['fixture']>) {
+  const upstream = await request<{ goal: { goal: GoalHeader } }>(url, '/api/goals', {
+    name: '合成数据准备',
+    phases: [{ clientRef: 'source', name: '整理数据' }],
+    tasks: [{ clientRef: 'check', name: '核对测试数据', phaseRef: 'source' }],
+  })
+  const scheduling = fixture === 'scheduling-lock'
+  await request(url, '/api/goals', {
+    name: '合成报告制作',
+    ...(scheduling && { predecessorGoalIds: [upstream.goal.goal.goalId] }),
+    phases: [{ clientRef: 'draft', name: '草拟报告' }],
+    tasks: [{ clientRef: 'write', name: '撰写测试报告', phaseRef: 'draft' }],
+  })
+}
+
+async function verifyPrecedence(url: string, expected: NonNullable<Scenario['expected_precedence']>) {
+  const { items } = await request<{ items: GoalHeader[] }>(url, '/api/goals')
+  const predecessor = items.find(goal => goal.name === expected.predecessor)
+  const successor = items.find(goal => goal.name === expected.successor)
+  assert(predecessor && successor, '未找到预期的前置与后续目标')
+  assert.deepEqual(successor.predecessorGoalIds, [predecessor.goalId])
+  assert(predecessor.successorGoalIds.includes(successor.goalId), '缺少反向读回的后续关系')
+}
+
 async function verifySavedGoal(url: string, expected: NonNullable<Scenario['expected_goal']>) {
-  const { items: goals } = await read<{ items: { goalId: string; name: string }[] }>(url, '/api/goals')
+  const { items: goals } = await request<{ items: { goalId: string; name: string }[] }>(url, '/api/goals')
   assert.deepEqual(goals.map(goal => goal.name), [expected.name])
-  const { phases } = await read<{ phases: { phaseId: string; name: string; predecessorPhaseIds: string[] }[] }>(
+  const { phases } = await request<{ phases: { phaseId: string; name: string; predecessorPhaseIds: string[] }[] }>(
     url, '/api/goals/' + goals[0].goalId,
   )
   assert.deepEqual(phases.map(phase => phase.name), expected.phases)
   assert.deepEqual(phases[1].predecessorPhaseIds, [phases[0].phaseId])
-  const { items: tasks } = await read<{ items: { taskId: string; name: string }[] }>(url, '/api/tasks')
+  const { items: tasks } = await request<{ items: { taskId: string; name: string }[] }>(url, '/api/tasks')
   assert.deepEqual(tasks.map(task => task.name), [expected.first_phase_task])
-  const { task } = await read<{ task: { phaseId: string } }>(url, '/api/tasks/' + tasks[0].taskId)
+  const { task } = await request<{ task: { phaseId: string } }>(url, '/api/tasks/' + tasks[0].taskId)
   assert.equal(task.phaseId, phases[0].phaseId)
 }
 
@@ -64,6 +94,7 @@ for (const scenario of selected) {
   const output = await mkdtemp(join(evidence, skill + '-' + scenario.id + '-'))
   console.log('评估轨迹 ' + output)
   await withIsolatedService(jar, join(output, 'server.log'), async ({ url, directory }) => {
+    if (scenario.fixture) await seedPrecedence(url, scenario.fixture)
     const codexHome = join(directory, 'codex')
     const project = join(directory, 'project')
     await mkdir(codexHome, { mode: 0o700 })
@@ -125,9 +156,10 @@ for (const scenario of selected) {
       scenario.expected_writes)
     for (const name of scenario.expected_writes) assert(tools.includes(name), '写入失败 ' + name)
 
+    if (scenario.expected_precedence) await verifyPrecedence(url, scenario.expected_precedence)
     if (scenario.expected_goal) await verifySavedGoal(url, scenario.expected_goal)
     if (scenario.expected_schedule_days) {
-      const { nextBusinessDay } = await read<{ nextBusinessDay: { businessDate: string } }>(
+      const { nextBusinessDay } = await request<{ nextBusinessDay: { businessDate: string } }>(
         url, '/api/settings/business-day',
       )
       const tomorrow = nextBusinessDay.businessDate

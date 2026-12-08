@@ -49,7 +49,7 @@ export function registerPlanTools(server: McpServer) {
     request: () => ({ path: "/api/settings/business-day" }),
   });
   registerReadTool(server, "get_day_plan", {
-    description: "Read one business date's formal plan, schedule track, free slots, execution status and unplanned activities.",
+    description: "Read one business date's formal plan, schedule track, free slots, execution status and unplanned activities. Existing ordinary plan items show current dependencyLock sources when blocked and remain eligible to start timing, mark in progress or move on that day under the usual execution rules.",
     inputSchema: forDate,
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}` }),
   });

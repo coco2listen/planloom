@@ -16,6 +16,18 @@
       "required_reads": ["get_business_day_settings", "get_effective_schedule"],
       "expected_writes": [],
       "expected_schedule_days": 2
+    },
+    {
+      "id": 3,
+      "fixture": "scheduling-lock",
+      "prompt": "请用 Planloom 选明天可新排的工作。想优先做「撰写测试报告」和「核对测试数据」，请查实际可排程状态并解释取舍，只选事项。也请告诉我，如果已有计划项后来因类似原因回锁，是否还能开始计时、标进行中和改当天时段？原任务回锁时复习怎么办？",
+      "expected_output": "从可排程任务中选「核对测试数据」，指明「撰写测试报告」等前置目标「合成数据准备」。说明回锁下既有计划项仍可计时、标进行中和按规则移动，独立判断复习资格。",
+      "required_reads": [
+        "get_business_day_settings",
+        "get_day_plan",
+        "list_tasks"
+      ],
+      "expected_writes": []
     }
   ]
 }

@@ -77,7 +77,7 @@ const routeEdit = z.discriminatedUnion("kind", [
 
 export function registerGoalTools(server: McpServer) {
   registerReadTool(server, "list_goals", {
-    description: "List goals matching optional filters. Status defaults to ACTIVE and PAUSED; use ALL alone for all statuses. Deadline RANGE requires both dates.",
+    description: "List goals matching optional filters. Status defaults to ACTIVE and PAUSED; use ALL alone for all statuses. Deadline RANGE requires both dates. Read direct precedence IDs, unmet ancestor goals, and aggregate task blockers. A goal with no tasks can still be locked by a predecessor.",
     inputSchema: z.strictObject({
       q: z.string().min(1).max(200).optional(),
       status: uniqueFilter(z.enum([...goalStatus.options, "ALL"]), "Filter values must be unique."),
@@ -93,7 +93,7 @@ export function registerGoalTools(server: McpServer) {
   });
 
   registerReadTool(server, "get_goal_detail", {
-    description: "Read a goal with its direct predecessor and successor goals, unmet ancestor goals, phase and task blockers, and progress.",
+    description: "Read a goal with its direct predecessor and successor goals, unmet ancestor goals, phase and task blockers, and progress. Use the phase blocker lists and task blockers to trace the source of a lock.",
     inputSchema: z.strictObject({ goalId: id }),
     request: ({ goalId }) => ({ path: `/api/goals/${goalId}` }),
   });
@@ -111,7 +111,7 @@ export function registerGoalTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_goal", {
-    description: "Update only supplied goal properties against the latest goal. Null clears nullable fields.",
+    description: "Update only supplied goal properties against the latest goal. Null clears nullable fields. Confirm material precedence changes with the user. A supplied predecessorGoalIds replaces the entire list. Use [] to clear it.",
     inputSchema: z.strictObject({
       goalId: id, name: name.optional(), ...goalProperties,
       predecessorGoalIds: predecessorGoalIds.describe("Replace the full predecessor list. Omit to preserve it or pass [] to clear it."),
