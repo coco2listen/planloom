@@ -93,6 +93,23 @@ class ExecutionDeadlineNotificationTest {
     }
 
     @Test
+    void startupReportsWhenMacOsNotificationPermissionIsUndetermined(@TempDir Path temp, CapturedOutput output)
+        throws Exception {
+        Path database = temp.resolve("planloom.db");
+        Path helper = Files.writeString(temp.resolve("notify"), "#!/bin/sh\nprintf '0\\n'\n");
+        assertThat(helper.toFile().setExecutable(true)).isTrue();
+
+        try (ConfigurableApplicationContext context = new SpringApplicationBuilder(PlanloomApplication.class)
+            .profiles("test")
+            .run("--spring.datasource.url=jdbc:sqlite:" + database,
+                "--planloom.notification.executable=" + helper,
+                "--server.port=0")) {
+            assertThat(context.isActive()).isTrue();
+            assertThat(output.getOut()).contains("macOS 原定结束通知未授权");
+        }
+    }
+
+    @Test
     void resolveHelperSupportsRepoRootServerSubdirectoryAndExplicitOverride(@TempDir Path temp) throws Exception {
         Path repo = temp.resolve("repo");
         Path server = repo.resolve("server");

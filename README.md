@@ -17,12 +17,14 @@ java --enable-native-access=ALL-UNNAMED -jar server/target/planloom-0.1.0.jar
 
 在浏览器打开 `http://127.0.0.1:18080`，首页显示当前业务日期的日计划。默认数据库为 `~/Planloom/planloom.db`。在运行服务的终端按 `Ctrl+C` 停止服务。更新时先停服并备份数据库，再用 Git 更新源码，重新执行构建和启动命令。
 
-需要 macOS 系统通知时，安装 Xcode 命令行工具，在仓库根目录执行下面的命令，并允许「Planloom」发送通知。从仓库根目录启动服务时，服务会自动调用构建好的助手。
+需要计时到点提醒时，安装 Xcode 命令行工具，在仓库根目录构建并注册通知助手，然后打开它并允许「Planloom」发送通知。
 
 ```sh
 ./local/notification/build.sh
 open "local/notification/build/Planloom Notifications.app"
 ```
+
+可运行 `./local/notification/verify.sh` 发送一条验证通知，并从 macOS 通知中心读回。权限为 `0` 表示尚未决定，请打开上面的应用完成授权。权限为 `1` 时，请在「系统设置 → 通知 → Planloom」打开「允许通知」。权限为 `2` 表示已允许。在通知设置中启用桌面和通知中心展示，分别用于显示横幅和保留通知记录。
 
 ## 接入 MCP
 

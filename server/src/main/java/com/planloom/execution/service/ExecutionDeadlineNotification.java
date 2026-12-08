@@ -8,6 +8,7 @@ import com.planloom.execution.mapper.UnplannedActivityMapper;
 import com.planloom.execution.model.entity.ExecutionSegment;
 import com.planloom.execution.model.entity.UnplannedActivity;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
@@ -31,9 +32,8 @@ import org.sqlite.SQLiteErrorCode;
 @Component
 @Slf4j
 public class ExecutionDeadlineNotification {
-    private static final long MAX_LATENESS_MILLIS = 1_500;
+    private static final long MAX_LATENESS_MILLIS = 2_000;
     private static final long CONTENTION_RETRY_MILLIS = 100;
-    private static final long CONTENTION_WINDOW_MILLIS = 5_000;
     private static final long DELIVERY_TIMEOUT_SECONDS = 2;
     private static final Path DEFAULT_HELPER_RELATIVE = Path.of("local", "notification", "build",
         "Planloom Notifications.app", "Contents", "MacOS", "planloom-notification");
@@ -94,6 +94,9 @@ public class ExecutionDeadlineNotification {
         if (running != null) {
             scheduleDeadline(running.getId(), running.getTimerDeadlineAt());
         }
+        if (Files.isExecutable(helper)) {
+            checkAuthorization();
+        }
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -124,25 +127,13 @@ public class ExecutionDeadlineNotification {
             return;
         }
         if (remaining < -MAX_LATENESS_MILLIS) {
+            log.info("已错过原定结束通知时限，执行时段 {}", id);
             return;
         }
         if (!Files.isExecutable(helper)) {
             log.warn("原定结束通知未发送，通知助手不可执行: {}", helper);
             return;
         }
-        claimAndDeliver(id, deadline, scheduler.getClock().instant().plusMillis(CONTENTION_WINDOW_MILLIS));
-    }
-
-    private void claimAndDeliver(long id, long deadline, Instant retryUntil) {
-        long untilDeadline = deadline - clock.millis();
-        if (untilDeadline > 0) {
-            rescheduleDeadline(id, deadline, untilDeadline);
-            return;
-        }
-        if (!scheduler.getClock().instant().isBefore(retryUntil)) {
-            return;
-        }
-
         Notice claimed;
         try {
             claimed = SpringUtil.getBean(ExecutionDeadlineNotification.class).claim(id, deadline);
@@ -151,9 +142,11 @@ public class ExecutionDeadlineNotification {
                 log.warn("无法领取原定结束通知机会", failure);
                 return;
             }
-            Instant retryAt = scheduler.getClock().instant().plusMillis(CONTENTION_RETRY_MILLIS);
-            if (retryAt.isBefore(retryUntil)) {
-                schedule(() -> claimAndDeliver(id, deadline, retryUntil), retryAt);
+            if (clock.millis() + CONTENTION_RETRY_MILLIS <= deadline + MAX_LATENESS_MILLIS) {
+                Instant retryAt = scheduler.getClock().instant().plusMillis(CONTENTION_RETRY_MILLIS);
+                schedule(() -> atDeadline(id, deadline), retryAt);
+            } else {
+                log.info("数据库争用，已错过原定结束通知重试时限，执行时段 {}", id);
             }
             return;
         }
@@ -164,6 +157,10 @@ public class ExecutionDeadlineNotification {
 
     @Transactional(rollbackFor = RuntimeException.class)
     public Notice claim(long id, long deadline) {
+        if (clock.millis() - deadline > MAX_LATENESS_MILLIS) {
+            log.info("领取时已错过原定结束通知时限，执行时段 {}", id);
+            return null;
+        }
         ExecutionSegment segment = segments.selectById(id);
         if (segment == null || !Objects.equals(segment.getTimerDeadlineAt(), deadline)) {
             return null;
@@ -207,15 +204,57 @@ public class ExecutionDeadlineNotification {
         return false;
     }
 
+    private void checkAuthorization() {
+        Process process = null;
+        try {
+            process = new ProcessBuilder(helper.toString(), "status")
+                .redirectError(ProcessBuilder.Redirect.INHERIT)
+                .start();
+            if (!process.waitFor(DELIVERY_TIMEOUT_SECONDS, TimeUnit.SECONDS) || process.exitValue() != 0) {
+                log.warn("无法读取 macOS 原定结束通知权限");
+                return;
+            }
+            String status = new String(process.getInputStream().readNBytes(16), StandardCharsets.UTF_8).strip();
+            switch (status) {
+                case "0" -> log.warn("macOS 原定结束通知未授权，请打开 Planloom 通知助手以请求权限");
+                case "1" -> log.warn("macOS 原定结束通知权限被拒绝，请在系统设置中允许 Planloom 通知");
+                case "2" -> { }
+                default -> log.warn("无法识别 macOS 原定结束通知助手返回的权限状态");
+            }
+        } catch (IOException error) {
+            log.warn("无法读取 macOS 原定结束通知权限", error);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } finally {
+            if (process != null && process.isAlive()) {
+                process.destroyForcibly();
+            }
+        }
+    }
+
     private void deliver(Notice notice) {
+        if (clock.millis() - notice.endAt() > MAX_LATENESS_MILLIS) {
+            log.info("已错过原定结束通知投递时限: {}", notice.key());
+            return;
+        }
         Process process = null;
         try {
             process = new ProcessBuilder(helper.toString(), "deliver", notice.key(), Long.toString(notice.endAt()),
                 notice.title()).redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .redirectError(ProcessBuilder.Redirect.INHERIT)
                 .start();
-            if (!process.waitFor(DELIVERY_TIMEOUT_SECONDS, TimeUnit.SECONDS) || process.exitValue() != 0) {
-                log.warn("macOS 原定结束通知未完成");
+            if (!process.waitFor(DELIVERY_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                log.warn("macOS 原定结束通知助手响应超时: {}", notice.key());
+                return;
+            }
+            int result = process.exitValue();
+            switch (result) {
+                case 0 -> log.info("原定结束通知已提交给 macOS: {}", notice.key());
+                case 10 -> log.warn("macOS 原定结束通知未授权，请打开 Planloom 通知助手以请求权限: {}", notice.key());
+                case 11 -> log.warn("macOS 原定结束通知权限被拒绝，请在系统设置中允许 Planloom 通知: {}", notice.key());
+                case 12 -> log.info("macOS 原定结束通知已跳过，超过投递时限或截止时处于睡眠: {}", notice.key());
+                case 13 -> log.warn("macOS 原定结束通知权限状态不支持投递: {}", notice.key());
+                default -> log.warn("macOS 原定结束通知助手执行失败，退出码 {}: {}", result, notice.key());
             }
         } catch (IOException error) {
             log.warn("无法执行 macOS 原定结束通知", error);

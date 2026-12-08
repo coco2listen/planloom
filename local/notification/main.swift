@@ -28,10 +28,15 @@ Task {
             let granted = try await center.requestAuthorization(options: [.alert, .sound])
             print(granted ? "authorized" : "denied")
         case _ where arguments.count == 4 && arguments[0] == "deliver":
-            guard let millis = Double(arguments[2]), eligibleNow(millis / 1000)
-            else { exit(0) }
-            guard await center.notificationSettings().authorizationStatus == .authorized else { exit(0) }
-            guard eligibleNow(millis / 1000) else { exit(0) }
+            guard let millis = Double(arguments[2]), millis.isFinite else { exit(64) }
+            guard eligibleNow(millis / 1000) else { exit(12) }
+            switch await center.notificationSettings().authorizationStatus {
+            case .authorized: break
+            case .notDetermined: exit(10)
+            case .denied: exit(11)
+            default: exit(13)
+            }
+            guard eligibleNow(millis / 1000) else { exit(12) }
             let content = UNMutableNotificationContent()
             content.title = arguments[3]
             content.body = "原定时段已结束，计时仍在继续。"

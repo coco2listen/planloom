@@ -4,6 +4,8 @@ import com.planloom.IsolatedWorkspace;
 import com.planloom.config.FileClockTestConfig;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.Statement;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -16,8 +18,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -31,6 +36,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.context.request.RequestContextHolder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -46,6 +52,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
+@ExtendWith(OutputCaptureExtension.class)
 @SpringBootTest
 @Import(FileClockTestConfig.class)
 @AutoConfigureMockMvc
@@ -81,7 +88,14 @@ class ExecutionV30Test {
         Files.createFile(home.resolve("notification.log"));
         Path helper = Files.writeString(home.resolve("notify"), """
             #!/bin/sh
+            if [ "$1" = status ]; then
+                echo 2
+                exit 0
+            fi
             printf '%s\\n' "$*" >> "${0%/*}/notification.log"
+            if [ -f "${0%/*}/deny-notifications" ]; then
+                exit 11
+            fi
             """);
         assertThat(helper.toFile().setExecutable(true)).isTrue();
         properties.add("planloom.notification.executable", helper::toString);
@@ -169,6 +183,49 @@ class ExecutionV30Test {
         assertDeliveredNotices("deliver plan-130 " + DEADLINE.toEpochMilli() + " 任务");
         assertThat(db.queryForObject("SELECT ended_at FROM execution_segment WHERE id=?", Long.class, segment))
             .isNull();
+    }
+
+    @Test
+    void contentionRetryAfterDeliveryWindowLeavesNoticeUnclaimed() throws Exception {
+        db.update("UPDATE plan_item SET end_at=? WHERE id=130", DEADLINE.toEpochMilli());
+        send(post(ITEM + "/timer"), ZERO, 201);
+        Runnable callback = captureDeadlineCallback();
+        RequestContextHolder.resetRequestAttributes();
+        when(scheduler.getClock()).thenReturn(Clock.fixed(DEADLINE, ZoneOffset.UTC));
+        clock(DEADLINE_TIME);
+
+        try (Connection connection = db.getDataSource().getConnection();
+             Statement statement = connection.createStatement()) {
+            statement.execute("BEGIN IMMEDIATE");
+            try {
+                callback.run();
+            } finally {
+                statement.execute("ROLLBACK");
+            }
+        }
+
+        ArgumentCaptor<Runnable> retry = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler).schedule(retry.capture(), eq(DEADLINE.plusMillis(100)));
+        Files.writeString(home.resolve("test-clock.json"), """
+            {"mode":"FIXED","instant":"%s"}
+            """.formatted(DEADLINE.plusMillis(2_001)));
+        when(scheduler.getClock()).thenReturn(Clock.fixed(DEADLINE.plusMillis(2_001), ZoneOffset.UTC));
+        retry.getValue().run();
+
+        assertThat(db.queryForObject("SELECT notice_used FROM plan_item WHERE id=130", Integer.class)).isZero();
+        assertDeliveredNotices();
+    }
+
+    @Test
+    void rejectedDeliveryLogsPermissionFailureAndKeepsTimerRunning(CapturedOutput output) throws Exception {
+        db.update("UPDATE plan_item SET end_at=? WHERE id=130", DEADLINE.toEpochMilli());
+        Files.createFile(home.resolve("deny-notifications"));
+        String segment = send(post(ITEM + "/timer"), ZERO, 201).at("/data/segmentId").asString();
+        triggerDeadlineTwice(captureDeadlineCallback());
+
+        assertDeliveredNotices("deliver plan-130 " + DEADLINE.toEpochMilli() + " 任务");
+        assertThat(output.getOut()).contains("macOS 原定结束通知权限被拒绝，请在系统设置中允许 Planloom 通知: plan-130");
+        assertThat(db.queryForObject("SELECT ended_at FROM execution_segment WHERE id=?", Long.class, segment)).isNull();
     }
 
     private Runnable captureDeadlineCallback() {
