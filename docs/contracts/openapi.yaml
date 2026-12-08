@@ -486,7 +486,6 @@ paths:
       tags:
       - dayplan
       summary: 新增、移动或移除一项正式计划项
-      description: 新排入普通任务时校验依赖锁定，已有计划项调整时段时仍可正常操作。
       operationId: applyPlanItemChange
       x-mcp-tool: apply_plan_item_change
       parameters:
@@ -528,7 +527,7 @@ paths:
           $ref: '#/components/responses/Problem503'
         default:
           $ref: '#/components/responses/BusinessProblem'
-      description: 仅提交 ADD、MOVE、REMOVE 中的一种变化。服务校验计划项时间及引用，已经开始执行的计划项保留原定起止时间。
+      description: 仅提交 ADD、MOVE、REMOVE 中的一种变化。服务校验计划项时间及引用，新排入普通任务时校验依赖锁定。已有计划项回锁后仍可调整时段，已经开始执行的计划项保留原定起止时间。
   /api/days/{businessDate}/plan-items:
     post:
       tags:
