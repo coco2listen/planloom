@@ -15,7 +15,7 @@ export const taskSorts = {
 export const notSchedulableReasons = {
   TASK_PAUSED: '任务已暂停', TASK_CANCELLED: '任务已取消', TASK_COMPLETED: '任务已完成',
   ANCESTOR_PAUSED_OR_CANCELLED: '上级任务已暂停或已取消', NO_ACTIVE_ATTRIBUTION_PATH: '没有完整有效的目标归属路径',
-  DEPENDENCY_UNMET: '前置任务尚未完成', PHASE_PRECEDENCE_UNMET: '前置阶段尚未完成', REVIEW_NOT_SCHEDULABLE: '复习不可排程',
+  DEPENDENCY_UNMET: '前置任务尚未完成', PHASE_PRECEDENCE_UNMET: '前置阶段尚未完成', GOAL_PRECEDENCE_UNMET: '前置目标尚未完成', REVIEW_NOT_SCHEDULABLE: '复习不可排程',
 } as const;
 export const taskTransitionLabels = { PAUSE: '暂停任务', RESUME: '恢复任务', CANCEL: '取消任务', RESTORE: '恢复任务' } as const;
 
@@ -45,7 +45,7 @@ export interface TaskListItem {
   started: boolean; attributions: Attribution[]; scope?: TaskPlanningScope; activityTag: ActivityTagRefVO | null;
   dueDate: string | null; dueHint?: DueHint; ownActualSeconds: number | null; liveActualSeconds?: number;
   timerPaused?: boolean; estimatedMinutes: number | null; notSchedulableReasons: (keyof typeof notSchedulableReasons)[];
-  unmetPredecessors?: TaskUnmetPredecessor[]; unmetPredecessorPhases: UnmetPredecessorPhase[]; lastExecutedAt: string | null; updatedAt: string;
+  unmetPredecessors?: TaskUnmetPredecessor[]; unmetPredecessorPhases: UnmetPredecessorPhase[]; unmetPredecessorGoals: UnmetPredecessorGoal[]; lastExecutedAt: string | null; updatedAt: string;
 }
 export interface TaskList { items: TaskListItem[]; total: number }
 
@@ -74,12 +74,13 @@ export interface TaskExecutionDay { businessDate: string; ownActualSeconds: numb
 export type TaskPredecessor = Relation & { satisfied: boolean; cancelled: boolean; unmetReason?: { text: string; recordedAt: string } };
 export interface TaskExecutionHistoryPage { items: TaskExecutionDay[]; total: number; nextCursor: string | null }
 
-export type DependencyLock = { tasks: TaskPredecessor[]; phases: UnmetPredecessorPhase[] };
+export type UnmetPredecessorGoal = { type: 'GOAL'; id: string; name: string; deleted: boolean };
+export type DependencyLock = { tasks: TaskPredecessor[]; phases: UnmetPredecessorPhase[]; goals: UnmetPredecessorGoal[] };
 
 export interface TaskDetail {
   task: TaskView; started: { started: boolean; firstExecutedDate: string | null };
   subtasks: (Relation & { ownActualSeconds: number | null })[]; subtaskCounts: { done: number; total: number };
-  predecessors: TaskPredecessor[]; successors: Relation[]; unmetPredecessorPhases: UnmetPredecessorPhase[];
+  predecessors: TaskPredecessor[]; successors: Relation[]; unmetPredecessorPhases: UnmetPredecessorPhase[]; unmetPredecessorGoals: UnmetPredecessorGoal[];
   attributions: (Attribution & { goalStatus: GoalStatus; phaseStatus: keyof typeof phaseStatuses | null; pathValid: boolean })[];
   schedulability: { result: 'SCHEDULABLE' | 'REVIEW_SCHEDULABLE' | 'NOT_PARTICIPATING' | 'NOT_SCHEDULABLE'; reasons: (keyof typeof notSchedulableReasons)[] };
   investment: { ownActualSeconds: number | null; includingSubtasksSeconds: number | null; estimatedMinutes: number | null };

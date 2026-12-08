@@ -6,14 +6,14 @@ import { distinctGoalLabels } from '../../goal/types/goal';
 import { useDueReviewRounds } from '../../repetition/api/repetition';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
 import { useListTasks, type useTaskDetail } from '../../task/api/tasks';
-import { phasePrecedenceMessage, taskDependencyMessage } from '../../task/components/TaskDependencyLock';
+import { goalPrecedenceMessage, phasePrecedenceMessage, taskDependencyMessage } from '../../task/components/TaskDependencyLock';
 import { taskStatuses, type TaskListItem } from '../../task/types/task';
 import type { FreeSlotVO } from '../types/dayplan';
 import { ActiveTaskPicker, type ActiveTaskGoal } from './ActiveTaskPicker';
 import { errorMessage, RangeFields, TagField, type DayFields } from './DayDialog';
 
 function taskLockMessage(task?: TaskListItem) {
-  return [phasePrecedenceMessage(task?.unmetPredecessorPhases),
+  return [goalPrecedenceMessage(task?.unmetPredecessorGoals), phasePrecedenceMessage(task?.unmetPredecessorPhases),
     taskDependencyMessage(task?.unmetPredecessors ?? [])].filter(Boolean).join(' · ');
 }
 
@@ -35,10 +35,13 @@ function useActiveTaskGoals(tasks: readonly TaskListItem[]) {
   const details = useQueries({ queries: Array.from(goalIds, goalDetailQuery) });
   const goals: ActiveTaskGoal[] = [];
   for (const { data } of details) {
-    if (!data || data.goal.status !== 'ACTIVE' || data.goal.archivedAt != null) continue;
+    if (!data || data.goal.archivedAt != null) continue;
+    const goalLock = goalPrecedenceMessage(data.goal.unmetPredecessorGoals) ?? undefined;
+    if (data.goal.status !== 'ACTIVE' && !(data.goal.status === 'PAUSED' && goalLock)) continue;
     const phases = data.phases.flatMap(phase => {
       const members = phaseTasks.get(phase.phaseId);
-      const lockMessage = phasePrecedenceMessage(phase.unmetPredecessorPhases) ?? undefined;
+      const lockMessage = [goalPrecedenceMessage(phase.unmetPredecessorGoals),
+        phasePrecedenceMessage(phase.unmetPredecessorPhases)].filter(Boolean).join(' · ') || undefined;
       if ((phase.status !== 'NOT_STARTED' && phase.status !== 'IN_PROGRESS') || (!members?.length && !lockMessage)) return [];
       return [{
         id: phase.phaseId,
@@ -47,7 +50,7 @@ function useActiveTaskGoals(tasks: readonly TaskListItem[]) {
         tasks: (members ?? []).map(task => ({ id: task.taskId, name: task.name, lockMessage: taskLockMessage(task) })),
       }];
     });
-    if (phases.length) goals.push({ id: data.goal.goalId, name: data.goal.name, phases });
+    if (phases.length) goals.push({ id: data.goal.goalId, name: data.goal.name, lockMessage: goalLock, phases });
   }
   const labels = distinctGoalLabels(new Map(goals.map(goal => [goal.id, goal.name])));
   return {
@@ -130,7 +133,7 @@ export function PlanItemFields({ date, allowEmpty, activeTasksOnly, freeSlot, ta
         {activeTaskMode && <Controller name="taskId" control={control} defaultValue=""
           rules={{
             validate: (id, values) => values.kind !== 'TASK'
-              || active.goals.some(goal => goal.phases.some(phase => !phase.lockMessage
+              || active.goals.some(goal => !goal.lockMessage && goal.phases.some(phase => !phase.lockMessage
                 && phase.tasks.some(task => task.id === id && !task.lockMessage)))
               || '请选择可用任务',
           }}

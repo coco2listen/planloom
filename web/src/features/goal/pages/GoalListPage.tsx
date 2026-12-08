@@ -11,7 +11,7 @@ import { Skeleton } from '../../../components/ui/skeleton';
 import { useListGoals } from '../api/goals';
 import { GoalListFilters, clearGoalFilters } from '../components/GoalListFilters';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
-import { phasePrecedenceMessage, taskDependencyMessage } from '../../task/components/TaskDependencyLock';
+import { goalPrecedenceMessage, phasePrecedenceMessage, taskDependencyMessage } from '../../task/components/TaskDependencyLock';
 import { defaultGoalSort, goalStatuses, type GoalListItem, type GoalSearch } from '../types/goal';
 import { investment } from './goal-display';
 import { readGoalListView, rememberGoalListView, sameGoalSearch, type GoalListView } from './goal-list-state';
@@ -145,6 +145,7 @@ function GoalBentoCard({ item, selected, onNavigate, onFocus }: { item: GoalList
   const hasTasks = item.tasks.total > 0, { total, done } = hasTasks ? item.tasks : item.phases, progressLabel = hasTasks ? '任务' : '阶段';
   const pct = total > 0 ? Math.round((done / total) * 100) : 0, isComplete = total > 0 && done >= total;
   const blockers = item.dependencyBlockers ?? [], hasInv = item.totalInvestmentSeconds != null && item.totalInvestmentSeconds > 0;
+  const goalLock = goalPrecedenceMessage(item.unmetPredecessorGoals);
   const overdue = item.deadlineHint?.kind === 'OVERDUE', today = item.deadlineHint?.kind === 'DUE_TODAY';
   const deadlineText = overdue ? `逾期 ${item.deadlineHint!.days} 天` : today ? '今天截止' : item.deadlineDate || '无截止';
   const deadlineCls = overdue ? 'rounded-full bg-[#fdecec] px-2 py-0.5 font-semibold text-[#a62b22]'
@@ -160,13 +161,16 @@ function GoalBentoCard({ item, selected, onNavigate, onFocus }: { item: GoalList
             aria-label={`优先级：${priorityShort[item.priority]}`}>{priorityShort[item.priority]}</span>
           {item.recentFocus && <span className="sr-only">近期重点</span>}
           {item.archived && <span className="sr-only">已归档</span>}
-          {blockers.length > 0 && (
+          {goalLock && <span className="inline-flex h-[22px] items-center gap-1 rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground">
+            <Lock size={11} aria-hidden="true" />依赖锁定
+          </span>}
+          {!goalLock && blockers.length > 0 && (
             <Popover>
               <PopoverTrigger type="button" className="relative z-[1] inline-flex h-[22px] flex-none cursor-pointer items-center gap-[3px] rounded-full bg-[#fef6e4] px-[7px] text-[11px] font-medium whitespace-nowrap text-[#8c5a00]" aria-label="查看依赖锁定原因">
                 <Lock size={11} aria-hidden="true" /><span>{blockers.length} 项受阻</span>
               </PopoverTrigger>
               <PopoverContent className="ui-theme" aria-label="查看依赖锁定原因" sideOffset={6}>
-                <ul className="grid gap-1 break-words">{blockers.map(b => <li key={b.task.id}>{b.task.name} · {[phasePrecedenceMessage(b.unmetPredecessorPhases), taskDependencyMessage(b.unmetPredecessors)].filter(Boolean).join(' · ')}</li>)}</ul>
+                <ul className="grid gap-1 break-words">{blockers.map(b => <li key={b.task.id}>{b.task.name} · {[goalPrecedenceMessage(b.unmetPredecessorGoals), phasePrecedenceMessage(b.unmetPredecessorPhases), taskDependencyMessage(b.unmetPredecessors)].filter(Boolean).join(' · ')}</li>)}</ul>
               </PopoverContent>
             </Popover>
           )}
@@ -178,6 +182,7 @@ function GoalBentoCard({ item, selected, onNavigate, onFocus }: { item: GoalList
       <h2 className="m-0 min-w-0 flex-1 line-clamp-3 break-anywhere text-[15.5px] font-semibold leading-[1.45] text-[#1f2124]">
         <Link id={`goal-${item.goalId}`} className="text-inherit no-underline after:absolute after:inset-0 after:rounded-[14px] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-[#6f5a8c] focus-visible:after:outline-offset-2" to="/goals/$goalId" params={{ goalId: item.goalId }} onClick={onNavigate}>{item.name}</Link>
       </h2>
+      {goalLock && <p className="text-xs text-muted-foreground wrap-anywhere">{goalLock}</p>}
       <div className="grid gap-2 pt-1">
         <div className="h-[5px] w-full overflow-hidden rounded-full bg-[#efede8]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
           aria-label={total === 0 ? '暂无任务或阶段' : `${progressLabel}完成 ${done} / ${total}，进度 ${pct}%`}>

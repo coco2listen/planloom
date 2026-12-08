@@ -37,7 +37,10 @@ public interface GoalResponseVO {
         LocalDate deadlineDate, String resourceLimits, Priority priority, GoalNature nature, boolean recentFocus,
         String progressNote,
         @JsonInclude(JsonInclude.Include.NON_NULL) DueHintVO deadlineHint,
-        List<Action> allowedActions, List<BlockedActionVO> blockedActions) {
+        List<Action> allowedActions, List<BlockedActionVO> blockedActions,
+        List<String> predecessorGoalIds, List<String> successorGoalIds, List<PreviewRefVO> predecessorGoals,
+        List<PreviewRefVO> successorGoals, List<PreviewRefVO> unmetPredecessorGoals,
+        boolean dependencyLocked, List<GoalTaskDependencyVO> dependencyBlockers) {
         public enum Action {
             UPDATE,
             PAUSE,
@@ -65,7 +68,8 @@ public interface GoalResponseVO {
         @JsonInclude(JsonInclude.Include.NON_NULL) DueHintVO deadlineHint, GoalProgressVO.ProgressRatioVO phases,
         GoalProgressVO.ProgressRatioVO tasks, Long totalInvestmentSeconds, Long monthInvestmentSeconds,
         Instant createdAt,
-        Instant updatedAt,
+        Instant updatedAt, List<String> predecessorGoalIds, List<String> successorGoalIds,
+        List<PreviewRefVO> unmetPredecessorGoals, boolean dependencyLocked,
         @JsonInclude(JsonInclude.Include.NON_NULL) List<@NotNull @Valid GoalTaskDependencyVO> dependencyBlockers) {
     }
 
@@ -84,7 +88,8 @@ public interface GoalResponseVO {
 
     public record GoalTaskDependencyVO(@NotNull @Valid PreviewRefVO task,
         @NotNull List<@NotNull @Valid TaskUnmetPredecessorVO> unmetPredecessors,
-        @NotNull List<@NotNull @Valid PreviewRefVO> unmetPredecessorPhases) {
+        @NotNull List<@NotNull @Valid PreviewRefVO> unmetPredecessorPhases,
+        @NotNull List<@NotNull @Valid PreviewRefVO> unmetPredecessorGoals) {
     }
 
     public record GoalUpdateResultVO(GoalHeaderVO goal, GoalImpactVO impact) {
@@ -107,7 +112,8 @@ public interface GoalResponseVO {
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record PhaseVO(String phaseId, String name, String description, Phase.Status status,
         LocalDate expectedDate, int displayOrder, List<String> predecessorPhaseIds,
-        List<String> successorPhaseIds, List<PreviewRefVO> unmetPredecessorPhases, GoalProgressVO.ProgressRatioVO tasks,
+        List<String> successorPhaseIds, List<PreviewRefVO> unmetPredecessorPhases,
+        List<PreviewRefVO> unmetPredecessorGoals, GoalProgressVO.ProgressRatioVO tasks,
         List<Action> allowedActions,
         List<BlockedActionVO> blockedActions) {
         public enum Action {

@@ -1,6 +1,7 @@
 package com.planloom.dayplan;
 
 import com.planloom.IsolatedWorkspace;
+import com.planloom.common.exception.RefTargetType;
 import com.planloom.config.FileClockTestConfig;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,7 +15,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -254,24 +255,21 @@ class DayPlanV30Test {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void newWorkConflictsButExistingPlansCanMoveAndStartAfterRelock(boolean phaseLock) throws Exception {
-        JsonNode goal = route();
-        String first = goal.at("/phases/0/phaseId").asString();
-        String next = goal.at("/phases/1/phaseId").asString();
-        String predecessor = createTask("前置任务", first, false);
-        String downstream = createTask("下游任务", next, false);
-        if (!phaseLock) {
-            send(patch("/api/phases/" + next), "{\"predecessorPhaseIds\":[]}", 200);
+    @CsvSource({"PHASE, /phases/0/id, /phase/id", "TASK, /tasks/0/task/id, /taskId", "GOAL, /goals/0/id, /goal/id"})
+    void newWorkConflictsButExistingPlansCanMoveAndStartAfterRelock(RefTargetType kind, String lockPath,
+        String conflictPath)
+        throws Exception {
+        Route routes = route(kind);
+        String predecessor = createTask("前置任务", routes.firstPhase(), false);
+        String downstream = createTask("下游任务", routes.nextPhase(), false);
+        if (kind == RefTargetType.TASK) {
             send(patch("/api/tasks/" + downstream), """
                 {"dependencies":[{"dependsOnTaskId":"%s","unmetReason":"等待交付"}]}
                 """.formatted(predecessor), 200);
         }
         String path = day(TODAY);
         String input = task("TASK", downstream, "");
-        String lockPath = phaseLock ? "/phases/0/id" : "/tasks/0/task/id";
-        String blocker = phaseLock ? first : predecessor;
-        String conflictPath = phaseLock ? "/phase/id" : "/taskId";
+        String blocker = routes.blocker() == null ? predecessor : routes.blocker();
 
         JsonNode initialConflict = send(post(path + "/plan"), "{\"items\":[" + input + "]}", 422);
         assertThat(initialConflict.path("code").asString()).isEqualTo("SCHEDULING_CONFLICTS");
@@ -308,24 +306,22 @@ class DayPlanV30Test {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void unplannedTimerRejectsLockedTasksAndRunningReassignmentButAllowsReview(boolean phaseLock) throws Exception {
-        JsonNode goal = route();
-        String upstream = goal.at("/phases/0/phaseId").asString();
-        String phase = goal.at("/phases/1/phaseId").asString();
+    @CsvSource({"PHASE, /phases/0/id", "TASK, /tasks/0/task/id", "GOAL, /goals/0/id"})
+    void unplannedTimerRejectsLockedTasksAndRunningReassignmentButAllowsReview(RefTargetType kind, String lockPath)
+        throws Exception {
+        Route routes = route(kind);
+        String phase = routes.nextPhase();
         String task = createTask("学习任务", phase, true);
         String reassignTo = createTask("候选任务", phase, false);
-        String blocker = upstream;
-        if (!phaseLock) {
-            send(patch("/api/phases/" + phase), "{\"predecessorPhaseIds\":[]}", 200);
-            blocker = createTask("任务前置", upstream, false);
+        String blocker = routes.blocker();
+        if (kind == RefTargetType.TASK) {
+            blocker = createTask("任务前置", routes.firstPhase(), false);
             String dependencies = """
                 {"dependencies":[{"dependsOnTaskId":"%s","unmetReason":"等待交付"}]}
                 """.formatted(blocker);
             send(patch("/api/tasks/" + task), dependencies, 200);
             send(patch("/api/tasks/" + reassignTo), dependencies, 200);
         }
-        String lockPath = phaseLock ? "/phases/0/id" : "/tasks/0/task/id";
         String day = day(TODAY);
         String activityApi = day + "/unplanned-activities";
         JsonNode locked = send(post(activityApi), activity("\"taskId\":\"" + task + "\","), 201);
@@ -359,13 +355,28 @@ class DayPlanV30Test {
             .map(row -> row.at("/review/reviewSequenceId").asString()).toList()).containsExactly(sequence);
     }
 
-    private JsonNode route() throws Exception {
-        return send(post("/api/goals"), """
+    private Route route(RefTargetType kind) throws Exception {
+        if (kind == RefTargetType.GOAL) {
+            JsonNode first = send(post("/api/goals"), """
+                {"name":"前置目标","phases":[{"clientRef":"first","name":"前置阶段"}]}
+                """, 201).path("goal");
+            String goalId = first.at("/goal/goalId").asString();
+            JsonNode next = send(post("/api/goals"), """
+                {"name":"下游目标","predecessorGoalIds":["%s"],"phases":[{"clientRef":"next","name":"下游阶段"}]}
+                """.formatted(goalId), 201).path("goal");
+            return new Route(first.at("/phases/0/phaseId").asString(), next.at("/phases/0/phaseId").asString(), goalId);
+        }
+        JsonNode goal = send(post("/api/goals"), """
             {"name":"路线顺序","phases":[
               {"clientRef":"first","name":"前置阶段"},
-              {"clientRef":"next","name":"下游阶段","predecessorRefs":["first"]}
+              {"clientRef":"next","name":"下游阶段","predecessorRefs":%s}
             ]}
-            """, 201).path("goal");
+            """.formatted(kind == RefTargetType.PHASE ? "[\"first\"]" : "[]"), 201).path("goal");
+        String first = goal.at("/phases/0/phaseId").asString();
+        return new Route(first, goal.at("/phases/1/phaseId").asString(), kind == RefTargetType.PHASE ? first : null);
+    }
+
+    private record Route(String firstPhase, String nextPhase, String blocker) {
     }
 
     private String createTask(String name, String phase, boolean needsReview) throws Exception {

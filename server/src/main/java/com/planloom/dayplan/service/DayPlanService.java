@@ -647,11 +647,13 @@ public class DayPlanService {
 
     private static List<SchedulingConflictVO> dependencyConflicts(PlanItem item, DependencyLockVO lock) {
         List<SchedulingConflictVO> conflicts = new ArrayList<>();
+        lock.goals().forEach(goal -> conflicts.add(dependencyConflict(item,
+            new DependencyConflictDetailVO(null, null, null, null, goal))));
         lock.phases().forEach(phase -> conflicts.add(dependencyConflict(item,
-            new DependencyConflictDetailVO(null, null, null, phase))));
+            new DependencyConflictDetailVO(null, null, null, phase, null))));
         lock.tasks().forEach(predecessor -> conflicts.add(dependencyConflict(item,
             new DependencyConflictDetailVO(predecessor.task().id(), predecessor.task().name(),
-                predecessor.cancelled(), null))));
+                predecessor.cancelled(), null, null))));
         return conflicts;
     }
 

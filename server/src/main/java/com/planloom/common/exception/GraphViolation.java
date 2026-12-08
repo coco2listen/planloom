@@ -7,6 +7,7 @@ public record GraphViolation(Relation relation, Kind kind, List<String> path) {
         TASK_DEPENDENCY,
         TASK_PARENT,
         PHASE_PRECEDENCE,
+        GOAL_PRECEDENCE,
         DECISION_DEPENDENCY
     }
 

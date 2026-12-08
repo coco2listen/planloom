@@ -173,3 +173,69 @@ test("stdio 固定发送请求标记，写入断线时返回错误且不读回�
     server.close();
   }
 });
+
+test("MCP 转发目标前置关系的整组替换和清除，保留三层结构化锁因", async () => {
+  const unmetGoal = { type: "GOAL", id: "1", name: "上游目标", deleted: false };
+  const goal = {
+    goalId: "2", predecessorGoalIds: ["1"], successorGoalIds: ["3"], unmetPredecessorGoals: [unmetGoal],
+    dependencyLocked: true,
+  };
+  const detail = { goal, phases: [{ phaseId: "20", unmetPredecessorGoals: [unmetGoal] }] };
+  const taskList = { items: [{ taskId: "21", notSchedulableReasons: ["GOAL_PRECEDENCE_UNMET"],
+    unmetPredecessorGoals: [unmetGoal] }], total: 1 };
+  const requests: { method: string | undefined; path: string | undefined; body: unknown }[] = [];
+  const server = createServer(async (request, response) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const body = chunks.length > 0 ? JSON.parse(Buffer.concat(chunks).toString()) : undefined;
+    requests.push({ method: request.method, path: request.url, body });
+    const data = request.method === "POST" ? { goal: detail, idMappings: [] }
+      : request.method === "PATCH" ? { goal: { ...goal, predecessorGoalIds: body.predecessorGoalIds } }
+        : request.url === "/api/goals/2" ? detail
+          : request.url === "/api/goals?includeDependencyBlockers=true" ? { items: [goal], total: 1 }
+            : taskList;
+    response.writeHead(request.method === "POST" ? 201 : 200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({ code: "SUCCESS", message: "", data }));
+  });
+  const client = new Client({ name: "planloom-expect-test", version: "1.0.0" });
+  try {
+    const listening = once(server, "listening");
+    server.listen(0, "127.0.0.1");
+    await listening;
+    const { port } = server.address() as AddressInfo;
+    await client.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: [fileURLToPath(new URL("../dist/planloom-mcp.js", import.meta.url))],
+      env: { SERVER_PORT: String(port) },
+    }));
+
+    for (const predecessorGoalIds of [["1", "1"], [1], null]) {
+      const rejected = await client.callTool({
+        name: "update_goal", arguments: { goalId: "2", predecessorGoalIds },
+      });
+      expect(rejected.isError).toBe(true);
+    }
+    expect(requests).toHaveLength(0);
+
+    const created = await client.callTool({
+      name: "create_goal", arguments: { name: "下游目标", predecessorGoalIds: ["1"] },
+    });
+    expect(created.structuredContent).toEqual({ goal: detail, idMappings: [] });
+    const read = await client.callTool({ name: "get_goal_detail", arguments: { goalId: "2" } });
+    expect(read.structuredContent).toEqual(detail);
+    const list = await client.callTool({ name: "list_goals", arguments: { includeDependencyBlockers: true } });
+    expect(list.structuredContent).toEqual({ items: [goal], total: 1 });
+    const tasks = await client.callTool({ name: "list_tasks", arguments: { goalIds: ["2"] } });
+    expect(tasks.structuredContent).toEqual(taskList);
+    await client.callTool({ name: "update_goal", arguments: { goalId: "2", predecessorGoalIds: ["4", "5"] } });
+    await client.callTool({ name: "update_goal", arguments: { goalId: "2", predecessorGoalIds: [] } });
+    expect(requests.filter(request => request.method !== "GET")).toEqual([
+      { method: "POST", path: "/api/goals", body: { name: "下游目标", predecessorGoalIds: ["1"] } },
+      { method: "PATCH", path: "/api/goals/2", body: { predecessorGoalIds: ["4", "5"] } },
+      { method: "PATCH", path: "/api/goals/2", body: { predecessorGoalIds: [] } },
+    ]);
+  } finally {
+    await client.close();
+    server.close();
+  }
+});

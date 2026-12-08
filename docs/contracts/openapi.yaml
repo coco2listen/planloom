@@ -1060,6 +1060,8 @@ paths:
           $ref: '#/components/responses/Problem400'
         '403':
           $ref: '#/components/responses/RequestRejected'
+        '409':
+          $ref: '#/components/responses/Problem409'
         '415':
           $ref: '#/components/responses/Problem415'
         '422':
@@ -1121,7 +1123,7 @@ paths:
           type: boolean
       - name: includeDependencyBlockers
         in: query
-        description: 当目标下所有待办任务均被前置阶段或前置任务锁定时，返回各任务的锁因。
+        description: 当目标下所有待办任务均被依赖锁定时，返回各任务的目标、阶段与任务锁因。目标自身的未满足前置目标始终返回。
         schema:
           type: boolean
       - name: sort
@@ -1218,6 +1220,8 @@ paths:
           $ref: '#/components/responses/Problem409'
         '415':
           $ref: '#/components/responses/Problem415'
+        '422':
+          $ref: '#/components/responses/Problem422'
         '500':
           $ref: '#/components/responses/Problem500'
         '503':
@@ -6004,6 +6008,13 @@ components:
     CreateGoalDTO:
       type: object
       properties:
+        predecessorGoalIds:
+          description: 现有前置目标 ID，省略表示无前置目标。
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            pattern: '^[0-9]{1,19}$'
         name:
           type: string
           minLength: 1
@@ -6955,6 +6966,10 @@ components:
       type: object
       description: 当前阻塞的前置对象。已排入的普通任务计划项仅展示此信息。
       properties:
+        goals:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
         tasks:
           type: array
           items:
@@ -6964,11 +6979,14 @@ components:
           items:
             $ref: '#/components/schemas/PreviewRefVO'
       required:
+      - goals
       - tasks
       - phases
     DependencyConflictDetailVO:
       type: object
       properties:
+        goal:
+          $ref: '#/components/schemas/PreviewRefVO'
         taskId:
           type: string
         taskName:
@@ -6977,7 +6995,7 @@ components:
           type: boolean
         phase:
           $ref: '#/components/schemas/PreviewRefVO'
-      description: 强制前置任务或前置阶段的阻塞来源。
+      description: 强制前置任务、前置阶段或前置目标的阻塞来源。
       oneOf:
       - required:
         - taskId
@@ -6985,6 +7003,8 @@ components:
         - predecessorCancelled
       - required:
         - phase
+      - required:
+        - goal
     DisabledReason:
       type: string
       enum:
@@ -7533,6 +7553,37 @@ components:
     GoalHeaderVO:
       type: object
       properties:
+        predecessorGoalIds:
+          type: array
+          items:
+            type: string
+            pattern: '^[0-9]{1,19}$'
+        successorGoalIds:
+          type: array
+          items:
+            type: string
+            pattern: '^[0-9]{1,19}$'
+        unmetPredecessorGoals:
+          description: 尚未完成且未取消的上游祖先目标。
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+        dependencyLocked:
+          type: boolean
+          description: 存在未满足的上游目标，或至少有一项待办任务且全部待办任务受阻。
+        predecessorGoals:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+        successorGoals:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+        dependencyBlockers:
+          description: 目标下每项受依赖锁定的待办任务及其具体锁因。
+          type: array
+          items:
+            $ref: '#/components/schemas/GoalTaskDependencyVO'
         goalId:
           type:
           - string
@@ -7604,6 +7655,13 @@ components:
           items:
             $ref: '#/components/schemas/GoalBlockedActionVO'
       required:
+      - predecessorGoalIds
+      - successorGoalIds
+      - unmetPredecessorGoals
+      - dependencyLocked
+      - predecessorGoals
+      - successorGoals
+      - dependencyBlockers
       - goalId
       - name
       - status
@@ -7644,6 +7702,24 @@ components:
     GoalListItemVO:
       type: object
       properties:
+        predecessorGoalIds:
+          type: array
+          items:
+            type: string
+            pattern: '^[0-9]{1,19}$'
+        successorGoalIds:
+          type: array
+          items:
+            type: string
+            pattern: '^[0-9]{1,19}$'
+        unmetPredecessorGoals:
+          description: 尚未完成且未取消的上游祖先目标。
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+        dependencyLocked:
+          type: boolean
+          description: 存在未满足的上游目标，或至少有一项待办任务且全部待办任务受阻。
         goalId:
           type:
           - string
@@ -7712,6 +7788,10 @@ components:
           items:
             $ref: '#/components/schemas/GoalTaskDependencyVO'
       required:
+      - predecessorGoalIds
+      - successorGoalIds
+      - unmetPredecessorGoals
+      - dependencyLocked
       - goalId
       - name
       - description
@@ -7799,6 +7879,11 @@ components:
     GoalTaskDependencyVO:
       type: object
       properties:
+        unmetPredecessorGoals:
+          description: 尚未完成且未取消的上游祖先目标。
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
         task:
           $ref: '#/components/schemas/PreviewRefVO'
         unmetPredecessors:
@@ -7812,12 +7897,16 @@ components:
             $ref: '#/components/schemas/PreviewRefVO'
       anyOf:
       - properties:
+          unmetPredecessorGoals:
+            minItems: 1
+      - properties:
           unmetPredecessors:
             minItems: 1
       - properties:
           unmetPredecessorPhases:
             minItems: 1
       required:
+      - unmetPredecessorGoals
       - task
       - unmetPredecessors
       - unmetPredecessorPhases
@@ -8215,6 +8304,7 @@ components:
       - NO_ACTIVE_ATTRIBUTION_PATH
       - DEPENDENCY_UNMET
       - PHASE_PRECEDENCE_UNMET
+      - GOAL_PRECEDENCE_UNMET
       - REVIEW_NOT_SCHEDULABLE
     OccupationConflictDetailVO:
       type: object
@@ -8281,6 +8371,11 @@ components:
     PhaseVO:
       type: object
       properties:
+        unmetPredecessorGoals:
+          description: 尚未完成且未取消的上游祖先目标。
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
         phaseId:
           type:
           - string
@@ -8339,6 +8434,7 @@ components:
           items:
             $ref: '#/components/schemas/PhaseBlockedActionVO'
       required:
+      - unmetPredecessorGoals
       - phaseId
       - name
       - description
@@ -8927,6 +9023,7 @@ components:
       - TASK_DEPENDENCY
       - TASK_PARENT
       - PHASE_PRECEDENCE
+      - GOAL_PRECEDENCE
       - DECISION_DEPENDENCY
     RemovePlanItemChangeDTO:
       type: object
@@ -10484,6 +10581,11 @@ components:
     TaskDetailVO:
       type: object
       properties:
+        unmetPredecessorGoals:
+          description: 尚未完成且未取消的上游祖先目标。
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
         task:
           $ref: '#/components/schemas/TaskVO'
         started:
@@ -10529,6 +10631,7 @@ components:
           - string
           - 'null'
       required:
+      - unmetPredecessorGoals
       - unmetPredecessorPhases
       - executionDayCount
       - executionHistoryNextCursor
@@ -10830,6 +10933,11 @@ components:
     TaskListItemVO:
       type: object
       properties:
+        unmetPredecessorGoals:
+          description: 尚未完成且未取消的上游祖先目标。
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
         taskId:
           type: string
         name:
@@ -10900,6 +11008,7 @@ components:
         scope:
           $ref: '#/components/schemas/TaskPlanningScopeVO'
       required:
+      - unmetPredecessorGoals
       - parent
       - archived
       - started
@@ -11614,6 +11723,13 @@ components:
     UpdateGoalDTO:
       type: object
       properties:
+        predecessorGoalIds:
+          description: 整组替换前置目标，省略时保留，空数组时清除。实际变更的连边两端均须未归档。
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            pattern: '^[0-9]{1,19}$'
         name:
           type: string
           minLength: 1

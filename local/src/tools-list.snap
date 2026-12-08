@@ -1601,6 +1601,16 @@
           "description": "Current focus, independent of long-term priority. Multiple goals can be in focus.",
           "type": "boolean"
         },
+        "predecessorGoalIds": {
+          "description": "Existing predecessor goal IDs. Omit for no predecessors.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]{1,19}$",
+            "description": "Object ID as a decimal string."
+          },
+          "uniqueItems": true
+        },
         "phases": {
           "type": "array",
           "items": {
@@ -2555,7 +2565,7 @@
           "type": "boolean"
         },
         "includeDependencyBlockers": {
-          "description": "Include direct dependency blockers when all TODO tasks for a goal are locked.",
+          "description": "Include goal, phase and task blockers for each TODO task when all TODO tasks are locked. Unmet predecessor goals are always included.",
           "type": "boolean"
         },
         "sort": {
@@ -3415,6 +3425,16 @@
         "recentFocus": {
           "description": "Current focus, independent of long-term priority. Multiple goals can be in focus.",
           "type": "boolean"
+        },
+        "predecessorGoalIds": {
+          "description": "Replace the full predecessor list. Omit to preserve it or pass [] to clear it.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]{1,19}$",
+            "description": "Object ID as a decimal string."
+          },
+          "uniqueItems": true
         }
       },
       "required": [

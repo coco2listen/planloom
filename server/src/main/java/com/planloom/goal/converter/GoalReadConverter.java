@@ -18,6 +18,7 @@ import com.planloom.goal.model.vo.GoalResponseVO.GoalProgressVO.ProgressRatioVO;
 import com.planloom.goal.model.vo.GoalResponseVO.GoalProgressVO.StatusCountsVO;
 import com.planloom.goal.model.vo.GoalResponseVO.GoalTaskDependencyVO;
 import com.planloom.goal.model.vo.GoalResponseVO.PhaseVO;
+import com.planloom.goal.service.GoalAttributionService.GoalRow;
 import com.planloom.task.service.TaskExecutionReadService.Investment;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -35,16 +36,17 @@ import org.springframework.stereotype.Component;
 public class GoalReadConverter {
     private final GoalMapper goals;
 
-    public GoalListItemVO item(Goal goal, Goal.Status status, PhaseProgress progress, Investment investment,
-        LocalDate today,
-        List<GoalTaskDependencyVO> dependencyBlockers) {
-        return new GoalListItemVO(Long.toString(goal.id()), goal.name(), goal.description(), status,
+    public GoalListItemVO item(Goal goal, GoalRow row, PhaseProgress progress, Investment investment,
+        LocalDate today, List<GoalTaskDependencyVO> dependencyBlockers, boolean includeDependencyBlockers) {
+        return new GoalListItemVO(Long.toString(goal.id()), goal.name(), goal.description(), row.status(),
             goal.archivedAt() != null, goal.priority(), goal.nature(), goal.recentFocus(),
-            goal.deadlineDate(), deadlineHint(goal, status, today),
+            goal.deadlineDate(), deadlineHint(goal, row.status(), today),
             new ProgressRatioVO(progress.completedPhases(), progress.totalPhases()),
             new ProgressRatioVO(progress.completedTasks(), progress.totalTasks()), totalSeconds(investment),
             intervalSeconds(investment),
-            instant(goal.createdAt()), instant(goal.updatedAt()), dependencyBlockers);
+            instant(goal.createdAt()), instant(goal.updatedAt()), row.predecessorGoalIds(), row.successorGoalIds(),
+            row.unmetPredecessorGoals(), !row.unmetPredecessorGoals().isEmpty() || !dependencyBlockers.isEmpty(),
+            includeDependencyBlockers ? dependencyBlockers : null);
     }
 
     public record PhaseProgress(long completedPhases, long totalPhases, long completedTasks, long totalTasks) {
@@ -55,14 +57,10 @@ public class GoalReadConverter {
                 phases.stream().mapToLong(phase -> phase.tasks().done()).sum(),
                 phases.stream().mapToLong(phase -> phase.tasks().total()).sum());
         }
-
-        public Goal.Status status(Goal goal) {
-            return goal.status() == Goal.Status.ACTIVE && totalPhases > 0 && completedPhases == totalPhases
-                ? Goal.Status.COMPLETED : goal.status();
-        }
     }
 
-    public GoalDetailVO detail(Goal goal, LocalDate today, List<PhaseVO> phases, Investment investment) {
+    public GoalDetailVO detail(Goal goal, GoalRow row, LocalDate today, List<PhaseVO> phases, Investment investment,
+        List<GoalTaskDependencyVO> dependencyBlockers, boolean allTodoLocked) {
         PhaseProgress counts = PhaseProgress.from(phases);
         Map<Phase.Status, Long> phaseCounts =
             phases.stream().collect(Collectors.groupingBy(PhaseVO::status, Collectors.counting()));
@@ -71,11 +69,12 @@ public class GoalReadConverter {
             counts.completedPhases(), count(phaseCounts, Phase.Status.CANCELLED)),
             new ProgressRatioVO(counts.completedTasks(), counts.totalTasks()), totalSeconds(investment),
             intervalSeconds(investment), YearMonth.from(today));
-        return new GoalDetailVO(header(goal, counts.status(goal), today), phases, progress);
+        return new GoalDetailVO(header(goal, row, today, dependencyBlockers, allTodoLocked), phases, progress);
     }
 
     public List<PhaseVO> phases(Goal goal, List<Phase> phases, List<PhasePrecedence> edges,
-        Map<Long, PhaseTaskCount> counts, Map<Long, List<PreviewRefVO>> unmetPredecessorPhases) {
+        Map<Long, PhaseTaskCount> counts, Map<Long, List<PreviewRefVO>> unmetPredecessorPhases,
+        List<PreviewRefVO> unmetPredecessorGoals) {
         Map<Long, List<String>> predecessor =
             edges.stream().collect(Collectors.groupingBy(PhasePrecedence::successorPhaseId,
                 Collectors.mapping(edge -> Long.toString(edge.predecessorPhaseId()), Collectors.toList())));
@@ -85,11 +84,13 @@ public class GoalReadConverter {
         return phases.stream().map(phase -> phase(phase, predecessor.getOrDefault(phase.id(), List.of()),
             successor.getOrDefault(phase.id(), List.of()),
             counts.getOrDefault(phase.id(), new PhaseTaskCount(phase.id(), 0, 0, 0)),
-            unmetPredecessorPhases.getOrDefault(phase.id(), List.of()),
+            unmetPredecessorPhases.getOrDefault(phase.id(), List.of()), unmetPredecessorGoals,
             goal.status() == Goal.Status.CANCELLED || goal.archivedAt() != null)).toList();
     }
 
-    public GoalHeaderVO header(Goal goal, Goal.Status status, LocalDate today) {
+    private GoalHeaderVO header(Goal goal, GoalRow row, LocalDate today,
+        List<GoalTaskDependencyVO> dependencyBlockers, boolean allTodoLocked) {
+        Goal.Status status = row.status();
         List<Action> actions = new ArrayList<>();
         actions.add(Action.UPDATE);
         if (goal.archivedAt() != null) {
@@ -110,11 +111,15 @@ public class GoalReadConverter {
             instant(goal.archivedAt()), goal.description(), goal.currentLevel(), goal.expectedOutcome(),
             goal.completionCriteria(), goal.deadlineDate(), goal.resourceLimits(), goal.priority(), goal.nature(),
             goal.recentFocus(), goal.progressNote(), deadlineHint(goal, status, today), List.copyOf(actions),
-            restrictions.stream().map(reason -> new BlockedActionVO(Action.DELETE, reason)).toList());
+            restrictions.stream().map(reason -> new BlockedActionVO(Action.DELETE, reason)).toList(),
+            row.predecessorGoalIds(), row.successorGoalIds(), row.predecessorGoals(), row.successorGoals(),
+            row.unmetPredecessorGoals(), !row.unmetPredecessorGoals().isEmpty() || allTodoLocked,
+            dependencyBlockers);
     }
 
     private static PhaseVO phase(Phase phase, List<String> predecessors, List<String> successors,
-        PhaseTaskCount count, List<PreviewRefVO> unmetPredecessorPhases, boolean editingBlocked) {
+        PhaseTaskCount count, List<PreviewRefVO> unmetPredecessorPhases, List<PreviewRefVO> unmetPredecessorGoals,
+        boolean editingBlocked) {
         List<PhaseVO.Action> actions = new ArrayList<>();
         List<PhaseVO.BlockedActionVO> blocked = new ArrayList<>();
         if (editingBlocked) {
@@ -129,7 +134,8 @@ public class GoalReadConverter {
         }
         return new PhaseVO(Long.toString(phase.id()), phase.name(), phase.description(),
             PhaseTaskCount.status(phase, count), phase.expectedDate(), phase.displayOrder(), predecessors, successors,
-            unmetPredecessorPhases, new ProgressRatioVO(count.done(), count.total()), List.copyOf(actions),
+            unmetPredecessorPhases, unmetPredecessorGoals, new ProgressRatioVO(count.done(), count.total()),
+            List.copyOf(actions),
             List.copyOf(blocked));
     }
 

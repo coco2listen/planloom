@@ -82,7 +82,7 @@ public interface DayPlanResponseVO {
     }
 
     public record DependencyConflictDetailVO(String taskId, String taskName, Boolean predecessorCancelled,
-        @Valid PreviewRefVO phase) {
+        @Valid PreviewRefVO phase, @Valid PreviewRefVO goal) {
     }
 
     public record FormalPlanSummaryVO(

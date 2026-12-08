@@ -11,6 +11,10 @@ export function taskDependencyMessage(predecessors: { name: string; status: Task
   return predecessors.length === 0 ? null : '等待前置任务 ' + describeTaskPredecessors(predecessors);
 }
 
+export function goalPrecedenceMessage(goals: { name: string }[] = []) {
+  return goals.length === 0 ? null : '等待前置目标 ' + goals.map(({ name }) => `「${name}」`).join('、');
+}
+
 export function phasePrecedenceMessage(phases: { name: string }[] = []) {
   return phases.length === 0 ? null : '等待前置阶段 ' + phases.map(({ name }) => `「${name}」`).join('、');
 }
@@ -18,6 +22,7 @@ export function phasePrecedenceMessage(phases: { name: string }[] = []) {
 export function executionDependencyMessage(lock?: DependencyLock, legacyTasks: TaskPredecessor[] = []) {
   const tasks = lock?.tasks ?? legacyTasks;
   return [
+    goalPrecedenceMessage(lock?.goals),
     phasePrecedenceMessage(lock?.phases),
     taskDependencyMessage(tasks.map(({ task, status }) => ({ name: task.name, status }))),
   ].filter(Boolean).join(' · ');

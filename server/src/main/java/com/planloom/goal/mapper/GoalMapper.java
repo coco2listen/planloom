@@ -3,6 +3,7 @@ package com.planloom.goal.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.planloom.goal.model.dto.GoalRequestDTO.GoalListQueryDTO;
 import com.planloom.goal.model.entity.Goal;
+import com.planloom.goal.model.entity.GoalPrecedence;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
 import java.time.LocalDate;
@@ -10,6 +11,8 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Insert;
 
 @Mapper
 public interface GoalMapper extends BaseMapper<Goal> {
@@ -22,6 +25,18 @@ public interface GoalMapper extends BaseMapper<Goal> {
     default Goal selectActiveById(long id) {
         return selectById(id);
     }
+
+    @Insert("""
+        INSERT INTO goal_precedence (predecessor_goal_id, successor_goal_id)
+        VALUES (#{predecessorGoalId}, #{successorGoalId})
+        """)
+    void insertGoalPrecedence(GoalPrecedence edge);
+
+    @Delete("""
+        DELETE FROM goal_precedence
+        WHERE predecessor_goal_id = #{predecessorGoalId} AND successor_goal_id = #{successorGoalId}
+        """)
+    void deleteGoalPrecedence(GoalPrecedence edge);
 
     void insertPrecedence(PhasePrecedence precedence);
 

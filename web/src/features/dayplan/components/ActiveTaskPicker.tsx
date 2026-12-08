@@ -3,7 +3,7 @@ import './active-task-picker.css';
 
 type TaskOption = { id: string; name: string; lockMessage?: string };
 type PhaseOption = { id: string; name: string; lockMessage?: string; tasks: readonly TaskOption[] };
-export type ActiveTaskGoal = { id: string; name: string; phases: readonly PhaseOption[] };
+export type ActiveTaskGoal = { id: string; name: string; lockMessage?: string; phases: readonly PhaseOption[] };
 
 type Props = {
   goals: readonly ActiveTaskGoal[];
@@ -30,8 +30,8 @@ export function ActiveTaskPicker({
   const [open, setOpen] = useState(false);
   const [branch, setBranch] = useState<Branch>({});
   const [chosenBranch, setChosenBranch] = useState<Branch>({});
-  const goal = goals.find(item => item.id === branch.goalId);
-  const phase = goal?.phases.find(item => item.id === branch.phaseId);
+  const goal = goals.find(item => item.id === branch.goalId && !item.lockMessage);
+  const phase = goal?.phases.find(item => item.id === branch.phaseId && !item.lockMessage);
 
   useImperativeHandle(triggerRef, () => trigger.current!, []);
 
@@ -184,8 +184,13 @@ export function ActiveTaskPicker({
       {open && <>
         <section className="active-task-menu" aria-label="目标" data-picker-level="goal">
           <div className="active-task-menu-title">目标</div>
-          {goals.map(item => <button key={item.id} type="button" title={item.name} aria-expanded={item === goal}
-            onClick={() => openChild({ goalId: item.id }, 1)}>{item.name}</button>)}
+          {goals.map(item => item.lockMessage
+            ? <div key={item.id} className="active-task-locked-goal">
+              <button type="button" disabled>{item.name}<small>{item.lockMessage}</small></button>
+              {item.phases.map(phase => <LockedPhase key={phase.id} phase={phase} />)}
+            </div>
+            : <button key={item.id} type="button" title={item.name} aria-expanded={item === goal}
+              onClick={() => openChild({ goalId: item.id }, 1)}>{item.name}</button>)}
           {error && <p role="alert">无法读取任务</p>}
           {error && onRetry && <button type="button" onClick={onRetry}>重新读取任务</button>}
           {!error && loading && <p role="status">正在读取任务…</p>}
@@ -195,12 +200,7 @@ export function ActiveTaskPicker({
           <div className="active-task-menu-title">阶段</div>
           <div className="active-task-parent-name">{goal.name}</div>
           {goal.phases.map(item => item.lockMessage
-            ? <div key={item.id} className="active-task-locked-phase">
-              <button type="button" disabled>{item.name}<small>{item.lockMessage}</small></button>
-              {item.tasks.map(task => <button key={task.id} type="button" disabled>
-                {task.name}{task.lockMessage && <small>{task.lockMessage}</small>}
-              </button>)}
-            </div>
+            ? <LockedPhase key={item.id} phase={item} />
             : <button key={item.id} type="button" aria-expanded={item === phase}
               onClick={() => openChild({ goalId: goal.id, phaseId: item.id }, 2)}>{item.name}</button>)}
         </section>}
@@ -214,5 +214,15 @@ export function ActiveTaskPicker({
         </section>}
       </>}
     </div>
+  </div>;
+}
+
+
+function LockedPhase({ phase }: { phase: PhaseOption }) {
+  return <div className="active-task-locked-phase">
+    <button type="button" disabled>{phase.name}{phase.lockMessage && <small>{phase.lockMessage}</small>}</button>
+    {phase.tasks.map(task => <button key={task.id} type="button" disabled>
+      {task.name}{task.lockMessage && <small>{task.lockMessage}</small>}
+    </button>)}
   </div>;
 }

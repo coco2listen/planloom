@@ -1,5 +1,5 @@
 import type { ReviewInvestmentVO } from '../../repetition/types/repetition';
-import type { DependencyLock, TaskPredecessor, UnmetPredecessorPhase } from '../../task/types/task';
+import type { DependencyLock, TaskPredecessor, UnmetPredecessorGoal, UnmetPredecessorPhase } from '../../task/types/task';
 import type { LocalDateTimeDTO, TimeRange } from '../../../types/business-time';
 import type { ExecutionFact, ExecutionSegmentVO, ExecutionStatusCountsVO, PlanItemExecutionVO, UnplannedActivityVO } from '../../execution/types/execution';
 import type { ActivityTagRefVO, ScheduleExceptionVO } from '../../schedule/types/schedule';
@@ -43,8 +43,9 @@ export type SchedulingConflictType = 'TIME_OVERLAP' | 'CAPACITY_EXCEEDED' | 'DEP
 export interface SchedulingConflictVO {
   type: SchedulingConflictType; planItemIds: string[]; anchorAt: string;
   capacity?: { scheduledMinutes: number; allocatableMinutes: number | null; scheduleNotConfigured: boolean };
-  dependency?: { taskId: string; taskName: string; predecessorCancelled: boolean; phase?: never }
-    | { phase: UnmetPredecessorPhase; taskId?: never; taskName?: never; predecessorCancelled?: never };
+  dependency?: { taskId: string; taskName: string; predecessorCancelled: boolean; phase?: never; goal?: never }
+    | { phase: UnmetPredecessorPhase; goal?: never; taskId?: never; taskName?: never; predecessorCancelled?: never }
+    | { goal: UnmetPredecessorGoal; phase?: never; taskId?: never; taskName?: never; predecessorCancelled?: never };
   occupation?: { activityTag: ActivityTagRefVO; timeRange: TimeRange };
   missingBreak?: { gapMinutes: number; requiredMinutes: number; focusLimitMinutes?: number; delayedRestUnavailable?: boolean };
   notSchedulable?: {

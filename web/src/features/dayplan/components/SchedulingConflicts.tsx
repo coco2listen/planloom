@@ -1,4 +1,4 @@
-import { phasePrecedenceMessage } from '../../task/components/TaskDependencyLock';
+import { goalPrecedenceMessage, phasePrecedenceMessage } from '../../task/components/TaskDependencyLock';
 import { notSchedulableReasons } from '../../task/types/task';
 import type { SchedulingConflictType, SchedulingConflictVO } from '../types/dayplan';
 import { displayRange, displayTime } from '../../../lib/business-time';
@@ -27,7 +27,9 @@ export function SchedulingConflicts({ conflicts, zone }: {
   return <>{conflicts.map((conflict, index) => <div className="day-alert" key={`${conflict.type}-${conflict.anchorAt}-${index}`}>
     {schedulingConflictLabels[conflict.type]} · {displayTime(conflict.anchorAt, zone)}
     {conflict.occupation && <p>{conflict.occupation.activityTag.name} · {displayRange(conflict.occupation.timeRange, zone)}</p>}
-    {conflict.dependency && <p>{conflict.dependency.phase
+    {conflict.dependency && <p>{conflict.dependency.goal
+      ? goalPrecedenceMessage([conflict.dependency.goal])
+      : conflict.dependency.phase
       ? phasePrecedenceMessage([conflict.dependency.phase])
       : `前置任务「${conflict.dependency.taskName}」${conflict.dependency.predecessorCancelled ? '已取消' : '尚未完成'}`}</p>}
     {conflict.missingBreak && <p>{breakConflictText(conflict.missingBreak)}</p>}

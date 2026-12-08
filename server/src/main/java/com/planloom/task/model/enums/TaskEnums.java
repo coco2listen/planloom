@@ -14,6 +14,7 @@ public interface TaskEnums {
         NO_ACTIVE_ATTRIBUTION_PATH,
         DEPENDENCY_UNMET,
         PHASE_PRECEDENCE_UNMET,
+        GOAL_PRECEDENCE_UNMET,
         REVIEW_NOT_SCHEDULABLE
     }
 

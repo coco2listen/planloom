@@ -136,6 +136,7 @@
   font-size: 12px;
 }
 
+.active-task-locked-goal,
 .active-task-locked-phase {
   display: grid;
   gap: 2px;
@@ -144,4 +145,10 @@
 
 .active-task-locked-phase button + button {
   padding-inline-start: 16px;
+}
+
+
+.active-task-locked-goal .active-task-locked-phase {
+  margin-bottom: 0;
+  padding-inline-start: 12px;
 }

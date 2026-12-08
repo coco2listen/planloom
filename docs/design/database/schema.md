@@ -1,12 +1,12 @@
 # Planloom 数据库结构
 
-Planloom 业务数据库使用 SQLite，源码运行固定打开 `~/Planloom/planloom.db`。终态由 [V30 Flyway 迁移](../../../server/src/main/resources/db/migration/V30__simplify_business_schema.sql) 定义，共 28 张业务表。Flyway 独立维护 `flyway_schema_history`。结构来源见 [架构简化 #87](https://github.com/coco2listen/planloom/issues/87) 和 [终态 Schema #93](https://github.com/coco2listen/planloom/issues/93)。
+Planloom 业务数据库使用 SQLite，源码运行固定打开 `~/Planloom/planloom.db`。[V30 Flyway 迁移](../../../server/src/main/resources/db/migration/V30__simplify_business_schema.sql) 简化业务结构，[V31 Flyway 迁移](../../../server/src/main/resources/db/migration/V31__goal_precedence.sql) 新增目标先后关系表，目前共 29 张业务表。Flyway 独立维护 `flyway_schema_history`。结构来源见 [架构简化 #87](https://github.com/coco2listen/planloom/issues/87) 和 [终态 Schema #93](https://github.com/coco2listen/planloom/issues/93)。
 
 ## 初始化、升级与回退
 
 空库依次执行已发布的迁移，由启动初始化补齐默认全局配置、日界及预置标签。`global_setting.setup_completed_at` 记录初始配置完成时刻。已有库沿用原标记，历史迁移脚本及 Flyway 校验值保留。运行时使用 WAL，所有连接启用 `foreign_keys`。
 
-应用启动在迁移现有数据库前创建升级备份。V30 在一个 Flyway 事务内暂存源数据，按外键依赖顺序删除旧表并建立终态各表，回填后执行 `foreign_key_check` 及关键事实数量核对。迁移失败时数据库及 Flyway 版本一起回滚。需要回退至 V29 时，先另存 V30 及其迁移后写入，再使用升级前备份恢复。
+应用启动在迁移现有数据库前创建升级备份。V30 在一个 Flyway 事务内暂存源数据，按外键依赖顺序删除旧表并建立终态各表，回填后执行 `foreign_key_check` 及关键事实数量核对。迁移失败时数据库及 Flyway 版本一起回滚。V31 新增空的目标先后关系表与后继索引，保留 V30 的业务数据。需要回退时，先另存当前数据库及迁移后写入，再使用对应的升级前备份恢复。
 
 ## 字段约定
 
@@ -32,6 +32,7 @@ Planloom 业务数据库使用 SQLite，源码运行固定打开 `~/Planloom/pla
 | --- | --- |
 | `goal` | `id`、`name`、`description`、`current_level`、`expected_outcome`、`completion_criteria`、`deadline_date`、`resource_limits`、`priority`、`status`、`archived_at`、`nature`、`progress_note`、`recent_focus`、`created_at`、`updated_at`。`status` 记录人工状态 `ACTIVE`、`PAUSED`、`CANCELLED`。 |
 | `phase` | `id`、`goal_id`（`CASCADE`）、`name`、`description`、`expected_date`、`status`、`display_order`、`created_at`、`updated_at`。`status` 记录人工状态 `NOT_STARTED`、`IN_PROGRESS`、`CANCELLED`。`(id, goal_id)` 唯一供阶段先后关系校验。 |
+| `goal_precedence` | `predecessor_goal_id` 与 `successor_goal_id` 组成主键，禁止自连，目标删除时级联清理关联。后继列有独立索引。 |
 | `phase_precedence` | `goal_id`、`predecessor_phase_id`、`successor_phase_id`。前后两阶段组成主键，复合外键确保两阶段同属一个目标，阶段删除时级联清理关联，禁止自连。 |
 | `task` | `id`、`parent_id`（`RESTRICT`）、`phase_id`（`RESTRICT`）、`name`、`description`、`activity_tag_id`（`RESTRICT`）、`priority`、`due_date`、`estimated_minutes`、`completion_criteria`、`execution_scope`、`materials`、`steps`、`needs_review`、`status`、`completed_business_date`（`RESTRICT`）、`archived_at`、`waiting_for`、`created_at`、`updated_at`。父任务及阶段可空，父任务不能指向自身。完成状态和完成业务日期同时存在。 |
 | `task_dependency` | `(task_id, depends_on_task_id)` 为主键，两端删除均级联，禁止自连。`unmet_reason` 和 `unmet_reason_at` 同时存在或同时为空，另有 `created_at`。 |
