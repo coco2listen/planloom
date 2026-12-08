@@ -69,7 +69,7 @@ import com.planloom.schedule.model.vo.ScheduleResponseVO.EffectiveSlotVO;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.settings.service.BusinessDayService.Day;
-import com.planloom.task.model.vo.TaskResponseVO.TaskDetailVO.PredecessorVO;
+import com.planloom.task.model.vo.DependencyLockVO;
 import com.planloom.task.service.TaskCompletionService;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.PlanTaskFacts;
@@ -305,7 +305,7 @@ public class ExecutionService {
             validateActivityReview(taskId, review);
             if (taskId != null && review == null && segments.exists(Wrappers.<ExecutionSegment>query()
                 .eq(ACTIVITY_ID_COLUMN, id).isNull("ended_at").isNull("voided_at"))) {
-                requireTaskCanStart(taskId, true);
+                requireUnplannedTaskCanStart(taskId);
             }
         }
         boolean fieldsChanged = !Objects.equals(active, proposed) || !Objects.equals(record.getName(), name)
@@ -458,7 +458,7 @@ public class ExecutionService {
             throw new BusinessException(CONFLICT, EXECUTION_STATUS_INCONSISTENT, "已有有效的执行时段");
         }
         if (request.status() == IN_PROGRESS && record.getStatus() != IN_PROGRESS) {
-            requireTaskCanStart(item.taskId(), item.kind() == PlanItemKind.TASK);
+            requireLiveTask(item.taskId());
         }
         stopOwnedTimer(id, true, request.stopRunningSegmentId(), now);
         changeExecutionStatus(record, request.status(), now);
@@ -559,7 +559,7 @@ public class ExecutionService {
         if (hasEnded && !Boolean.TRUE.equals(request.resumeExecution())) {
             throw new BusinessException(CONFLICT, EXECUTION_NOT_RESUMED, "请先确认恢复执行");
         }
-        requireTaskCanStart(item.taskId(), item.kind() == PlanItemKind.TASK);
+        requireLiveTask(item.taskId());
         stopForSwitch(request.stopRunningSegmentId(), now);
         LocalDate actualDate = days.currentDate(now);
         days.fix(actualDate);
@@ -581,7 +581,11 @@ public class ExecutionService {
         if (record.getExecutionResult() != null) {
             throw new BusinessException(CONFLICT, EXECUTION_NOT_RESUMED, "该活动已记录本次结果");
         }
-        requireTaskCanStart(record.getTaskId(), reviewKey(record) == null);
+        if (reviewKey(record) == null) {
+            requireUnplannedTaskCanStart(record.getTaskId());
+        } else {
+            requireLiveTask(record.getTaskId());
+        }
         stopForSwitch(request.stopRunningSegmentId(), now);
         days.fix(actualDate);
         long segmentId = insertSegment(null, id, actualDate, new SegmentRange(now, null),
@@ -849,28 +853,29 @@ public class ExecutionService {
         throw BusinessException.legacyUnprocessableContent(REFERENCE_INVALID, "找不到要关联的任务");
     }
 
-    private void requireLiveTask(long taskId) {
-        if (!taskQueries.referencesExist(Set.of(taskId))) {
+    private void requireLiveTask(Long taskId) {
+        if (taskId != null && !taskQueries.referencesExist(Set.of(taskId))) {
             throw new BusinessException(UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "关联任务已删除");
         }
     }
 
-    private void requireTaskCanStart(Long taskId, boolean ordinary) {
+    private void requireUnplannedTaskCanStart(Long taskId) {
         if (taskId == null) {
-            return;
-        }
-        if (!ordinary) {
-            requireLiveTask(taskId);
             return;
         }
         PlanTaskFacts facts = taskQueries.planFacts(Set.of(taskId)).get(taskId);
         if (facts == null) {
             throw new BusinessException(UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "关联任务已删除");
         }
-        List<PredecessorVO> unmet = facts.unmetPredecessors();
-        if (!unmet.isEmpty()) {
-            throw new BusinessException(CONFLICT, EXECUTION_DEPENDENCY_UNMET, "前置任务尚未完成，暂不能开始执行",
-                problem -> problem.setExecutionDependencies(unmet));
+        DependencyLockVO lock = facts.dependencyLock();
+        if (lock.locked()) {
+            throw new BusinessException(CONFLICT, EXECUTION_DEPENDENCY_UNMET, "存在未满足的前置依赖，暂不能开始执行",
+                problem -> {
+                    problem.setDependencyLock(lock);
+                    if (!lock.tasks().isEmpty()) {
+                        problem.setExecutionDependencies(lock.tasks());
+                    }
+                });
         }
     }
 
@@ -1138,7 +1143,7 @@ public class ExecutionService {
             ? new TimeRange(offset(activity.getScheduleStartAt()), offset(activity.getScheduleEndAt())) : null;
         PlanTaskFacts linked = activity.getTaskId() == null ? null : linkedTasks.get(activity.getTaskId());
         ReviewRoundKey review = reviewKey(activity);
-        List<PredecessorVO> executionDependencies = List.of();
+        DependencyLockVO lock = linked != null && review == null ? linked.dependencyLock() : DependencyLockVO.NONE;
         ArrayList<UnplannedActivityAction> allowed = new ArrayList<>();
         ArrayList<UnplannedActivityBlockedActionVO> blocked = new ArrayList<>();
         if (voided) {
@@ -1153,11 +1158,9 @@ public class ExecutionService {
                     UnplannedActivityBlockReason.TIMER_RUNNING));
             } else {
                 if (allowNewTimer && activity.getExecutionResult() == null) {
-                    executionDependencies = linked != null && review == null ? linked.unmetPredecessors() : List.of();
                     UnplannedActivityBlockReason startBlock = linked != null && linked.deleted()
                         ? UnplannedActivityBlockReason.TASK_DELETED
-                        : executionDependencies.isEmpty() ? null
-                            : UnplannedActivityBlockReason.EXECUTION_DEPENDENCY_UNMET;
+                        : lock.locked() ? UnplannedActivityBlockReason.EXECUTION_DEPENDENCY_UNMET : null;
                     if (startBlock == null) {
                         allowed.add(UnplannedActivityAction.START_TIMER);
                     } else {
@@ -1197,7 +1200,7 @@ public class ExecutionService {
             }
         }
         return new UnplannedActivityVO(tag, actualSeconds(records), allowed, blocked, date, disposition,
-            executionDependencies, activity.getEstimatedProgress(), activity.getExecutionPosition(),
+            lock.tasks(), lock.locked() ? lock : null, activity.getEstimatedProgress(), activity.getExecutionPosition(),
             activity.getIssue(), activity.getName(), activity.getExecutionResult(),
             activity.getNote() == null ? null : new ExecutionNoteVO(activity.getNote(), false),
             quickFeedbackFromActivity(activity), round == null ? null : round.view(), scheduleTimeRange,

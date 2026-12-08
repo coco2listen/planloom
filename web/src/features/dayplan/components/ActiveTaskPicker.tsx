@@ -1,8 +1,8 @@
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import './active-task-picker.css';
 
-type TaskOption = { id: string; name: string };
-type PhaseOption = { id: string; name: string; tasks: readonly TaskOption[] };
+type TaskOption = { id: string; name: string; lockMessage?: string };
+type PhaseOption = { id: string; name: string; lockMessage?: string; tasks: readonly TaskOption[] };
 export type ActiveTaskGoal = { id: string; name: string; phases: readonly PhaseOption[] };
 
 type Props = {
@@ -80,7 +80,7 @@ export function ActiveTaskPicker({
       }
       return;
     }
-    const siblings = [...(button.closest('section')?.querySelectorAll('button') ?? [])];
+    const siblings = [...(button.closest('section')?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])];
     const step = event.key === 'ArrowDown' ? 1 : -1;
     siblings[(siblings.indexOf(button) + step + siblings.length) % siblings.length]?.focus();
     event.preventDefault();
@@ -116,7 +116,7 @@ export function ActiveTaskPicker({
     position();
     if (nextFocus.current !== null) {
       const level = menu.children[nextFocus.current];
-      const first = level?.querySelector('button');
+      const first = level?.querySelector<HTMLButtonElement>('button:not(:disabled)');
       if (first) {
         first.focus({ preventScroll: true });
         menu.scrollLeft = menu.scrollWidth;
@@ -194,13 +194,23 @@ export function ActiveTaskPicker({
         {goal && <section key={goal.id} className="active-task-menu" aria-label="阶段" data-picker-level="phase">
           <div className="active-task-menu-title">阶段</div>
           <div className="active-task-parent-name">{goal.name}</div>
-          {goal.phases.map(item => <button key={item.id} type="button" aria-expanded={item === phase}
-            onClick={() => openChild({ goalId: goal.id, phaseId: item.id }, 2)}>{item.name}</button>)}
+          {goal.phases.map(item => item.lockMessage
+            ? <div key={item.id} className="active-task-locked-phase">
+              <button type="button" disabled>{item.name}<small>{item.lockMessage}</small></button>
+              {item.tasks.map(task => <button key={task.id} type="button" disabled>
+                {task.name}{task.lockMessage && <small>{task.lockMessage}</small>}
+              </button>)}
+            </div>
+            : <button key={item.id} type="button" aria-expanded={item === phase}
+              onClick={() => openChild({ goalId: goal.id, phaseId: item.id }, 2)}>{item.name}</button>)}
         </section>}
         {phase && <section key={phase.id} className="active-task-menu" aria-label="任务" data-picker-level="task">
           <div className="active-task-menu-title">任务</div>
           {phase.tasks.map(task => <button key={task.id} type="button" aria-current={task.id === value || undefined}
-            onClick={() => selectTask(task.id)}>{task.name}{task.id === value && <span aria-hidden="true"> ✓</span>}</button>)}
+            disabled={Boolean(task.lockMessage)} onClick={() => selectTask(task.id)}>
+            {task.name}{task.id === value && <span aria-hidden="true"> ✓</span>}
+            {task.lockMessage && <small>{task.lockMessage}</small>}
+          </button>)}
         </section>}
       </>}
     </div>

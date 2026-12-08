@@ -1,6 +1,7 @@
 package com.planloom.dayplan.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.model.enums.TimeRange;
 import com.planloom.dayplan.model.enums.DayPlanEnums.PlanItemAction;
 import com.planloom.dayplan.model.enums.DayPlanEnums.PlanItemBlockReason;
@@ -17,6 +18,7 @@ import com.planloom.schedule.model.vo.ScheduleResponseVO.ActivityTagRefVO;
 import com.planloom.schedule.model.vo.ScheduleResponseVO.ScheduleExceptionVO;
 import com.planloom.settings.model.vo.SettingsResponseVO.BusinessDayVO;
 import com.planloom.task.model.enums.TaskEnums.NotSchedulableReason;
+import com.planloom.task.model.vo.DependencyLockVO;
 import com.planloom.task.model.vo.TaskResponseVO.TaskDetailVO.PredecessorVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -47,6 +49,7 @@ public interface DayPlanResponseVO {
         @NotNull List<@Valid PlanItemBlockedActionVO> blockedActions,
         @NotNull @Valid PlanItemExecutionVO execution,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<@Valid PredecessorVO> executionDependencies,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Valid DependencyLockVO dependencyLock,
         @NotNull @Valid PlanItemHintsVO hints,
         @NotNull @Valid PlanItemKind kind,
         @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planItemId,
@@ -78,7 +81,8 @@ public interface DayPlanResponseVO {
         }
     }
 
-    public record DependencyConflictDetailVO(String taskId, String taskName, boolean predecessorCancelled) {
+    public record DependencyConflictDetailVO(String taskId, String taskName, Boolean predecessorCancelled,
+        @Valid PreviewRefVO phase) {
     }
 
     public record FormalPlanSummaryVO(

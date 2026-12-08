@@ -16,8 +16,8 @@ import * as api from '../api/execution';
 import { DispositionField } from './DispositionField';
 import { useListTasks, useTaskDetail } from '../../task/api/tasks';
 import { TaskCompletionDialog, type TaskCompletionAction } from '../../task/components/TaskCompletionDialog';
-import { describeTaskPredecessors } from '../../task/components/TaskDependencyLock';
-import { taskStatuses, type TaskPredecessor } from '../../task/types/task';
+import { executionDependencyMessage } from '../../task/components/TaskDependencyLock';
+import { taskStatuses } from '../../task/types/task';
 import type { BusinessDayVO, DayPlanItemVO, ReviewRoundVO, TaskRefVO } from '../../dayplan/types/dayplan';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
 import { quickFeedbackLabels, statusLabels, type ExecutionSegmentVO, type ExecutionStatus, type QuickFeedbackKind,
@@ -37,9 +37,6 @@ type ExecutionTarget = { id: string; version: number };
 
 const compactDuration = (s: number) => displayDuration(s).replace(/(小时 \d+)分钟$/, '$1分');
 const reviewOption = (seqId: string, round: number) => `${seqId}:${round}`;
-const depMsg = (preds: TaskPredecessor[] = []) =>
-  preds.length ? '等待前置任务 ' + describeTaskPredecessors(preds.map(({ task, status }) => ({ name: task.name, status }))) : undefined;
-
 const deleteFactForm = (title: string, content: ReactNode, submit: () => Promise<unknown>, afterSave: () => void): DayForm => ({
   title, content, afterSave, submitLabel: '永久删除', danger: true, refreshAfterConflict: true,
   confirmationNote: '永久删除不能撤销', dialogClassName: 'day-permanent-delete', submit,
@@ -190,7 +187,7 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
   const stopping = actions.includes('STOP_TIMER') && ownerRunning;
   const outsideToday = !!activity && !schedule && dayRelation !== 'TODAY';
   const startBlockMessage = outsideToday ? '仅当天可计时'
-    : startBlock?.reason === 'EXECUTION_DEPENDENCY_UNMET' ? depMsg(item?.executionDependencies ?? activity?.executionDependencies)
+    : startBlock?.reason === 'EXECUTION_DEPENDENCY_UNMET' ? executionDependencyMessage(activity?.dependencyLock, activity?.executionDependencies)
     : startBlock?.reason === 'TASK_DELETED' ? '关联任务已删除' : resumeRequired ? '确认恢复后开始计时' : startBlock?.reason;
 
   function start() {
@@ -579,13 +576,13 @@ type DetailsProps = Owner & {
   commandsDisabled: boolean;
   openForm: (form: DayForm) => void; run: TimerProps['run'];
   future?: boolean; saved?: boolean; dayPlan?: boolean; taskTitle?: ReactNode; headingRef?: Ref<HTMLHeadingElement>;
-  runningZone?: string; elapsedSeconds?: number | null; dayRelation?: BusinessDayVO['relation'];
+  runningZone?: string; elapsedSeconds?: number | null; dayRelation?: BusinessDayVO['relation']; showActivityTimer?: boolean;
   close?: () => void; openTask?: () => void; reportActivityDeletion?: (title: string) => void;
   restoreActivityListFocus?: () => void; planActions?: { editTime: () => void; remove: () => void; disabled: boolean };
 };
 
 export function ExecutionDetails({ item, activity, zone, tags, running, commandsDisabled, openForm, run, refresh,
-  future, saved, dayPlan, taskTitle, headingRef, close, openTask, planActions, reportActivityDeletion, restoreActivityListFocus, runningZone, elapsedSeconds, dayRelation = 'TODAY' }: DetailsProps) {
+  future, saved, dayPlan, taskTitle, headingRef, close, openTask, planActions, reportActivityDeletion, restoreActivityListFocus, runningZone, elapsedSeconds, dayRelation = 'TODAY', showActivityTimer }: DetailsProps) {
   const { date: routeDate = '' } = useParams({ strict: false });
   const date = activity?.businessDate ?? routeDate;
   const execution = item?.execution ?? activity!;
@@ -611,8 +608,12 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const blocked = item?.blockedActions ?? activity?.blockedActions ?? [];
   const markInProgressBlock = item?.blockedActions.find(b => b.action === 'MARK_IN_PROGRESS');
   const timerStartBlock = blocked.find(b => b.action === 'START_TIMER');
+  const dependencyMessage = executionDependencyMessage(item?.dependencyLock ?? activity?.dependencyLock,
+    item?.executionDependencies ?? activity?.executionDependencies);
   const execRestriction = markInProgressBlock?.reason === 'TASK_DELETED' || timerStartBlock?.reason === 'TASK_DELETED'
-    ? '关联任务已删除' : depMsg(item?.executionDependencies ?? activity?.executionDependencies);
+    ? '关联任务已删除' : undefined;
+  const dependencyNote = dependencyMessage
+    && <p className="day-panel-note">{item ? '依赖已回锁，' : ''}{dependencyMessage}</p>;
   const [completion, setCompletion] = useState<TaskCompletionAction>();
   const [noteDirty, setNoteDirty] = useState(false);
   const noteDraftKey = JSON.stringify([ownerType, id]);
@@ -792,6 +793,9 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
           inProgressBlocked={!!markInProgressBlock} describedBy={execRestriction ? restrictionId : undefined} />
       </div>}
       {execRestriction && <p id={restrictionId} className="day-panel-note">{execRestriction}</p>}
+      {!dayPlan && dependencyNote}
+      {showActivityTimer && activity && <TimerButtons activity={activity} date={date} dayRelation={dayRelation} zone={zone}
+        running={running} runningZone={runningZone} commandsDisabled={commandsDisabled} openForm={openForm} run={run} />}
       <div className="day-actual-summary"><div>
         <span className="day-panel-note">实际耗时</span>
         <strong data-unrecorded={execution.actualSeconds == null}>{isVoid ? '不计入' : execution.actualSeconds == null ? '未记录' : compactDuration(execution.actualSeconds)}</strong>
@@ -881,6 +885,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
               disabled={commandsDisabled || planActions.disabled} onClick={planActions.editTime}>修改时段</button>
           )}
         </div>
+        {dependencyNote}
         {workIntentNote}
         {noteField}
         <RecordedExecution segments={execution.segments} zone={zone} />
@@ -942,7 +947,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       {completionDialog}
       <header className="day-detail-heading">
         <div className="day-row day-selected-heading">
-          <h2 className={isVoid ? 'day-voided' : undefined}>{taskTitle ?? (item?.task ? <Link to="/tasks/$taskId" params={{ taskId: item.task.taskId }} className="day-task-link">{ownerName}</Link> : ownerName)}</h2>
+          <h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={isVoid ? 'day-voided' : undefined}>{taskTitle ?? (item?.task ? <Link to="/tasks/$taskId" params={{ taskId: item.task.taskId }} className="day-task-link">{ownerName}</Link> : ownerName)}</h2>
           {saved && !noteDirty && <span className="day-panel-note day-saved"><CircleCheck size={14} aria-hidden />已保存</span>}
           {close && <Button variant="ghost" size="icon-sm" className="size-8 rounded-[10px] hover:bg-[#eef0ed]" type="button" aria-label="关闭详情" title="关闭详情" onClick={close}><X size={16} aria-hidden /></Button>}
         </div>

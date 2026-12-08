@@ -1,5 +1,5 @@
 import type { ReviewInvestmentVO } from '../../repetition/types/repetition';
-import type { TaskPredecessor } from '../../task/types/task';
+import type { DependencyLock, TaskPredecessor, UnmetPredecessorPhase } from '../../task/types/task';
 import type { LocalDateTimeDTO, TimeRange } from '../../../types/business-time';
 import type { ExecutionFact, ExecutionSegmentVO, ExecutionStatusCountsVO, PlanItemExecutionVO, UnplannedActivityVO } from '../../execution/types/execution';
 import type { ActivityTagRefVO, ScheduleExceptionVO } from '../../schedule/types/schedule';
@@ -43,7 +43,8 @@ export type SchedulingConflictType = 'TIME_OVERLAP' | 'CAPACITY_EXCEEDED' | 'DEP
 export interface SchedulingConflictVO {
   type: SchedulingConflictType; planItemIds: string[]; anchorAt: string;
   capacity?: { scheduledMinutes: number; allocatableMinutes: number | null; scheduleNotConfigured: boolean };
-  dependency?: { taskId: string; taskName: string; predecessorCancelled: boolean };
+  dependency?: { taskId: string; taskName: string; predecessorCancelled: boolean; phase?: never }
+    | { phase: UnmetPredecessorPhase; taskId?: never; taskName?: never; predecessorCancelled?: never };
   occupation?: { activityTag: ActivityTagRefVO; timeRange: TimeRange };
   missingBreak?: { gapMinutes: number; requiredMinutes: number; focusLimitMinutes?: number; delayedRestUnavailable?: boolean };
   notSchedulable?: {
@@ -58,11 +59,11 @@ export interface DayPlanItemVO {
   task?: TaskRefVO; activityTag: ActivityTagRefVO; timeRange: TimeRange; review?: ReviewRoundVO;
   plannedMinutes: number; aiReason: string | null; schedulingConflicts: SchedulingConflictVO[];
   hints: { reachedPlannedTime: boolean; overPlannedDuration: boolean };
-  execution: PlanItemExecutionVO; executionDependencies?: TaskPredecessor[]; allowedActions: PlanItemAction[];
+  execution: PlanItemExecutionVO; executionDependencies?: TaskPredecessor[]; dependencyLock?: DependencyLock; allowedActions: PlanItemAction[];
   blockedActions: {
     action: PlanItemAction; facts?: ExecutionFact[];
     reason: 'HAS_EXECUTION_FACTS' | 'PLAN_ITEM_TIME_RANGE_LOCKED' | 'PLAN_LAYER_FROZEN' | 'FUTURE_DATE_NOTE_ONLY'
-      | 'EXECUTION_NOT_RESUMED' | 'NOT_LINKED_TO_TASK' | 'LATER_ROUND_PASSED' | 'EXECUTION_DEPENDENCY_UNMET' | 'TASK_DELETED';
+      | 'EXECUTION_NOT_RESUMED' | 'NOT_LINKED_TO_TASK' | 'LATER_ROUND_PASSED' | 'TASK_DELETED';
   }[];
 }
 

@@ -4,6 +4,7 @@ import com.planloom.dayplan.model.vo.DayPlanResponseVO.SchedulingConflictVO;
 import com.planloom.execution.model.enums.ExecutionEnums.ExecutionFact;
 import com.planloom.execution.model.vo.ExecutionResponseVO.QuickFeedbackVO;
 import com.planloom.schedule.model.vo.ScheduleResponseVO.CoverageIssueVO;
+import com.planloom.task.model.vo.DependencyLockVO;
 import com.planloom.task.model.vo.TaskResponseVO.TaskDetailVO.PredecessorVO;
 import java.net.URI;
 import java.time.LocalDate;
@@ -27,6 +28,7 @@ public final class Problem {
     private List<SchedulingConflictVO> schedulingConflicts;
     private List<ExecutionFact> executionFacts;
     private List<PredecessorVO> executionDependencies;
+    private DependencyLockVO dependencyLock;
     private QuickFeedbackVO conflictingQuickFeedback;
     private List<FieldError> lockedFields;
     private List<FieldError> routeChangeFields;

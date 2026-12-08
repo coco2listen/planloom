@@ -13,12 +13,13 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.annotation.DirtiesContext;
@@ -250,6 +251,135 @@ class DayPlanV30Test {
         send(delete(path), null, 200);
         assertThat(count("SELECT count(*) FROM execution_segment")).isZero();
         assertThat(count("SELECT count(*) FROM plan_item")).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void newWorkConflictsButExistingPlansCanMoveAndStartAfterRelock(boolean phaseLock) throws Exception {
+        JsonNode goal = route();
+        String first = goal.at("/phases/0/phaseId").asString();
+        String next = goal.at("/phases/1/phaseId").asString();
+        String predecessor = createTask("前置任务", first, false);
+        String downstream = createTask("下游任务", next, false);
+        if (!phaseLock) {
+            send(patch("/api/phases/" + next), "{\"predecessorPhaseIds\":[]}", 200);
+            send(patch("/api/tasks/" + downstream), """
+                {"dependencies":[{"dependsOnTaskId":"%s","unmetReason":"等待交付"}]}
+                """.formatted(predecessor), 200);
+        }
+        String path = day(TODAY);
+        String input = task("TASK", downstream, "");
+        String lockPath = phaseLock ? "/phases/0/id" : "/tasks/0/task/id";
+        String blocker = phaseLock ? first : predecessor;
+        String conflictPath = phaseLock ? "/phase/id" : "/taskId";
+
+        JsonNode initialConflict = send(post(path + "/plan"), "{\"items\":[" + input + "]}", 422);
+        assertThat(initialConflict.path("code").asString()).isEqualTo("SCHEDULING_CONFLICTS");
+        assertThat(initialConflict.at("/schedulingConflicts/0/dependency" + conflictPath).asString())
+            .isEqualTo(blocker);
+        assertThat(send(get(path), null, 200).hasNonNull("formalPlan")).isFalse();
+
+        send(post("/api/tasks/" + predecessor + "/complete"), null, 200);
+        String itemId = send(post(path + "/plan"), "{\"items\":[" + input + "]}", 201)
+            .at("/items/0/planItemId").asString();
+        send(post("/api/tasks/" + predecessor + "/undo-completion"), null, 200);
+
+        JsonNode addConflict = send(post(path + "/plan-items"), input, 422);
+        assertThat(addConflict.at("/schedulingConflicts/0/type").asString()).isEqualTo("DEPENDENCY_UNMET");
+        assertThat(addConflict.at("/schedulingConflicts/0/dependency" + conflictPath).asString()).isEqualTo(blocker);
+        assertThat(count("SELECT count(*) FROM plan_item")).isEqualTo(1);
+
+        JsonNode moved = send(patch(item(itemId)), "{\"timeRange\":" + range(TODAY + "T16:00", TODAY + "T17:00")
+            + "}", 200);
+        assertThat(moved.at("/dependencyLock" + lockPath).asString()).isEqualTo(blocker);
+        assertThat(moved.path("allowedActions").valueStream().map(JsonNode::asString).toList())
+            .contains("START_TIMER", "EDIT_TIME_RANGE", "CHANGE_STATUS");
+        assertThat(moved.path("blockedActions").valueStream().map(row -> row.path("reason").asString()).toList())
+            .doesNotContain("EXECUTION_DEPENDENCY_UNMET");
+        send(post(item(itemId) + "/execution/status"), """
+            {"status":"IN_PROGRESS","baseVersion":%d}
+            """.formatted(moved.at("/execution/version").asLong()), 200);
+        JsonNode marked = send(get(path), null, 200).at("/items/0");
+        assertThat(marked.at("/execution/status").asString()).isEqualTo("IN_PROGRESS");
+        assertThat(marked.at("/dependencyLock" + lockPath).asString()).isEqualTo(blocker);
+        JsonNode segment = send(post(item(itemId) + "/timer"), timer(marked.at("/execution").path("version")), 201);
+        assertThat(segment.path("ownerId").asString()).isEqualTo(itemId);
+        send(post("/api/tasks/" + downstream + "/complete"), null, 200);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void unplannedTimerRejectsLockedTasksAndRunningReassignmentButAllowsReview(boolean phaseLock) throws Exception {
+        JsonNode goal = route();
+        String upstream = goal.at("/phases/0/phaseId").asString();
+        String phase = goal.at("/phases/1/phaseId").asString();
+        String task = createTask("学习任务", phase, true);
+        String reassignTo = createTask("候选任务", phase, false);
+        String blocker = upstream;
+        if (!phaseLock) {
+            send(patch("/api/phases/" + phase), "{\"predecessorPhaseIds\":[]}", 200);
+            blocker = createTask("任务前置", upstream, false);
+            String dependencies = """
+                {"dependencies":[{"dependsOnTaskId":"%s","unmetReason":"等待交付"}]}
+                """.formatted(blocker);
+            send(patch("/api/tasks/" + task), dependencies, 200);
+            send(patch("/api/tasks/" + reassignTo), dependencies, 200);
+        }
+        String lockPath = phaseLock ? "/phases/0/id" : "/tasks/0/task/id";
+        String day = day(TODAY);
+        String activityApi = day + "/unplanned-activities";
+        JsonNode locked = send(post(activityApi), activity("\"taskId\":\"" + task + "\","), 201);
+        String lockedActivity = "/api/unplanned-activities/" + locked.path("unplannedActivityId").asString();
+        assertThat(locked.at("/dependencyLock" + lockPath).asString()).isEqualTo(blocker);
+        assertThat(locked.path("blockedActions").valueStream().map(row -> row.path("reason").asString()).toList())
+            .contains("EXECUTION_DEPENDENCY_UNMET");
+        JsonNode rejected = send(post(lockedActivity + "/timer"), timer(locked.path("version")), 409);
+        assertThat(rejected.path("code").asString()).isEqualTo("EXECUTION_DEPENDENCY_UNMET");
+        assertThat(rejected.at("/dependencyLock" + lockPath).asString()).isEqualTo(blocker);
+        assertThat(count("SELECT count(*) FROM execution_segment")).isZero();
+
+        String sequence = send(post("/api/tasks/" + task + "/complete"), null, 200)
+            .path("reviewSequenceId").asString();
+        String review = "\"review\":{\"reviewSequenceId\":\"" + sequence + "\",\"round\":1}";
+        JsonNode published = send(post(day + "/plan"), "{\"items\":[" + task("REVIEW", task, "," + review)
+            + "]}", 201);
+        assertThat(published.at("/items/0").hasNonNull("dependencyLock")).isFalse();
+        JsonNode reviewActivity = send(post(activityApi), activity("\"taskId\":\"" + task + "\"," + review + ","), 201);
+        String reviewId = reviewActivity.path("unplannedActivityId").asString();
+        assertThat(reviewActivity.hasNonNull("dependencyLock")).isFalse();
+        send(post("/api/unplanned-activities/" + reviewId + "/timer"), timer(reviewActivity.path("version")), 201);
+        JsonNode rejectedUpdate = send(patch("/api/unplanned-activities/" + reviewId), """
+            {"taskId":"%s","review":null}
+            """.formatted(reassignTo), 409);
+        assertThat(rejectedUpdate.at("/dependencyLock" + lockPath).asString()).isEqualTo(blocker);
+        JsonNode running = send(get(day), null, 200);
+        assertThat(running.at("/runningTimer/ownerId").asString()).isEqualTo(reviewId);
+        assertThat(running.path("unplannedActivities").valueStream()
+            .filter(row -> row.path("unplannedActivityId").asString().equals(reviewId))
+            .map(row -> row.at("/review/reviewSequenceId").asString()).toList()).containsExactly(sequence);
+    }
+
+    private JsonNode route() throws Exception {
+        return send(post("/api/goals"), """
+            {"name":"路线顺序","phases":[
+              {"clientRef":"first","name":"前置阶段"},
+              {"clientRef":"next","name":"下游阶段","predecessorRefs":["first"]}
+            ]}
+            """, 201).path("goal");
+    }
+
+    private String createTask(String name, String phase, boolean needsReview) throws Exception {
+        return send(post("/api/tasks"), """
+            {"name":"%s","phaseId":"%s","needsReview":%b}
+            """.formatted(name, phase, needsReview), 201).path("taskId").asString();
+    }
+
+    private String activity(String reference) {
+        return "{" + reference + "\"name\":\"练习\",\"activityTagId\":\"" + tag("STUDY") + "\"}";
+    }
+
+    private static String timer(JsonNode version) {
+        return "{\"baseVersion\":" + version.asLong() + "}";
     }
 
     private long count(String sql) {

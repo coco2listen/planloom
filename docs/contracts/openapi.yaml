@@ -480,12 +480,13 @@ paths:
           $ref: '#/components/responses/Problem503'
         default:
           $ref: '#/components/responses/BusinessProblem'
-      description: 允许今天及未来业务日首次发布，计划项在同一事务中写入。计划项之间及与作息的冲突可在读取计划时查看。
+      description: 允许今天及未来业务日首次发布，计划项在同一事务中写入。计划项之间及与作息的冲突可在读取计划时查看。新排入普通任务时校验依赖锁定，复习项独立排程。
   /api/days/{businessDate}/plan-item-changes:
     post:
       tags:
       - dayplan
       summary: 新增、移动或移除一项正式计划项
+      description: 新排入普通任务时校验依赖锁定，已有计划项调整时段时仍可正常操作。
       operationId: applyPlanItemChange
       x-mcp-tool: apply_plan_item_change
       parameters:
@@ -533,6 +534,7 @@ paths:
       tags:
       - dayplan
       summary: 新增正式计划项
+      description: 新排入普通任务时校验依赖锁定，复习项独立排程。
       operationId: createPlanItem
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
@@ -1975,6 +1977,7 @@ paths:
       tags:
       - dayplan
       summary: 修改正式计划项
+      description: 依赖回锁提示不影响已排入计划项在原定时间锁定前调整时段。
       operationId: updatePlanItem
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
@@ -2313,6 +2316,7 @@ paths:
       tags:
       - execution
       summary: 修改计划项执行状态
+      description: 普通任务回锁不影响已排入计划项标记进行中。
       operationId: updatePlanItemExecutionStatus
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
@@ -2401,6 +2405,7 @@ paths:
       tags:
       - execution
       summary: 开始计划项计时
+      description: 普通任务回锁不影响已排入计划项开始计时。
       operationId: startPlanItemTimer
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
@@ -4679,6 +4684,7 @@ paths:
       tags:
       - execution
       summary: 修改计划外活动
+      description: 计时期间改挂被依赖锁定的普通任务会返回锁定冲突。
       operationId: updateUnplannedActivity
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
@@ -5176,6 +5182,7 @@ paths:
       tags:
       - execution
       summary: 开始计划外活动计时
+      description: 关联普通任务时校验依赖锁定，关联复习轮次时独立执行。
       operationId: startUnplannedActivityTimer
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
@@ -6561,6 +6568,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PredecessorVO'
+        dependencyLock:
+          $ref: '#/components/schemas/DependencyLockVO'
         hints:
           $ref: '#/components/schemas/PlanItemHintsVO'
         kind:
@@ -6943,6 +6952,21 @@ components:
       required:
       - kind
       - count
+    DependencyLockVO:
+      type: object
+      description: 当前阻塞的前置对象。已排入的普通任务计划项仅展示此信息。
+      properties:
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PredecessorVO'
+        phases:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+      required:
+      - tasks
+      - phases
     DependencyConflictDetailVO:
       type: object
       properties:
@@ -6952,8 +6976,16 @@ components:
           type: string
         predecessorCancelled:
           type: boolean
-      required:
-      - predecessorCancelled
+        phase:
+          $ref: '#/components/schemas/PreviewRefVO'
+      description: 强制前置任务或前置阶段的阻塞来源。
+      oneOf:
+      - required:
+        - taskId
+        - taskName
+        - predecessorCancelled
+      - required:
+        - phase
     DisabledReason:
       type: string
       enum:
@@ -8352,7 +8384,6 @@ components:
     PlanItemBlockReason:
       type: string
       enum:
-      - EXECUTION_DEPENDENCY_UNMET
       - TASK_DELETED
       - HAS_EXECUTION_FACTS
       - PLAN_ITEM_TIME_RANGE_LOCKED
@@ -8598,6 +8629,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PredecessorVO'
+        dependencyLock:
+          $ref: '#/components/schemas/DependencyLockVO'
         conflictingQuickFeedback:
           $ref: '#/components/schemas/QuickFeedbackVO'
         lockedFields:
@@ -11384,6 +11417,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PredecessorVO'
+        dependencyLock:
+          $ref: '#/components/schemas/DependencyLockVO'
         estimatedProgress:
           type:
           - integer

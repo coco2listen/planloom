@@ -30,7 +30,7 @@ import './day-plan.css';
 
 declare module '@tanstack/react-router' { interface HistoryState { focusDayHeading?: boolean } }
 
-type Selection = { kind: 'PLAN_ITEM' | 'SCHEDULE_ACTIVITY'; id: string };
+type Selection = { kind: 'PLAN_ITEM' | 'SCHEDULE_ACTIVITY' | 'UNPLANNED_ACTIVITY'; id: string };
 type PlanView = { itemId: string; scroll: number; neighborIds?: string[] };
 
 const itemBtn = (prefix: string, id: string) => document.getElementById(`${prefix}-${id}`)?.querySelector<HTMLButtonElement>('.day-item-title');
@@ -143,7 +143,7 @@ export function DayPlanPage({ date }: { date: string }) {
     );
   }
 
-  const { day, items, formalPlan, runningTimer, scheduleTrack, freeSlots, scheduleActivities } = data;
+  const { day, items, formalPlan, runningTimer, scheduleTrack, freeSlots, scheduleActivities, unplannedActivities } = data;
   const zone = day.zoneId;
   const timerDelta = ticking ? Math.max(0, timerTickAt - plan.dataUpdatedAt) : 0;
   const now = Date.parse(data.businessNow ?? day.startAt) + timerDelta;
@@ -175,9 +175,13 @@ export function DayPlanPage({ date }: { date: string }) {
     } else if (items[0]) resolved = { kind: 'PLAN_ITEM', id: items[0].planItemId };
     else if (firstScheduleCard) {
       resolved = { kind: 'SCHEDULE_ACTIVITY', id: scheduleEntryKey(firstScheduleCard.slot.activityTag.activityTagId, firstScheduleCard.range) };
+    } else if (unplannedActivities[0]) {
+      resolved = { kind: 'UNPLANNED_ACTIVITY', id: unplannedActivities[0].unplannedActivityId };
     }
   }
 
+  const selectedActivity = resolved?.kind === 'UNPLANNED_ACTIVITY'
+    ? unplannedActivities.find(activity => activity.unplannedActivityId === resolved.id) : undefined;
   const selectedItem = resolved?.kind === 'PLAN_ITEM'
     ? items.find(i => i.planItemId === resolved.id) ?? (resolved.id === returnView?.itemId ? nearbyItem : undefined) ?? items[0] : undefined;
   const selectedScheduleId = resolved?.kind === 'SCHEDULE_ACTIVITY' ? resolved.id : undefined;
@@ -208,6 +212,10 @@ export function DayPlanPage({ date }: { date: string }) {
   const selectSchedule = (id: string, trigger?: HTMLButtonElement) => {
     chooseEntry({ kind: 'SCHEDULE_ACTIVITY', id });
     revealDetails(trigger ?? itemBtn('schedule-item', id));
+  };
+  const selectUnplannedActivity = (id: string, trigger: HTMLButtonElement) => {
+    chooseEntry({ kind: 'UNPLANNED_ACTIVITY', id });
+    revealDetails(trigger);
   };
   const closeDrawer = () => showDrawer();
   const restoreDrawerFocus = (e: Event) => {
@@ -311,6 +319,10 @@ export function DayPlanPage({ date }: { date: string }) {
       activity={selectedSchedule.activity} date={date} zone={zone} dayRelation={day.relation} running={runningTimer} runningZone={timerZone}
       elapsedSeconds={elapsedSecs(selectedSchedule.activity?.segments ?? [], now)} headingRef={detailHeading} commandsDisabled={commandsDisabled}
       timerDisabled={commandsDisabled} openForm={openForm} run={run} />
+  ) : selectedActivity ? (
+    <ExecutionDetails key={selectedActivity.unplannedActivityId} activity={selectedActivity} showActivityTimer tags={enabledTags}
+      zone={zone} running={runningTimer} runningZone={timerZone} dayRelation={day.relation} headingRef={detailHeading}
+      commandsDisabled={commandsDisabled} openForm={openForm} run={run} refresh={refresh} />
   ) : <p className="day-inspector-empty">选择左侧时段查看详情</p>;
 
   function movePlanSelection(e: KeyboardEvent<HTMLElement>) {
@@ -452,6 +464,22 @@ export function DayPlanPage({ date }: { date: string }) {
             {timeline.length > 0 && <OrderedDayTimeline entries={timeline} zone={zone} createInSlot={createInSlot}
               renderItem={renderPlanItem} renderSchedule={renderScheduleCard} onKeyDown={movePlanSelection} />}
           </section>
+          {unplannedActivities.length > 0 && (
+            <section className="panel grid min-w-0 gap-3 p-4" aria-labelledby="day-unplanned-activities-heading">
+              <h2 id="day-unplanned-activities-heading" className="font-semibold">计划外活动</h2>
+              <ul className="grid gap-2">
+                {unplannedActivities.map(activity => (
+                  <li key={activity.unplannedActivityId}>
+                    <button type="button" className="button-secondary max-w-full wrap-anywhere" aria-pressed={selectedActivity === activity}
+                      aria-haspopup={!isDesktop ? 'dialog' : undefined}
+                      onClick={event => selectUnplannedActivity(activity.unplannedActivityId, event.currentTarget)}>
+                      {activity.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
 
         {isDesktop && (
@@ -464,7 +492,7 @@ export function DayPlanPage({ date }: { date: string }) {
               <div className="day-inspector-stage">
                 <Tabs.Content value="detail">
                   {inspectorTab === 'detail' && (
-                    <div key={selectedId ?? selectedScheduleId ?? 'none'} className="day-inspector-pane" data-direction={tabDir}>
+                    <div key={selectedId ?? selectedScheduleId ?? selectedActivity?.unplannedActivityId ?? 'none'} className="day-inspector-pane" data-direction={tabDir}>
                       {detail}
                     </div>
                   )}
@@ -483,7 +511,7 @@ export function DayPlanPage({ date }: { date: string }) {
       </div>
 
       {!isDesktop && (
-        <Dialog open={drawer && Boolean(selectedItem || selectedSchedule) && (!restorePending.current || Boolean(returnItem))}
+        <Dialog open={drawer && Boolean(selectedItem || selectedSchedule || selectedActivity) && (!restorePending.current || Boolean(returnItem))}
           onOpenChange={open => { if (!open) closeDrawer(); }}>
           <DialogContent ref={drawerContent} className="day-details-sheet" overlayClassName="day-sheet-overlay"
             aria-describedby={undefined} showCloseButton={false} onPointerDownOutside={ignoreTriggerPointerOutside(drawerReturn)}

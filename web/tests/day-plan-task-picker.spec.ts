@@ -5,7 +5,7 @@ import type { ActivityTagVO } from '../src/features/schedule/types/schedule'
 import type { TaskDetail } from '../src/features/task/types/task'
 import { businessDays, data, test } from './isolated-server'
 
-test('可从未开始的阶段选择待办任务并新增计划项', async ({ page, request }) => {
+test('选择器保留锁定阶段与任务，未开始阶段的未锁待办任务可以排入', async ({ page, request }) => {
   const { nextBusinessDay: { businessDate } } = await businessDays(request)
   const { items: tags } = await data<{ items: ActivityTagVO[] }>(await request.get('/api/activity-tags'))
   const { activityTagId } = tags.find(tag => tag.builtinCode === 'STUDY')!
@@ -23,6 +23,18 @@ test('可从未开始的阶段选择待办任务并新增计划项', async ({ pa
   const { taskId } = await data<{ taskId: string }>(await request.post('/api/tasks/root', {
     data: { name: taskName, activityTagId, phaseId },
   }), 201)
+  const lockedPhase = await data<Phase>(await request.post(goalPath + '/phases', {
+    data: { name: '撰写分析', predecessorPhaseIds: [phaseId] },
+  }), 201)
+  await data(await request.post('/api/tasks/root', {
+    data: { name: '总结分析结果', phaseId: lockedPhase.phaseId },
+  }), 201)
+  const dependent = await data<{ taskId: string }>(await request.post('/api/tasks/root', {
+    data: { name: '生成统计表', phaseId },
+  }), 201)
+  await data(await request.patch('/api/tasks/' + dependent.taskId, {
+    data: { dependencies: [{ dependsOnTaskId: taskId, unmetReason: '等待原始数据' }] },
+  }))
   const dayPath = '/api/days/' + businessDate
   await data(await request.post(dayPath + '/plan', { data: { items: [] } }), 201)
 
@@ -31,7 +43,16 @@ test('可从未开始的阶段选择待办任务并新增计划项', async ({ pa
   const editor = page.getByRole('dialog', { name: '新增计划项' })
   await editor.getByRole('button', { name: '任务 请选择任务' }).click()
   await editor.getByRole('button', { name: goalName, exact: true }).click()
+  const lockedPhaseOption = editor.getByRole('button', { name: /撰写分析.*等待前置阶段.*准备数据/ })
+  await expect(lockedPhaseOption).toBeVisible()
+  await expect(lockedPhaseOption).toBeDisabled()
+  const lockedPhaseTask = editor.getByRole('button', { name: /总结分析结果/ })
+  await expect(lockedPhaseTask).toBeVisible()
+  await expect(lockedPhaseTask).toBeDisabled()
   await editor.getByRole('button', { name: phaseName, exact: true }).click()
+  const lockedTask = editor.getByRole('button', { name: /生成统计表.*等待前置任务.*整理原始数据/ })
+  await expect(lockedTask).toBeVisible()
+  await expect(lockedTask).toBeDisabled()
   await editor.getByRole('button', { name: taskName, exact: true }).click()
   await expect(editor.getByRole('combobox', { name: '活动标签' })).toHaveValue(activityTagId)
   await editor.getByRole('textbox', { name: '开始时刻（24小时制 HH:MM）' }).fill('12:00')

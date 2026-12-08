@@ -1,5 +1,5 @@
 import type { TimeRange } from '../../../types/business-time';
-import type { TaskPredecessor } from '../../task/types/task';
+import type { DependencyLock, TaskPredecessor } from '../../task/types/task';
 import type { ReviewRoundVO, TaskRefVO } from '../../dayplan/types/dayplan';
 import type { ActivityTagRefVO } from '../../schedule/types/schedule';
 
@@ -35,7 +35,7 @@ export interface UnplannedActivityVO extends ExecutionDetailsVO {
   executionResult?: 'COMPLETED' | 'INCOMPLETE'; quickFeedback: QuickFeedbackVO[]; unplannedActivityId: string;
   businessDate: string; name: string; activityTag: ActivityTagRefVO; scheduleTimeRange?: TimeRange;
   task?: TaskRefVO; review?: ReviewRoundVO; voided: boolean; allowedActions: UnplannedActivityAction[];
-  executionDependencies?: TaskPredecessor[];
+  executionDependencies?: TaskPredecessor[]; dependencyLock?: DependencyLock;
   blockedActions: {
     action: UnplannedActivityAction;
     reason: 'NOT_LINKED_TO_TASK' | 'CARRIES_REVIEW_PASS' | 'NOT_VOIDED' | 'TIMER_RUNNING' | 'LATER_ROUND_PASSED' | 'EXECUTION_DEPENDENCY_UNMET' | 'TASK_DELETED';

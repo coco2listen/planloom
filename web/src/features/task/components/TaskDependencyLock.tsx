@@ -1,7 +1,7 @@
 import { Lock } from 'lucide-react';
 import { Tooltip } from 'radix-ui';
 import type { ReactElement, ReactNode } from 'react';
-import { taskStatuses, type TaskStatus } from '../types/task';
+import { taskStatuses, type DependencyLock, type TaskPredecessor, type TaskStatus } from '../types/task';
 
 export function describeTaskPredecessors(predecessors: { name: string; status: TaskStatus }[]) {
   return predecessors.map(({ name, status }) => `「${name}」（${taskStatuses[status]}）`).join('、');
@@ -13,6 +13,14 @@ export function taskDependencyMessage(predecessors: { name: string; status: Task
 
 export function phasePrecedenceMessage(phases: { name: string }[] = []) {
   return phases.length === 0 ? null : '等待前置阶段 ' + phases.map(({ name }) => `「${name}」`).join('、');
+}
+
+export function executionDependencyMessage(lock?: DependencyLock, legacyTasks: TaskPredecessor[] = []) {
+  const tasks = lock?.tasks ?? legacyTasks;
+  return [
+    phasePrecedenceMessage(lock?.phases),
+    taskDependencyMessage(tasks.map(({ task, status }) => ({ name: task.name, status }))),
+  ].filter(Boolean).join(' · ');
 }
 
 export function TaskDependencyLockIcon() {

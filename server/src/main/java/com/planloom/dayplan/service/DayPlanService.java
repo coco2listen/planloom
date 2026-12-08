@@ -62,10 +62,10 @@ import com.planloom.settings.model.enums.SettingsEnums.DayRelation;
 import com.planloom.settings.model.vo.SettingsResponseVO.BusinessDayVO;
 import com.planloom.settings.service.BusinessDayService.Day;
 import com.planloom.settings.service.BusinessDayService;
+import com.planloom.task.model.vo.DependencyLockVO;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.PlanTaskFacts;
 import com.planloom.task.service.TaskQueryService.TaskReferenceFacts;
-import com.planloom.task.model.vo.TaskResponseVO.TaskDetailVO.PredecessorVO;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -268,7 +268,6 @@ public class DayPlanService {
             if (item.isTimeRangeLocked()) {
                 throw error(HttpStatus.CONFLICT, PLAN_ITEM_TIME_RANGE_LOCKED, "计划项原定时间已锁定");
             }
-            checkDependencies(item, taskFact(item.getTaskId()));
             item.setStartAt(millis(range.startAt()));
             item.setEndAt(millis(range.endAt()));
             planItems.update(null, Wrappers.<PlanItem>update().eq("id", item.getId())
@@ -321,12 +320,12 @@ public class DayPlanService {
         }
         if (item.getKind() == PlanItemKind.TASK && taskId != null && review == null) {
             long task = recordId(taskId);
-            TaskReferenceFacts facts = taskFact(task);
+            PlanTaskFacts facts = taskQuery.planFacts(Set.of(task)).get(task);
             if (facts == null) {
                 throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "关联任务不存在");
             }
             item.setTaskId(task);
-            checkDependencies(item, facts);
+            checkDependencies(item, facts.dependencyLock());
             return;
         }
         if (item.getKind() == PlanItemKind.REVIEW && review != null) {
@@ -353,13 +352,11 @@ public class DayPlanService {
         return taskId == null ? null : taskQuery.referenceFacts(Set.of(taskId)).get(taskId);
     }
 
-    private void checkDependencies(PlanItem item, TaskReferenceFacts facts) {
-        if (item.getKind() == PlanItemKind.TASK && facts != null) {
-            List<SchedulingConflictVO> unmet = dependencyConflicts(item, facts);
-            if (!unmet.isEmpty()) {
-                throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, SCHEDULING_CONFLICTS,
-                    "强制前置任务尚未完成", problem -> problem.setSchedulingConflicts(unmet));
-            }
+    private static void checkDependencies(PlanItem item, DependencyLockVO lock) {
+        if (lock.locked()) {
+            List<SchedulingConflictVO> conflicts = dependencyConflicts(item, lock);
+            throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, SCHEDULING_CONFLICTS,
+                "存在未满足的前置依赖", problem -> problem.setSchedulingConflicts(conflicts));
         }
     }
 
@@ -456,22 +453,15 @@ public class DayPlanService {
         Optional<ExecutionSegmentVO> running = running(state);
         TimeRange timeRange = range(item);
         PlanItemHintsVO hints = hints(timeRange, state, running, now);
-        boolean canStartTimer = !reviewPage && running.isEmpty();
-        boolean canMarkInProgress = state.status() != ExecutionStatus.IN_PROGRESS;
-        List<PredecessorVO> executionDependencies = item.getKind() == PlanItemKind.TASK && linked != null
-            && (canStartTimer || canMarkInProgress) ? linked.unmetPredecessors() : List.of();
-        PlanItemBlockReason startBlock =
-            executionDependencies.isEmpty() ? null : PlanItemBlockReason.EXECUTION_DEPENDENCY_UNMET;
+        DependencyLockVO lock = item.getKind() == PlanItemKind.TASK && linked != null
+            ? linked.dependencyLock() : DependencyLockVO.NONE;
         ArrayList<PlanItemAction> allowed = new ArrayList<>();
         ArrayList<PlanItemBlockedActionVO> blocked = new ArrayList<>();
         if (item.getKind() == PlanItemKind.LIFE) {
             allowed.add(PlanItemAction.EDIT_NOTE);
         }
         planLayerActions(day, state, carried, item.isTimeRangeLocked(), allowed, blocked);
-        executionActions(day, state.status(), running.isPresent(), startBlock, allowed, blocked);
-        if (canMarkInProgress && startBlock != null) {
-            blocked.add(new PlanItemBlockedActionVO(PlanItemAction.MARK_IN_PROGRESS, null, startBlock));
-        }
+        executionActions(day, state.status(), running.isPresent(), allowed, blocked);
         if (round != null && round.activeCurrent() && day.relation() != DayRelation.FUTURE) {
             allowed.add(PlanItemAction.CONFIRM_REVIEW_PASS);
         }
@@ -496,7 +486,7 @@ public class DayPlanService {
             blocked.removeIf(action -> hiddenInReview(action.action()));
         }
         return new DayPlanItemVO(tags.apply(item.getActivityTagId()), item.getAiReason(), allowed, blocked, state,
-            executionDependencies, hints,
+            lock.tasks(), lock.locked() ? lock : null, hints,
             item.getKind(), text(item.getId()), minutes(item), warnings(item, effective), timeRange,
             topicTitle(itemTitle(item, taskName(linked)), review == null ? null : review.topic()),
             task, review, item.getWorkIntent());
@@ -549,7 +539,7 @@ public class DayPlanService {
     }
 
     private static void executionActions(BusinessDayVO day, ExecutionStatus status, boolean running,
-        PlanItemBlockReason startBlock, List<PlanItemAction> allowed, List<PlanItemBlockedActionVO> blocked) {
+        List<PlanItemAction> allowed, List<PlanItemBlockedActionVO> blocked) {
         if (day.relation() == DayRelation.FUTURE) {
             blocked.add(new PlanItemBlockedActionVO(PlanItemAction.ADD_SEGMENT, null,
                 PlanItemBlockReason.FUTURE_DATE_NOTE_ONLY));
@@ -559,8 +549,6 @@ public class DayPlanService {
         allowed.add(PlanItemAction.CHANGE_STATUS);
         if (running) {
             allowed.add(PlanItemAction.STOP_TIMER);
-        } else if (startBlock != null) {
-            blocked.add(new PlanItemBlockedActionVO(PlanItemAction.START_TIMER, null, startBlock));
         } else if (status == ExecutionStatus.COMPLETED || status == ExecutionStatus.INCOMPLETE) {
             blocked.add(new PlanItemBlockedActionVO(PlanItemAction.START_TIMER, null,
                 PlanItemBlockReason.EXECUTION_NOT_RESUMED));
@@ -657,16 +645,19 @@ public class DayPlanService {
         return new SchedulingConflictVO(at(item.getStartAt()), null, occupation, List.of(text(item.getId())), type);
     }
 
-    private static List<SchedulingConflictVO> dependencyConflicts(PlanItem item, TaskReferenceFacts facts) {
-        List<String> itemIds = List.of(text(item.getId()));
-        OffsetDateTime start = at(item.getStartAt());
-        return facts.unmetPredecessors().stream()
-            .map(predecessor -> new SchedulingConflictVO(start, null, null, itemIds,
-                SchedulingConflictType.DEPENDENCY_UNMET,
-                new DependencyConflictDetailVO(predecessor.task().id(), predecessor.task().name(),
-                    predecessor.cancelled()),
-                null, null))
-            .toList();
+    private static List<SchedulingConflictVO> dependencyConflicts(PlanItem item, DependencyLockVO lock) {
+        List<SchedulingConflictVO> conflicts = new ArrayList<>();
+        lock.phases().forEach(phase -> conflicts.add(dependencyConflict(item,
+            new DependencyConflictDetailVO(null, null, null, phase))));
+        lock.tasks().forEach(predecessor -> conflicts.add(dependencyConflict(item,
+            new DependencyConflictDetailVO(predecessor.task().id(), predecessor.task().name(),
+                predecessor.cancelled(), null))));
+        return conflicts;
+    }
+
+    private static SchedulingConflictVO dependencyConflict(PlanItem item, DependencyConflictDetailVO detail) {
+        return new SchedulingConflictVO(at(item.getStartAt()), null, null, List.of(text(item.getId())),
+            SchedulingConflictType.DEPENDENCY_UNMET, detail, null, null);
     }
 
     private static String topicTitle(String title, String topic) {

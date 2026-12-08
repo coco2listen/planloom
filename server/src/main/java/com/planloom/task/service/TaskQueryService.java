@@ -15,6 +15,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import com.planloom.task.model.enums.TaskEnums.SchedulabilityStatus;
+import com.planloom.task.model.vo.DependencyLockVO;
 import com.planloom.task.model.vo.TaskResponseVO.TaskDetailVO;
 import com.planloom.task.model.vo.TaskResponseVO.TaskBlockedActionVO;
 import com.planloom.task.model.vo.TaskResponseVO.TaskBlockedActionVO.Reason;
@@ -784,8 +785,9 @@ public class TaskQueryService {
     public record PlanTaskFacts(String name, List<String> goalPath, SchedulabilityVO schedulability,
         List<PredecessorVO> predecessors, List<PreviewRefVO> unmetPredecessorPhases, boolean completable,
         boolean deleted) {
-        public List<PredecessorVO> unmetPredecessors() {
-            return predecessors.stream().filter(predecessor -> !predecessor.satisfied()).toList();
+        public DependencyLockVO dependencyLock() {
+            return new DependencyLockVO(predecessors.stream().filter(predecessor -> !predecessor.satisfied()).toList(),
+                unmetPredecessorPhases);
         }
     }
 }
