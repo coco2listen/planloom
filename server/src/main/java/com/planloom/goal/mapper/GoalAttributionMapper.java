@@ -2,6 +2,7 @@ package com.planloom.goal.mapper;
 
 import com.planloom.goal.model.entity.Goal.Status;
 import com.planloom.goal.model.entity.Phase;
+import com.planloom.goal.model.entity.PhasePrecedence;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
@@ -16,6 +17,13 @@ public interface GoalAttributionMapper {
 
     @Select("SELECT id, goal_id, name, status FROM phase WHERE goal_id IN (SELECT value FROM json_each(#{goalIds}))")
     List<PhaseRecord> phasesByGoalIds(String goalIds);
+
+    @Select("""
+        SELECT goal_id, predecessor_phase_id, successor_phase_id FROM phase_precedence
+        WHERE goal_id IN (SELECT value FROM json_each(#{goalIds}))
+        ORDER BY predecessor_phase_id, successor_phase_id
+        """)
+    List<PhasePrecedence> phasePrecedences(String goalIds);
 
     record GoalRecord(long id, String name, Status status, Long archivedAt) {
     }

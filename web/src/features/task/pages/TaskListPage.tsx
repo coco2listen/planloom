@@ -63,7 +63,7 @@ export function TaskListPage({ search, change }: {
   const [dismissed, setDismissed] = useState(false);
   const showCreationNotice = !!created && createdVisibility === false && !dismissed;
   const isFiltered = search.q || (search.status && search.status !== 'all') || search.goalIds || search.includeIndependent
-    || search.activityTagIds || includeUntagged || search.priority || search.deadline || search.started || search.includeArchived;
+    || search.activityTagIds || includeUntagged || search.priority || search.deadline || search.started || search.includeArchived || search.schedulable;
 
   function restoreView(previous: TaskListView) {
     if (scroller.current) scroller.current.scrollLeft = previous.tableScroll ?? 0;

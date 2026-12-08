@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { useListTasks } from '../../task/api/tasks';
-import { TaskDependencyLockIcon } from '../../task/components/TaskDependencyLock';
+import { phasePrecedenceMessage, taskDependencyMessage, TaskDependencyLockIcon } from '../../task/components/TaskDependencyLock';
 import { taskStatuses, type TaskListItem, type TaskStatus } from '../../task/types/task';
 import { goalDetailKey } from '../api/goals';
 import { phaseStatuses, type GoalDetail, type Phase } from '../types/goal';
@@ -90,6 +90,7 @@ export function GoalTasks({ goalId, phases, progress, canCreatePhase, selectedPh
         <div className="grid gap-5">
           {visiblePhases.map(phase => {
             const phaseTasks = tasksByPhase.get(phase.phaseId) ?? [];
+            const phaseLock = phasePrecedenceMessage(phase.unmetPredecessorPhases);
             return <section key={phase.phaseId} className="grid gap-3 rounded-[14px] border border-[#e5e8e7] bg-white p-5 max-md:p-4">
               <header className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -98,6 +99,7 @@ export function GoalTasks({ goalId, phases, progress, canCreatePhase, selectedPh
                   <span className="text-xs font-medium tabular-nums text-[#5e6e6a]">{phase.tasks.done}/{phase.tasks.total}</span>
                   {phase.expectedDate && <span className="inline-flex items-center gap-1 text-xs tabular-nums text-[#5e6e6a]"><Calendar size={12} aria-hidden="true" /><time dateTime={phase.expectedDate}>{dateLabel(phase.expectedDate)}</time></span>}
                 </div>
+                {phaseLock && <p className="flex basis-full items-center gap-1.5 text-xs text-muted-foreground"><TaskDependencyLockIcon />{phaseLock}</p>}
                 <GoalPhasePanel phase={phase} phases={phases} onDeleted={onPhaseDeleted} />
               </header>
               {phaseTasks.length > 0 ? <ul className="m-0 grid list-none grid-cols-2 max-md:grid-cols-1 gap-2.5 p-0" role="list">{phaseTasks.map(t => <GoalTaskCard key={t.taskId} task={t} />)}</ul>
@@ -116,7 +118,8 @@ export function GoalTasks({ goalId, phases, progress, canCreatePhase, selectedPh
 
 function GoalTaskCard({ task }: { task: TaskListItem }) {
   const blockers = task.unmetPredecessors ?? [], { Icon, label, cls } = statusMarker[task.status];
-  const actionable = task.status === 'TODO' && !task.archived && task.notSchedulableReasons.length === 0 && blockers.length === 0;
+  const lockReasons = [phasePrecedenceMessage(task.unmetPredecessorPhases), taskDependencyMessage(blockers)].filter(Boolean);
+  const actionable = task.status === 'TODO' && !task.archived && task.notSchedulableReasons.length === 0 && lockReasons.length === 0;
   return (
     <li className="grid gap-2 rounded-[12px] border border-[#e5e8e7] bg-[#fcfbf9] px-3.5 py-3 transition-colors hover:border-[#c9badf] hover:bg-white">
       <div className="flex items-center gap-2.5">
@@ -127,10 +130,10 @@ function GoalTaskCard({ task }: { task: TaskListItem }) {
           {task.archived && <span className="inline-flex h-5 items-center rounded-full bg-[#f1efea] px-2 text-[11px] text-[#5e6e6a]">已归档</span>}
         </div>
       </div>
-      {blockers.length > 0 && <details className="rounded-lg bg-[#fef6e4]/70 px-2.5 py-1.5 text-xs text-[#8c5a00]">
-        <summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium"><TaskDependencyLockIcon /><span className="truncate">被 {blockers.map(i => i.name).join('、')} 阻塞</span></summary>
-        <ul className="mt-1.5 grid list-disc gap-0.5 ps-5" aria-label="未完成的前置任务">{blockers.map(b => <li key={b.id}>{b.name}（{taskStatuses[b.status]}）</li>)}</ul>
-      </details>}
+      {task.status === 'TODO' && lockReasons.length > 0 && <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
+        <TaskDependencyLockIcon />
+        <ul className="grid min-w-0 gap-1 wrap-anywhere" aria-label="依赖锁定原因">{lockReasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
+      </div>}
     </li>
   );
 }

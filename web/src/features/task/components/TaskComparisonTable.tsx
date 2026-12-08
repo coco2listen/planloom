@@ -9,6 +9,7 @@ import { useRemovedListFocus } from '../../../hooks/useRemovedListFocus';
 import { distinctGoalLabels, priorities } from '../../goal/types/goal';
 import { displayMonthDay } from '../../../lib/business-time';
 import { startedOptions, taskDeadlines, taskStatuses, type TaskListItem, type TaskListSearch, type TaskSort } from '../types/task';
+import { phasePrecedenceMessage, taskDependencyMessage } from './TaskDependencyLock';
 import './task-comparison.css';
 
 const fields = { DUE_DATE: '截止日期', PRIORITY: '优先级', LAST_EXECUTED: '最近执行', UPDATED_AT: '最近更新', NAME: '名称' };
@@ -63,6 +64,7 @@ function comparisonCriteria(search: TaskListSearch, goals: Map<string, string>, 
     { label: search.started && `开始情况 · ${startedOptions[search.started]}`, patch: { started: undefined } },
     { label: search.deadline && `截止日期 · ${search.deadline === 'RANGE' ? range : taskDeadlines[search.deadline]}`, patch: { deadline: undefined, deadlineFrom: undefined, deadlineTo: undefined } },
     { label: search.includeArchived && '包含已归档', patch: { includeArchived: undefined } },
+    { label: search.schedulable && '可排程', patch: { schedulable: undefined } },
     { label: search.includeScope && '显示任务范围', patch: { includeScope: undefined } },
   ].flatMap(({ label, patch }) => label ? [{ label, patch }] : []);
 }
@@ -143,6 +145,8 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
               const timeUsed = actualSecs != null && item.estimatedMinutes != null && actualSecs >= item.estimatedMinutes * 60;
               const readings = [['estimate', '预计', item.estimatedMinutes], ['actual', '已用', usedMinutes(item)]] as const;
               const scopeRows = item.scope ? [['说明', item.scope.description], ['范围', item.scope.executionScope], ['完成标准', item.scope.completionCriteria]].filter(([, v]) => v?.trim()) : [];
+              const phaseLock = item.status === 'TODO' ? phasePrecedenceMessage(item.unmetPredecessorPhases) : null;
+              const lockReasons = [phaseLock, taskDependencyMessage(item.unmetPredecessors ?? [])].filter(Boolean).join(' · ');
               return <tr key={item.taskId} data-id={item.taskId} data-highlighted={item.taskId === highlighted || undefined}
                 onClick={e => {
                   if (e.defaultPrevented || e.button || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.target instanceof Element && e.target.closest('a, button'))) return;
@@ -156,11 +160,12 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
                         : <span className="comparison-completion" role="img" aria-label="未完成" title="未完成"><Circle aria-hidden="true" /></span>}
                     <Link {...detail} id={`task-${item.taskId}`} className="task-link" onClick={e => onOpen(e, item.taskId)} onFocus={e => onFocus(e, item.taskId)}>{item.name}</Link>
                   </div>
+                  {phaseLock && <p className="text-xs font-normal text-muted-foreground wrap-anywhere">{phaseLock}</p>}
                   {search.includeScope && scopeRows.length > 0 && <dl className="comparison-task-scope">{scopeRows.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl>}
                   <div className="comparison-badges">
                     <span className="comparison-compact-state" role="img" aria-label={`优先级：${priorities[item.priority]}`}><PriorityGlyph priority={item.priority} /></span>
                     {item.status !== 'TODO' && item.status !== 'COMPLETED' && <span>{taskStatuses[item.status]}</span>}
-                    {!!item.unmetPredecessors?.length && <span className="comparison-compact-state" role="img" aria-label="依赖阻塞" title="依赖阻塞"><LockKeyhole aria-hidden="true" /></span>}
+                    {lockReasons && <span className="comparison-compact-state" role="img" aria-label={lockReasons} title={lockReasons}><LockKeyhole aria-hidden="true" /></span>}
                     {item.archived && <span>已归档</span>}
                     {(running || paused || timeUsed) && <span className="comparison-live-badges">
                       {running && <span><Play aria-hidden />计时中</span>}{paused && <span><Pause aria-hidden />计时已暂停</span>}{timeUsed && <span><Hourglass aria-hidden />任务预计时长已用完</span>}
@@ -170,7 +175,7 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
                 {showPriority && <td className="comparison-col-priority"><span className="comparison-priority" role="img" aria-label={`优先级：${priorities[item.priority]}`}><PriorityGlyph priority={item.priority} /></span></td>}
                 {showDue && <td className="comparison-col-due">{item.dueDate ? <time dateTime={item.dueDate}>{deadlineText(item.dueDate, today)}</time> : <span className="comparison-missing-date">无期限</span>}</td>}
                 <td className="comparison-col-time"><span className="comparison-time">
-                  <span className="comparison-time-states">{!!item.unmetPredecessors?.length && <span role="img" aria-label="依赖阻塞" title="依赖阻塞"><LockKeyhole aria-hidden="true" /></span>}</span>
+                  <span className="comparison-time-states">{lockReasons && <span role="img" aria-label={lockReasons} title={lockReasons}><LockKeyhole aria-hidden="true" /></span>}</span>
                   <span className="comparison-time-axis" aria-hidden="true">{readings.map(([k, , v]) => v === null ? null : <i key={k} data-series={k} style={{ insetInlineStart: `${v / maximum * 100}%` }} />)}</span>
                   <span className="comparison-time-values">{readings.map(([k, l, v]) => <span key={k} data-series={k} data-missing={v === null || undefined} role="img"
                     aria-label={v === null ? `${l}未记录` : `${l} ${fmtNum.format(v)} 分钟`}>{v === null ? (k === 'actual' ? '未记录' : '—') : fmtNum.format(v)}</span>)}</span>
@@ -234,6 +239,7 @@ function ComparisonFilter({ search, open, goals, tags, close, onClosed, apply, r
         <ChoiceGroup label="开始情况" current={draft.started} options={startedOptions} change={v => update({ started: v as TaskListSearch['started'] || undefined })} />
         <FilterField label="类型" current={tag} options={tagOptions(tags)} change={v => update({ activityTagIds: v === untagged ? undefined : v || undefined, includeUntagged: v === untagged || undefined })} />
         <label className="comparison-archived"><input type="checkbox" checked={!!draft.includeArchived} onChange={e => update({ includeArchived: e.target.checked || undefined })} />包含已归档</label>
+        <label className="comparison-archived"><input type="checkbox" checked={!!draft.schedulable} onChange={e => update({ schedulable: e.target.checked || undefined })} />可排程</label>
         <label className="comparison-archived"><input type="checkbox" checked={!!draft.includeScope} onChange={e => update({ includeScope: e.target.checked || undefined })} />显示任务范围</label>
       </div>
       <footer>

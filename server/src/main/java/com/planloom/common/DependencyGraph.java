@@ -11,6 +11,8 @@ import org.jgrapht.alg.cycle.CycleDetector;
 import org.jgrapht.alg.shortestpath.BFSShortestPath;
 import org.jgrapht.graph.DefaultDirectedGraph;
 import org.jgrapht.graph.DefaultEdge;
+import org.jgrapht.graph.EdgeReversedGraph;
+import org.jgrapht.traverse.BreadthFirstIterator;
 
 public final class DependencyGraph<V> {
     private final Graph<V, DefaultEdge> graph = new DefaultDirectedGraph<>(DefaultEdge.class);
@@ -47,6 +49,18 @@ public final class DependencyGraph<V> {
         }
         GraphPath<V, DefaultEdge> path = BFSShortestPath.findPathBetween(graph, from, to);
         return Optional.ofNullable(path).map(GraphPath::getVertexList);
+    }
+
+    public List<V> ancestors(V vertex) {
+        if (!graph.containsVertex(vertex)) {
+            return List.of();
+        }
+        BreadthFirstIterator<V, DefaultEdge> traversal =
+            new BreadthFirstIterator<>(new EdgeReversedGraph<>(graph), vertex);
+        traversal.next();
+        List<V> ancestors = new ArrayList<>();
+        traversal.forEachRemaining(ancestors::add);
+        return ancestors;
     }
 
     public Optional<List<V>> pathBetweenRelated(V first, V second) {

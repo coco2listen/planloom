@@ -1,5 +1,6 @@
 package com.planloom.goal.converter;
 
+import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.mapper.GoalMapper.PhaseTaskCount;
 import com.planloom.goal.model.entity.Goal;
@@ -74,7 +75,7 @@ public class GoalReadConverter {
     }
 
     public List<PhaseVO> phases(Goal goal, List<Phase> phases, List<PhasePrecedence> edges,
-        Map<Long, PhaseTaskCount> counts) {
+        Map<Long, PhaseTaskCount> counts, Map<Long, List<PreviewRefVO>> unmetPredecessorPhases) {
         Map<Long, List<String>> predecessor =
             edges.stream().collect(Collectors.groupingBy(PhasePrecedence::successorPhaseId,
                 Collectors.mapping(edge -> Long.toString(edge.predecessorPhaseId()), Collectors.toList())));
@@ -84,6 +85,7 @@ public class GoalReadConverter {
         return phases.stream().map(phase -> phase(phase, predecessor.getOrDefault(phase.id(), List.of()),
             successor.getOrDefault(phase.id(), List.of()),
             counts.getOrDefault(phase.id(), new PhaseTaskCount(phase.id(), 0, 0, 0)),
+            unmetPredecessorPhases.getOrDefault(phase.id(), List.of()),
             goal.status() == Goal.Status.CANCELLED || goal.archivedAt() != null)).toList();
     }
 
@@ -112,7 +114,7 @@ public class GoalReadConverter {
     }
 
     private static PhaseVO phase(Phase phase, List<String> predecessors, List<String> successors,
-        PhaseTaskCount count, boolean editingBlocked) {
+        PhaseTaskCount count, List<PreviewRefVO> unmetPredecessorPhases, boolean editingBlocked) {
         List<PhaseVO.Action> actions = new ArrayList<>();
         List<PhaseVO.BlockedActionVO> blocked = new ArrayList<>();
         if (editingBlocked) {
@@ -127,7 +129,8 @@ public class GoalReadConverter {
         }
         return new PhaseVO(Long.toString(phase.id()), phase.name(), phase.description(),
             PhaseTaskCount.status(phase, count), phase.expectedDate(), phase.displayOrder(), predecessors, successors,
-            new ProgressRatioVO(count.done(), count.total()), List.copyOf(actions), List.copyOf(blocked));
+            unmetPredecessorPhases, new ProgressRatioVO(count.done(), count.total()), List.copyOf(actions),
+            List.copyOf(blocked));
     }
 
     private static Long totalSeconds(Investment investment) {

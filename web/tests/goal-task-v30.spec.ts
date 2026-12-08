@@ -85,3 +85,51 @@ test('目标和阶段编辑只在响应包含已提交字段时显示成功', as
   const { data: { phases } } = await saved.json()
   expect(phases).toContainEqual(expect.objectContaining({ phaseId, description: null }))
 })
+
+test('阶段先后关系在目标与任务页面显示锁因并从可排程筛选排除任务', async ({ page, request }) => {
+  const created = await request.post('/api/goals', { data: {
+    name: '阶段推进目标',
+    phases: [
+      { clientRef: 'first', name: '准备阶段' },
+      { clientRef: 'second', name: '交付阶段', predecessorRefs: ['first'] },
+    ],
+    tasks: [
+      { clientRef: 'ready', name: '准备交付物', phaseRef: 'first' },
+      { clientRef: 'blocked', name: '提交交付物', phaseRef: 'second' },
+    ],
+  } })
+  expect(created.status()).toBe(201)
+  const { data: { goal: { goal: { goalId } }, idMappings } } = await created.json()
+  const ready = idMappings.find((entry: { clientRef: string }) => entry.clientRef === 'ready').id
+
+  await page.goto('/goals/' + goalId)
+  const stageHeader = page.getByRole('heading', { name: '交付阶段' }).locator('..').locator('..')
+  const lockReason = '等待前置阶段 「准备阶段」'
+  await expect(stageHeader.getByText(lockReason)).toBeVisible()
+  await expect(stageHeader.locator('[data-dependency-lock]')).toBeVisible()
+  const taskCard = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: '提交交付物' }) })
+  await expect(taskCard.getByText('待办', { exact: true })).toBeVisible()
+  await expect(taskCard.getByText('可执行', { exact: true })).toHaveCount(0)
+  await expect(taskCard.getByRole('list', { name: '依赖锁定原因' }).getByText(lockReason)).toBeVisible()
+
+  await page.goto('/tasks')
+  const blockedRow = page.getByRole('row').filter({ has: page.getByRole('link', { name: '提交交付物' }) })
+  await expect(blockedRow.getByText(lockReason)).toBeVisible()
+  await blockedRow.getByRole('link', { name: '提交交付物' }).click()
+  await expect(page.getByRole('heading', { name: '提交交付物' })).toBeVisible()
+  await expect(page.getByText(lockReason)).toBeVisible()
+
+  await page.goto('/tasks')
+  await page.getByRole('button', { name: '筛选', exact: true }).click()
+  const filters = page.getByRole('dialog', { name: '筛选任务' })
+  await filters.getByRole('checkbox', { name: '可排程', exact: true }).check()
+  await filters.getByRole('button', { name: '应用' }).click()
+  await expect(page).toHaveURL(/schedulable=true/)
+  await expect(page.getByRole('link', { name: '准备交付物' })).toBeVisible()
+  await expect(blockedRow).toHaveCount(0)
+
+  expect((await request.post('/api/tasks/' + ready + '/complete')).status()).toBe(200)
+  await page.reload()
+  await expect(blockedRow).toBeVisible()
+  await expect(blockedRow.getByText(lockReason)).toHaveCount(0)
+})

@@ -1,3 +1,4 @@
+import { phasePrecedenceMessage, taskDependencyMessage, TaskDependencyLockIcon } from '../components/TaskDependencyLock';
 import { NotesSection } from '../../../components/common/NotesSection';
 import { itemCollectionsKey } from '../api/item-collections';
 import { getTaskNotes, saveTaskNote, taskNotesPath } from '../api/task-notes';
@@ -90,6 +91,7 @@ function TaskContent({ data, refresh, onDeleted }: { data: TaskDetail; refresh: 
   const hasExecution = [task.completionCriteria, task.executionScope, task.waitingFor, task.materials, task.steps].some(v => v?.trim());
   const hasAttributes = task.activityTag || task.description?.trim() || started.firstExecutedDate || task.completedBusinessDate;
   const unmet = data.predecessors.filter(r => !r.satisfied);
+  const phaseLock = phasePrecedenceMessage(data.unmetPredecessorPhases);
   const [message, setMessage] = useState<unknown>();
   const [submitting, setSubmitting] = useState<TaskTransition | 'ARCHIVE' | 'UNARCHIVE'>();
   const [completion, setCompletion] = useState<TaskCompletionAction>();
@@ -141,7 +143,9 @@ function TaskContent({ data, refresh, onDeleted }: { data: TaskDetail; refresh: 
       <div className="task-detail-meta">
         <span className="task-detail-priority" data-priority={task.priority} role="img" aria-label={`${priorities[task.priority]}优先级`}><PriorityGlyph priority={task.priority} /></span>
         <span>{task.archivedAt ? '已归档' : taskStatuses[task.status]}</span>
-        {task.status === 'TODO' && unmet.length > 0 && <span className="task-dependency-scope">前置未完成 · 暂不可排程或开始执行</span>}
+        {task.status === 'TODO' && (phaseLock || unmet.length > 0) && <span className="task-dependency-scope">
+          <TaskDependencyLockIcon />{[phaseLock, taskDependencyMessage(unmet.map(r => ({ name: r.task.name, status: r.status })))].filter(Boolean).join(' · ')}
+        </span>}
         {task.dueDate && <span><CalendarDays size={16} aria-hidden="true" /><time dateTime={task.dueDate}>期限 {task.dueDate}</time></span>}
       </div>
     </header>
