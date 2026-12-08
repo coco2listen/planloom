@@ -6,25 +6,30 @@ import { distinctGoalLabels } from '../../goal/types/goal';
 import { useDueReviewRounds } from '../../repetition/api/repetition';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
 import { useListTasks, type useTaskDetail } from '../../task/api/tasks';
-import { describeTaskPredecessors } from '../../task/components/TaskDependencyLock';
+import { phasePrecedenceMessage, taskDependencyMessage } from '../../task/components/TaskDependencyLock';
 import { taskStatuses, type TaskListItem } from '../../task/types/task';
 import type { FreeSlotVO } from '../types/dayplan';
 import { ActiveTaskPicker, type ActiveTaskGoal } from './ActiveTaskPicker';
 import { errorMessage, RangeFields, TagField, type DayFields } from './DayDialog';
 
+function taskLockMessage(task?: TaskListItem) {
+  return [phasePrecedenceMessage(task?.unmetPredecessorPhases),
+    taskDependencyMessage(task?.unmetPredecessors ?? [])].filter(Boolean).join(' · ');
+}
+
 function useActiveTaskGoals(tasks: readonly TaskListItem[]) {
   const goalIds = new Set<string>();
-  const phaseTasks = new Map<string, Map<string, string>>();
+  const phaseTasks = new Map<string, TaskListItem[]>();
   for (const task of tasks) {
     if (task.archived || task.status !== 'TODO') continue;
     for (const { goal, phase } of task.attributions) {
       goalIds.add(goal.id);
       let members = phaseTasks.get(phase.id);
       if (!members) {
-        members = new Map();
+        members = [];
         phaseTasks.set(phase.id, members);
       }
-      members.set(task.taskId, task.name);
+      members.push(task);
     }
   }
   const details = useQueries({ queries: Array.from(goalIds, goalDetailQuery) });
@@ -33,11 +38,13 @@ function useActiveTaskGoals(tasks: readonly TaskListItem[]) {
     if (!data || data.goal.status !== 'ACTIVE' || data.goal.archivedAt != null) continue;
     const phases = data.phases.flatMap(phase => {
       const members = phaseTasks.get(phase.phaseId);
-      if ((phase.status !== 'NOT_STARTED' && phase.status !== 'IN_PROGRESS') || !members?.size) return [];
+      const lockMessage = phasePrecedenceMessage(phase.unmetPredecessorPhases) ?? undefined;
+      if ((phase.status !== 'NOT_STARTED' && phase.status !== 'IN_PROGRESS') || (!members?.length && !lockMessage)) return [];
       return [{
         id: phase.phaseId,
         name: phase.name,
-        tasks: Array.from(members, ([id, name]) => ({ id, name })),
+        lockMessage,
+        tasks: (members ?? []).map(task => ({ id: task.taskId, name: task.name, lockMessage: taskLockMessage(task) })),
       }];
     });
     if (phases.length) goals.push({ id: data.goal.goalId, name: data.goal.name, phases });
@@ -94,7 +101,7 @@ export function PlanItemFields({ date, allowEmpty, activeTasksOnly, freeSlot, ta
       id: `${round.reviewSequenceId}:${round.round}`,
       label: `${round.task.name}${round.topic ? ` · ${round.topic}` : ''} · 第 ${round.round} 轮`,
     }));
-  const unmet = tasks.find(task => task.taskId === selectedTaskId)?.unmetPredecessors ?? [];
+  const selectedLock = taskMode ? taskLockMessage(tasks.find(task => task.taskId === selectedTaskId)) : '';
   return <>
     <fieldset className="plan-item-choices">
       <legend>安排内容</legend>
@@ -123,7 +130,8 @@ export function PlanItemFields({ date, allowEmpty, activeTasksOnly, freeSlot, ta
         {activeTaskMode && <Controller name="taskId" control={control} defaultValue=""
           rules={{
             validate: (id, values) => values.kind !== 'TASK'
-              || active.goals.some(goal => goal.phases.some(phase => phase.tasks.some(task => task.id === id)))
+              || active.goals.some(goal => goal.phases.some(phase => !phase.lockMessage
+                && phase.tasks.some(task => task.id === id && !task.lockMessage)))
               || '请选择可用任务',
           }}
           render={({ field, fieldState }) => <div className="min-w-0">
@@ -145,6 +153,8 @@ export function PlanItemFields({ date, allowEmpty, activeTasksOnly, freeSlot, ta
           </div>} />}
         {((taskMode && !activeTaskMode) || reviewMode) && <label>{reviewMode ? '按任务查找复习' : '任务'}
           <NativeSelect className="w-full" aria-invalid={!!formState.errors.taskId} {...register('taskId', {
+            validate: (id, values) => values.kind !== 'TASK'
+              || !taskLockMessage(tasks.find(task => task.taskId === id)) || '该任务处于依赖锁定',
             onChange: event => {
               if (reviewMode) {
                 setValue('reviewSequenceId', '');
@@ -154,7 +164,12 @@ export function PlanItemFields({ date, allowEmpty, activeTasksOnly, freeSlot, ta
             },
           })} required={taskMode} defaultValue={''}>
             <NativeSelectOption value="" disabled={taskMode}>{taskList.isPending ? '正在读取任务…' : reviewMode ? '所有到期轮次' : '请选择任务'}</NativeSelectOption>
-            {tasks.map(task => <NativeSelectOption key={task.taskId} value={task.taskId}>{task.name} · {taskStatuses[task.status]}</NativeSelectOption>)}
+            {tasks.map(task => {
+              const reason = taskMode ? taskLockMessage(task) : '';
+              return <NativeSelectOption key={task.taskId} value={task.taskId} disabled={Boolean(reason)}>
+                {task.name} · {taskStatuses[task.status]}{reason && ` · ${reason}`}
+              </NativeSelectOption>;
+            })}
           </NativeSelect>
         </label>}
         {reviewMode && <label>复习轮次
@@ -175,9 +190,7 @@ export function PlanItemFields({ date, allowEmpty, activeTasksOnly, freeSlot, ta
       </p>}
       {taskMode && selectedTaskId && !taskDetail.isFetching && taskDetail.isError && <p role="alert">无法读取任务范围和开工条件。
         <button type="button" className="day-link" onClick={() => void taskDetail.refetch()}>重新读取范围</button></p>}
-      {taskMode && unmet.length > 0 && <p role="status" className="text-sm text-muted-foreground">
-        依赖锁定，等待前置任务 {describeTaskPredecessors(unmet)}
-      </p>}
+      {selectedLock && <p role="status" className="text-sm text-muted-foreground">{selectedLock}</p>}
       {!activeTaskMode && (taskMode || reviewMode) && taskList.isError && <p role="alert">{errorMessage(taskList.error)}
         <button type="button" className="day-link" onClick={() => void taskList.refetch()}>重新读取任务</button></p>}
       {reviewMode && !selectedTaskId && dueRounds.isError && <p role="alert">无法读取到期轮次。

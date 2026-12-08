@@ -20,7 +20,6 @@ public interface DayPlanEnums {
     }
 
     public enum PlanItemBlockReason {
-        EXECUTION_DEPENDENCY_UNMET,
         TASK_DELETED,
         HAS_EXECUTION_FACTS,
         PLAN_ITEM_TIME_RANGE_LOCKED,

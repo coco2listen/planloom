@@ -16,6 +16,7 @@ import com.planloom.execution.model.enums.ExecutionEnums.UnplannedActivityBlockR
 import com.planloom.repetition.model.vo.RepetitionResponseVO.ReviewRoundVO;
 import com.planloom.schedule.model.vo.ScheduleResponseVO.ActivityTagRefVO;
 import com.planloom.task.model.vo.TaskResponseVO.TaskCompletionResultVO;
+import com.planloom.task.model.vo.DependencyLockVO;
 import com.planloom.task.model.vo.TaskResponseVO.TaskDetailVO.PredecessorVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -108,6 +109,7 @@ public interface ExecutionResponseVO {
         @NotNull @Valid LocalDate businessDate,
         @Valid DispositionVO disposition,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<@Valid PredecessorVO> executionDependencies,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Valid DependencyLockVO dependencyLock,
         @JsonInclude(JsonInclude.Include.ALWAYS) @Min(0) @Max(100) Integer estimatedProgress,
         @JsonInclude(JsonInclude.Include.ALWAYS) String executionPosition,
         @JsonInclude(JsonInclude.Include.ALWAYS) String issue,

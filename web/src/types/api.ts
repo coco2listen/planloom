@@ -1,5 +1,5 @@
 import type { SchedulingConflictVO } from '../features/dayplan/types/dayplan';
-import type { TaskPredecessor } from '../features/task/types/task';
+import type { DependencyLock, TaskPredecessor } from '../features/task/types/task';
 
 export interface Result<T> {
   code: 'SUCCESS';
@@ -24,7 +24,7 @@ export interface Problem {
   affectedDates?: string[];
   fieldErrors?: { field: string; message: string }[];
   schedulingConflicts?: SchedulingConflictVO[];
-  executionDependencies?: TaskPredecessor[];
+  executionDependencies?: TaskPredecessor[]; dependencyLock?: DependencyLock;
   segmentConflicts?: {
     segmentId: string;
     state: 'RUNNING' | 'ENDED';

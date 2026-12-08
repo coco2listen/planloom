@@ -1,0 +1,68 @@
+import { expect } from '@playwright/test'
+import type { DayPlanVO } from '../src/features/dayplan/types/dayplan'
+import type { GoalDetail } from '../src/features/goal/types/goal'
+import type { ActivityTagVO } from '../src/features/schedule/types/schedule'
+import { businessDays, data, test } from './isolated-server'
+
+test('日计划项回锁后仍能调整时段、标记进行中和计时，计划外活动显示锁因并禁用计时', async ({ page, request }) => {
+  const { currentBusinessDay } = await businessDays(request)
+  const date = currentBusinessDay.businessDate
+  const { items: tags } = await data<{ items: ActivityTagVO[] }>(await request.get('/api/activity-tags'))
+  const { activityTagId } = tags.find(tag => tag.builtinCode === 'STUDY')!
+  const { goal: { phases: [first, next] } } = await data<{ goal: GoalDetail }>(
+    await request.post('/api/goals', {
+      data: { name: '数据分析', phases: [{ clientRef: 'first', name: '准备数据' }, { clientRef: 'next', name: '汇报分析' }] },
+    }), 201,
+  )
+  const taskName = '准备汇报材料'
+  const { taskId } = await data<{ taskId: string }>(await request.post('/api/tasks/root', {
+    data: { name: taskName, activityTagId, phaseId: next.phaseId },
+  }), 201)
+  const range = (start: string, end: string) => ({
+    start: { local: date + 'T' + start }, end: { local: date + 'T' + end },
+  })
+  const dayPath = '/api/days/' + date
+  const { items: [planned] } = await data<DayPlanVO>(await request.post(dayPath + '/plan', {
+    data: { items: [{ kind: 'TASK', taskId, activityTagId, timeRange: range('12:00', '12:30') }] },
+  }), 201)
+  await data(await request.patch('/api/phases/' + next.phaseId, {
+    data: { predecessorPhaseIds: [first.phaseId] },
+  }))
+  await data(await request.post(dayPath + '/unplanned-activities', {
+    data: { name: '计划外整理', taskId, activityTagId },
+  }), 201)
+
+  await data(await request.post(dayPath + '/unplanned-activities', {
+    data: { name: '独立活动', activityTagId },
+  }), 201)
+
+  await page.goto('/day/' + date)
+  const activities = page.getByRole('region', { name: '计划外活动', exact: true })
+  const overview = page.getByRole('region', { name: '执行概况' })
+  await activities.getByRole('button', { name: '独立活动', exact: true }).click()
+  await expect(overview.getByRole('button', { name: '开始计时' })).toBeEnabled()
+  await activities.getByRole('button', { name: '计划外整理', exact: true }).click()
+  await expect(overview.getByText('等待前置阶段 「准备数据」')).toBeVisible()
+  await expect(overview.getByRole('button', { name: '开始计时' })).toBeDisabled()
+
+  const item = page.locator('#plan-item-' + planned.planItemId)
+  await item.getByRole('button', { name: taskName, exact: true }).click()
+  await expect(page.getByText('依赖已回锁，等待前置阶段 「准备数据」')).toBeVisible()
+  await page.getByRole('button', { name: '修改计划时段' }).click()
+  const editor = page.getByRole('dialog', { name: '修改计划时段' })
+  await editor.getByRole('textbox', { name: '开始时刻（24小时制 HH:MM）' }).fill('13:00')
+  await editor.getByRole('textbox', { name: '结束时刻（24小时制 HH:MM）' }).fill('13:30')
+  await editor.getByRole('button', { name: '保存', exact: true }).click()
+  await expect(editor).toBeHidden()
+  await expect(item.getByText(/13:00.*13:30/)).toBeVisible()
+  await page.getByRole('button', { name: '更多操作' }).click()
+  await page.getByRole('menuitem', { name: '查看执行记录' }).click()
+  await page.getByRole('button', { name: '执行状态' }).click()
+  await page.getByRole('menuitemradio', { name: '进行中' }).click()
+  await expect(page.getByRole('button', { name: '执行状态' })).toHaveText('进行中')
+  await item.getByRole('button', { name: '开始计时', exact: true }).click()
+  await expect(item.getByRole('button', { name: '暂停计时', exact: true })).toBeVisible()
+  const day = await data<DayPlanVO>(await request.get(dayPath))
+  expect(day.runningTimer?.ownerId).toBe(planned.planItemId)
+  expect(day.items[0].dependencyLock?.phases.map(phase => phase.id)).toEqual([first.phaseId])
+})

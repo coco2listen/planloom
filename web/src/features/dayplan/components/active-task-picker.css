@@ -124,3 +124,24 @@
 @keyframes active-task-menu-enter {
   from { transform: translateX(-8px); opacity: .45; }
 }
+
+.active-task-menu button:disabled {
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+  cursor: not-allowed;
+}
+
+.active-task-menu button small {
+  display: block;
+  font-size: 12px;
+}
+
+.active-task-locked-phase {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+.active-task-locked-phase button + button {
+  padding-inline-start: 16px;
+}
