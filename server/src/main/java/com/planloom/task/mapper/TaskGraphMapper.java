@@ -9,8 +9,8 @@ import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface TaskGraphMapper {
-    @Select("SELECT id AS task_id, parent_id FROM task ORDER BY id")
-    List<ParentRow> parents();
+    @Select("SELECT id AS task_id, parent_id, phase_id FROM task ORDER BY id")
+    List<TaskGraphRow> taskRows();
 
     @Select("SELECT * FROM task_dependency ORDER BY task_id, depends_on_task_id")
     List<TaskDependency> dependencies();
@@ -24,6 +24,6 @@ public interface TaskGraphMapper {
     @Delete("DELETE FROM task_dependency WHERE task_id = #{taskId}")
     void deleteDependencies(long taskId);
 
-    record ParentRow(long taskId, Long parentId) {
+    record TaskGraphRow(long taskId, Long parentId, Long phaseId) {
     }
 }

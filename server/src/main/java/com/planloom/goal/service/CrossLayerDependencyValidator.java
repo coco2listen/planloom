@@ -1,6 +1,5 @@
 package com.planloom.goal.service;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.DependencyGraph;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.GraphViolation;
@@ -8,8 +7,7 @@ import com.planloom.common.exception.ProblemCode;
 import com.planloom.goal.mapper.GoalAttributionMapper;
 import com.planloom.goal.mapper.GoalAttributionMapper.PhaseMembership;
 import com.planloom.task.mapper.TaskGraphMapper;
-import com.planloom.task.mapper.TaskMapper;
-import com.planloom.task.model.entity.Task;
+import com.planloom.task.mapper.TaskGraphMapper.TaskGraphRow;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class CrossLayerDependencyValidator {
     private final GoalAttributionMapper goals;
     private final TaskGraphMapper taskGraph;
-    private final TaskMapper tasks;
 
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
     public void validate() {
@@ -34,13 +31,13 @@ public class CrossLayerDependencyValidator {
             add(outgoing, VertexType.GOAL_ENTRY.at(phase.goalId()), VertexType.PHASE_ENTRY.at(phase.phaseId()));
             add(outgoing, VertexType.PHASE_EXIT.at(phase.phaseId()), VertexType.GOAL_EXIT.at(phase.goalId()));
         }
-        var memberships = tasks.selectMaps(Wrappers.<Task>query()
-            .select("id", "phase_id").isNotNull("phase_id").orderByAsc("id"));
-        for (Map<String, Object> task : memberships) {
-            Vertex vertex = VertexType.TASK.at(((Number)task.get("id")).longValue());
-            long phaseId = ((Number)task.get("phase_id")).longValue();
-            add(outgoing, VertexType.PHASE_ENTRY.at(phaseId), vertex);
-            add(outgoing, vertex, VertexType.PHASE_EXIT.at(phaseId));
+        for (TaskGraphRow task : taskGraph.taskRows()) {
+            if (task.phaseId() == null) {
+                continue;
+            }
+            Vertex vertex = VertexType.TASK.at(task.taskId());
+            add(outgoing, VertexType.PHASE_ENTRY.at(task.phaseId()), vertex);
+            add(outgoing, vertex, VertexType.PHASE_EXIT.at(task.phaseId()));
         }
         goals.goalPrecedences().forEach(edge -> addPrecedence(outgoing,
             VertexType.GOAL_ENTRY, VertexType.GOAL_EXIT, edge.predecessorGoalId(), edge.successorGoalId()));

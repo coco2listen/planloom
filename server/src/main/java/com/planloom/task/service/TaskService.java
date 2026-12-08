@@ -284,7 +284,7 @@ public class TaskService {
             return;
         }
         Map<Long, List<Long>> hierarchy = new LinkedHashMap<>();
-        graph.parents()
+        graph.taskRows()
             .forEach(r -> hierarchy.put(r.taskId(), r.parentId() == null ? List.of() : List.of(r.parentId())));
         parents.forEach(c -> hierarchy.put(c.taskId(), c.parentId() == null ? List.of() : List.of(c.parentId())));
         DependencyGraph<Long> parentGraph = new DependencyGraph<>(hierarchy);
