@@ -144,7 +144,7 @@ function TaskContent({ data, refresh, onDeleted }: { data: TaskDetail; refresh: 
       <div className="task-detail-meta">
         <span className="task-detail-priority" data-priority={task.priority} role="img" aria-label={`${priorities[task.priority]}优先级`}><PriorityGlyph priority={task.priority} /></span>
         <span>{task.archivedAt ? '已归档' : taskStatuses[task.status]}</span>
-        {task.status === 'TODO' && (routeLock || unmet.length > 0) && <span className="task-dependency-scope">
+        {(routeLock || (task.status === 'TODO' && unmet.length > 0)) && <span className="task-dependency-scope">
           <TaskDependencyLockIcon />{[routeLock, taskDependencyMessage(unmet.map(r => ({ name: r.task.name, status: r.status })))].filter(Boolean).join(' · ')}
         </span>}
         {task.dueDate && <span><CalendarDays size={16} aria-hidden="true" /><time dateTime={task.dueDate}>期限 {task.dueDate}</time></span>}

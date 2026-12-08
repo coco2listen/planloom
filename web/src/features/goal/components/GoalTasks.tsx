@@ -119,7 +119,7 @@ export function GoalTasks({ goalId, phases, progress, canCreatePhase, selectedPh
 
 function GoalTaskCard({ task }: { task: TaskListItem }) {
   const blockers = task.unmetPredecessors ?? [], { Icon, label, cls } = statusMarker[task.status];
-  const lockReasons = [goalPrecedenceMessage(task.unmetPredecessorGoals), phasePrecedenceMessage(task.unmetPredecessorPhases), taskDependencyMessage(blockers)].filter(Boolean);
+  const lockReasons = [goalPrecedenceMessage(task.unmetPredecessorGoals), phasePrecedenceMessage(task.unmetPredecessorPhases), task.status === 'TODO' ? taskDependencyMessage(blockers) : null].filter(Boolean);
   const actionable = task.status === 'TODO' && !task.archived && task.notSchedulableReasons.length === 0 && lockReasons.length === 0;
   return (
     <li className="grid gap-2 rounded-[12px] border border-[#e5e8e7] bg-[#fcfbf9] px-3.5 py-3 transition-colors hover:border-[#c9badf] hover:bg-white">
@@ -131,7 +131,7 @@ function GoalTaskCard({ task }: { task: TaskListItem }) {
           {task.archived && <span className="inline-flex h-5 items-center rounded-full bg-[#f1efea] px-2 text-[11px] text-[#5e6e6a]">已归档</span>}
         </div>
       </div>
-      {task.status === 'TODO' && lockReasons.length > 0 && <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
+      {lockReasons.length > 0 && <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
         <TaskDependencyLockIcon />
         <ul className="grid min-w-0 gap-1 wrap-anywhere" aria-label="依赖锁定原因">{lockReasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
       </div>}

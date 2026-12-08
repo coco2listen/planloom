@@ -15,7 +15,8 @@ import { useServiceUnavailable } from '../../../app/service-health';
 import { ProblemError, TransportError } from '../../../lib/http';
 import type { Problem } from '../../../types/api';
 import { useTaskDetail } from '../../task/api/tasks';
-import { executionDependencyMessage, goalPrecedenceMessage, phasePrecedenceMessage } from '../../task/components/TaskDependencyLock';
+import { executionDependencyMessage } from '../../task/components/TaskDependencyLock';
+import { schedulingDependencyKey, schedulingDependencyLabel } from './SchedulingConflicts';
 
 export const errorMessage = (error: unknown) =>
   error instanceof TransportError ? '连接已中断，请检查本地服务。' : error instanceof Error ? error.message : '操作失败，请重试。';
@@ -68,8 +69,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const segmentOverlap = problem?.code === 'SEGMENT_OVERLAP';
   const unmetDeps = [...new Map((problem?.schedulingConflicts ?? []).flatMap(({ dependency }) => {
     if (!dependency) return [];
-    const key = dependency.phase ? `phase:${dependency.phase.id}` : `task:${dependency.taskId}`;
-    return [[key, dependency] as const];
+    return [[schedulingDependencyKey(dependency), dependency] as const];
   })).values()];
   const executionLock = executionDependencyMessage(problem?.dependencyLock, problem?.executionDependencies);
   const rangeError = action.invalidRangeMessage && problem?.code === 'INVALID_TIME_RANGE';
@@ -138,11 +138,8 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         {error != null && <section role="alert" className={segmentOverlap || rangeError ? 'day-alert day-conflict' : 'day-alert'}>
           {rangeError ? <p className="day-overlap-text"><CircleX size={16} aria-hidden />{action.invalidRangeMessage?.(form.getValues())}</p>
             : !segmentOverlap || !overlaps.some(s => s.state === 'RUNNING') ? <div>{segmentOverlap ? '未保存：执行时段重叠。' : errorMessage(error)}</div> : null}
-          {unmetDeps.length > 0 && <ul>{unmetDeps.map(d => d.goal
-            ? <li key={`goal:${d.goal.id}`}>{goalPrecedenceMessage([d.goal])}</li>
-            : d.phase
-            ? <li key={`phase:${d.phase.id}`}>{phasePrecedenceMessage([d.phase])}</li>
-            : <li key={`task:${d.taskId}`}>前置任务「{d.taskName}」{d.predecessorCancelled ? '已取消' : '尚未完成'}</li>)}</ul>}
+          {unmetDeps.length > 0 && <ul>{unmetDeps.map(dependency =>
+            <li key={schedulingDependencyKey(dependency)}>{schedulingDependencyLabel(dependency)}</li>)}</ul>}
           {executionLock && <p>{executionLock}</p>}
           {overlaps.length > 0 && <ul className="day-overlap-list">{overlaps.map(s => <li key={s.segmentId}>
             <div className="day-overlap-text"><CircleX size={16} aria-hidden />

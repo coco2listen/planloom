@@ -314,16 +314,15 @@ public class TaskQueryService {
             return Map.of();
         }
         List<Task> records = tasks.selectByIds(taskIds);
-        AttributionFacts facts = attributionFacts(taskIds);
+        List<Assignment> assignments = tasks.assignments(taskIds.toString());
+        References refs = references(assignments);
+        Map<Long, List<Assignment>> byTask = assignments.stream().collect(Collectors.groupingBy(Assignment::taskId));
         Map<Long, List<PredecessorVO>> predecessors = directPredecessors(taskIds);
         return records.stream().collect(Collectors.toMap(Task::id, task -> {
-            HierarchyRow path = facts.hierarchy().get(task.id());
-            List<Assignment> attributions = facts.links(task.id());
-            List<PreviewRefVO> unmetPhases = unmetPredecessorPhases(attributions, facts.references());
-            List<PreviewRefVO> unmetGoals = unmetPredecessorGoals(attributions, facts.references());
-            return new PlanTaskFacts(task.name(), displayedPath(attributions, facts.references()),
-                schedulability(task, path, attributions, facts.references(), List.of(), unmetPhases, unmetGoals),
-                predecessors.getOrDefault(task.id(), List.of()), unmetPhases, unmetGoals, task.canComplete(), false);
+            List<Assignment> attributions = byTask.getOrDefault(task.id(), List.of());
+            return new PlanTaskFacts(task.name(), displayedPath(attributions, refs),
+                predecessors.getOrDefault(task.id(), List.of()), unmetPredecessorPhases(attributions, refs),
+                unmetPredecessorGoals(attributions, refs), task.canComplete(), false);
         }));
     }
 
@@ -331,17 +330,9 @@ public class TaskQueryService {
         return planFacts(taskIds);
     }
 
-    public Map<Long, TaskReferenceFacts> referenceFacts(Set<Long> taskIds) {
-        if (taskIds.isEmpty()) {
-            return Map.of();
-        }
-        List<Assignment> assignments = tasks.assignments(taskIds.toString());
-        References refs = references(assignments);
-        Map<Long, List<Assignment>> byTask = assignments.stream().collect(Collectors.groupingBy(Assignment::taskId));
-        Map<Long, List<PredecessorVO>> predecessors = directPredecessors(taskIds);
-        return tasks.names(taskIds).stream().collect(Collectors.toMap(TaskMapper.TaskReferenceRow::id,
-            task -> new TaskReferenceFacts(task.name(), displayedPath(byTask.getOrDefault(task.id(), List.of()), refs),
-                predecessors.getOrDefault(task.id(), List.of()))));
+    public String taskName(Long taskId) {
+        TaskMapper.TaskReferenceRow task = taskId == null ? null : tasks.reference(taskId);
+        return task == null ? null : task.name();
     }
 
     public Map<Long, List<GoalDependencyTask>> goalDependencyTasks(Set<Long> goalIds) {
@@ -795,13 +786,7 @@ public class TaskQueryService {
         SchedulabilityVO schedulability, SchedulabilityVO learningSchedulability) {
     }
 
-    public record TaskReferenceFacts(String name, List<String> goalPath, List<PredecessorVO> predecessors) {
-        public List<PredecessorVO> unmetPredecessors() {
-            return predecessors.stream().filter(predecessor -> !predecessor.satisfied()).toList();
-        }
-    }
-
-    public record PlanTaskFacts(String name, List<String> goalPath, SchedulabilityVO schedulability,
+    public record PlanTaskFacts(String name, List<String> goalPath,
         List<PredecessorVO> predecessors, List<PreviewRefVO> unmetPredecessorPhases,
         List<PreviewRefVO> unmetPredecessorGoals, boolean completable,
         boolean deleted) {

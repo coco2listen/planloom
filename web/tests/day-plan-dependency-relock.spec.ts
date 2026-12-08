@@ -4,7 +4,7 @@ import type { GoalDetail } from '../src/features/goal/types/goal'
 import type { ActivityTagVO } from '../src/features/schedule/types/schedule'
 import { businessDays, data, test } from './isolated-server'
 
-for (const kind of ['目标', '阶段'] as const) {
+for (const kind of ['目标', '阶段', '任务'] as const) {
   test(`${kind}回锁后既有计划项仍可执行，计划外活动显示锁因并禁用计时`, async ({ page, request }) => {
     const { currentBusinessDay } = await businessDays(request)
     const date = currentBusinessDay.businessDate
@@ -35,8 +35,17 @@ for (const kind of ['目标', '阶段'] as const) {
       )
       blocker = upstream.goalId
       await data(await request.patch('/api/goals/' + goalId, { data: { predecessorGoalIds: [blocker] } }))
-    } else {
+    } else if (kind === '阶段') {
       await data(await request.patch('/api/phases/' + next.phaseId, { data: { predecessorPhaseIds: [blocker] } }))
+    } else {
+      blockerName = '核对报告数据'
+      const predecessor = await data<{ taskId: string }>(await request.post('/api/tasks/root', {
+        data: { name: blockerName, activityTagId, phaseId: next.phaseId },
+      }), 201)
+      blocker = predecessor.taskId
+      await data(await request.patch('/api/tasks/' + taskId, {
+        data: { dependencies: [{ dependsOnTaskId: blocker, unmetReason: '用核对后的数据准备汇报' }] },
+      }))
     }
     const lockMessage = `等待前置${kind} 「${blockerName}」`
     await data(await request.post(dayPath + '/unplanned-activities', {
@@ -75,7 +84,9 @@ for (const kind of ['目标', '阶段'] as const) {
     await expect(item.getByRole('button', { name: '暂停计时', exact: true })).toBeVisible()
     const day = await data<DayPlanVO>(await request.get(dayPath))
     expect(day.runningTimer?.ownerId).toBe(planned.planItemId)
-    const blockerRefs = kind === '目标' ? day.items[0].dependencyLock?.goals : day.items[0].dependencyLock?.phases
-    expect(blockerRefs?.map(entry => entry.id)).toEqual([blocker])
+    const lock = day.items[0].dependencyLock
+    const blockerIds = kind === '目标' ? lock?.goals.map(entry => entry.id)
+      : kind === '阶段' ? lock?.phases.map(entry => entry.id) : lock?.tasks.map(entry => entry.task.id)
+    expect(blockerIds).toEqual([blocker])
   })
 }

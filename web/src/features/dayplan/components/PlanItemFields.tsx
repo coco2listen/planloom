@@ -1,7 +1,7 @@
 import { useQueries } from '@tanstack/react-query';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select';
-import { goalDetailQuery } from '../../goal/api/goals';
+import { goalDetailQuery, useListGoals } from '../../goal/api/goals';
 import { distinctGoalLabels } from '../../goal/types/goal';
 import { useDueReviewRounds } from '../../repetition/api/repetition';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
@@ -17,7 +17,10 @@ function taskLockMessage(task?: TaskListItem) {
     taskDependencyMessage(task?.unmetPredecessors ?? [])].filter(Boolean).join(' · ');
 }
 
-function useActiveTaskGoals(tasks: readonly TaskListItem[]) {
+function useActiveTaskGoals(tasks: readonly TaskListItem[], enabled: boolean) {
+  const goalList = useListGoals({ status: 'active,paused' }, enabled);
+  const lockedGoals = enabled ? goalList.data?.items.filter(goal => !goal.archived
+    && (goal.status === 'ACTIVE' || goal.status === 'PAUSED') && goal.unmetPredecessorGoals.length) ?? [] : [];
   const goalIds = new Set<string>();
   const phaseTasks = new Map<string, TaskListItem[]>();
   for (const task of tasks) {
@@ -32,6 +35,7 @@ function useActiveTaskGoals(tasks: readonly TaskListItem[]) {
       members.push(task);
     }
   }
+  lockedGoals.forEach(goal => goalIds.add(goal.goalId));
   const details = useQueries({ queries: Array.from(goalIds, goalDetailQuery) });
   const goals: ActiveTaskGoal[] = [];
   for (const { data } of details) {
@@ -50,14 +54,17 @@ function useActiveTaskGoals(tasks: readonly TaskListItem[]) {
         tasks: (members ?? []).map(task => ({ id: task.taskId, name: task.name, lockMessage: taskLockMessage(task) })),
       }];
     });
-    if (phases.length) goals.push({ id: data.goal.goalId, name: data.goal.name, lockMessage: goalLock, phases });
+    if (phases.length || goalLock) goals.push({ id: data.goal.goalId, name: data.goal.name, lockMessage: goalLock, phases });
   }
   const labels = distinctGoalLabels(new Map(goals.map(goal => [goal.id, goal.name])));
   return {
     goals: goals.map(goal => ({ ...goal, name: labels.get(goal.id) ?? goal.name })),
-    loading: details.some(query => query.isPending),
-    error: details.some(query => query.isError),
-    retry: () => details.filter(query => query.isError).forEach(query => { void query.refetch(); }),
+    loading: (enabled && goalList.isPending) || details.some(query => query.isPending),
+    error: goalList.isError || details.some(query => query.isError),
+    retry: () => {
+      if (goalList.isError) void goalList.refetch();
+      details.filter(query => query.isError).forEach(query => { void query.refetch(); });
+    },
   };
 }
 
@@ -86,7 +93,7 @@ export function PlanItemFields({ date, allowEmpty, activeTasksOnly, freeSlot, ta
   const dueRounds = useDueReviewRounds(date, reviewMode && !selectedTaskId);
   const scope = taskDetail.isSuccess ? taskDetail.data.task.executionScope : undefined;
   const tasks = taskList.data?.items ?? [];
-  const active = useActiveTaskGoals(activeTaskMode ? tasks : []);
+  const active = useActiveTaskGoals(activeTaskMode ? tasks : [], Boolean(activeTaskMode));
   const setTaskTag = (taskId: string) => {
     const tag = tasks.find(candidate => candidate.taskId === taskId)?.activityTag;
     if (tag && availableTags.some(candidate => candidate.activityTagId === tag.activityTagId)) {

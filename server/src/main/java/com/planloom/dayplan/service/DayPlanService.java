@@ -65,7 +65,6 @@ import com.planloom.settings.service.BusinessDayService;
 import com.planloom.task.model.vo.DependencyLockVO;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.PlanTaskFacts;
-import com.planloom.task.service.TaskQueryService.TaskReferenceFacts;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -281,7 +280,7 @@ public class DayPlanService {
         LocalDate date = LocalDate.parse(item.getBusinessDate());
         writableDay(date, now);
         List<ExecutionFact> facts = executionFacts(
-            execution.planItemExecution(item.getId(), itemTitle(item, taskName(taskFact(item.getTaskId()))), date));
+            execution.planItemExecution(item.getId(), itemTitle(item, taskQuery.taskName(item.getTaskId())), date));
         if (!facts.isEmpty() || reviewPasses.hasPlanItemPass(item.getId())) {
             throw new BusinessException(HttpStatus.CONFLICT, PLAN_ITEM_HAS_EXECUTION_FACTS, "计划项已有有效执行事实",
                 problem -> problem.setExecutionFacts(facts));
@@ -346,10 +345,6 @@ public class DayPlanService {
             return false;
         }
         return taskId == null || Objects.equals(recordId(taskId), sequence.taskId());
-    }
-
-    private TaskReferenceFacts taskFact(Long taskId) {
-        return taskId == null ? null : taskQuery.referenceFacts(Set.of(taskId)).get(taskId);
     }
 
     private static void checkDependencies(PlanItem item, DependencyLockVO lock) {
@@ -430,10 +425,6 @@ public class DayPlanService {
     }
 
     private static String taskName(PlanTaskFacts task) {
-        return task == null ? null : task.name();
-    }
-
-    private static String taskName(TaskReferenceFacts task) {
         return task == null ? null : task.name();
     }
 

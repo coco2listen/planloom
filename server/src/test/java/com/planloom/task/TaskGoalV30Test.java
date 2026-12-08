@@ -84,7 +84,7 @@ class TaskGoalV30Test {
         String parent = createTask("父任务", "\"needsReview\":true,\"phaseId\":\"" + firstPhase + "\"");
         String child = createTask("子任务", "\"parentTaskId\":\"" + parent + "\"");
         assertThat(task(child).path("phaseId").isNull()).isTrue();
-        assertThat(tasks.referenceFacts(Set.of(Long.valueOf(child))).get(Long.valueOf(child)).goalPath()).isEmpty();
+        assertThat(tasks.planFacts(Set.of(Long.valueOf(child))).get(Long.valueOf(child)).goalPath()).isEmpty();
 
         JsonNode preview = send(post("/api/tasks/" + parent + "/complete/preview"), 200).path("data");
         assertThat(preview.at("/task/id").asString()).isEqualTo(parent);
@@ -178,7 +178,7 @@ class TaskGoalV30Test {
             .path("graphViolation");
         assertThat(dependency.path("relation").asString()).isEqualTo("TASK_DEPENDENCY");
         assertThat(dependency.path("kind").asString()).isEqualTo("CYCLE");
-        assertThat(tasks.referenceFacts(Set.of(Long.valueOf(rootId))).get(Long.valueOf(rootId)).unmetPredecessors())
+        assertThat(tasks.planFacts(Set.of(Long.valueOf(rootId))).get(Long.valueOf(rootId)).dependencyLock().tasks())
             .hasSize(1);
 
         JsonNode parent = send(write(patch("/api/tasks/" + rootId), "{\"parentTaskId\":\"" + child + "\"}"), 422)

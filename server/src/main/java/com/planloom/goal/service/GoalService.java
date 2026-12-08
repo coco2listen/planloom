@@ -640,8 +640,8 @@ public class GoalService {
         DependencyGraph<Long> graph = GoalAttributionService.phaseGraph(edges);
         Map<Long, Phase> phaseById = phases.stream().collect(Collectors.toMap(Phase::id, Function.identity()));
         return phases.stream().collect(Collectors.toMap(Phase::id, phase -> GoalAttributionService
-            .unmetPhaseIds(graph, phase.id(), id -> PhaseTaskCount.status(phaseById.get(id), counts.get(id))).stream()
-            .map(id -> GoalAttributionService.phaseRef(id, phaseById.get(id).name())).toList()));
+            .unmetPhaseRefs(graph, phase.id(), id -> PhaseTaskCount.status(phaseById.get(id), counts.get(id)),
+                id -> phaseById.get(id).name())));
     }
 
     private Map<Long, PhaseTaskCount> phaseTaskCounts(Collection<Long> phaseIds) {

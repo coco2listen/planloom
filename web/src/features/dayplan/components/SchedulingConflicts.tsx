@@ -13,6 +13,20 @@ const schedulingConflictLabels: Record<SchedulingConflictType, string> = {
   NOT_SCHEDULABLE: '不可排程',
 };
 
+type Dependency = NonNullable<SchedulingConflictVO['dependency']>;
+
+export function schedulingDependencyKey(dependency: Dependency) {
+  if (dependency.goal) return `goal:${dependency.goal.id}`;
+  if (dependency.phase) return `phase:${dependency.phase.id}`;
+  return `task:${dependency.taskId}`;
+}
+
+export function schedulingDependencyLabel(dependency: Dependency) {
+  if (dependency.goal) return goalPrecedenceMessage([dependency.goal]);
+  if (dependency.phase) return phasePrecedenceMessage([dependency.phase]);
+  return `前置任务「${dependency.taskName}」${dependency.predecessorCancelled ? '已取消' : '尚未完成'}`;
+}
+
 function breakConflictText({ gapMinutes, requiredMinutes, focusLimitMinutes, delayedRestUnavailable }:
   NonNullable<SchedulingConflictVO['missingBreak']>) {
   if (focusLimitMinutes) return `专注时段超过 ${focusLimitMinutes} 分钟，请分段或另选时段。`;
@@ -27,11 +41,7 @@ export function SchedulingConflicts({ conflicts, zone }: {
   return <>{conflicts.map((conflict, index) => <div className="day-alert" key={`${conflict.type}-${conflict.anchorAt}-${index}`}>
     {schedulingConflictLabels[conflict.type]} · {displayTime(conflict.anchorAt, zone)}
     {conflict.occupation && <p>{conflict.occupation.activityTag.name} · {displayRange(conflict.occupation.timeRange, zone)}</p>}
-    {conflict.dependency && <p>{conflict.dependency.goal
-      ? goalPrecedenceMessage([conflict.dependency.goal])
-      : conflict.dependency.phase
-      ? phasePrecedenceMessage([conflict.dependency.phase])
-      : `前置任务「${conflict.dependency.taskName}」${conflict.dependency.predecessorCancelled ? '已取消' : '尚未完成'}`}</p>}
+    {conflict.dependency && <p>{schedulingDependencyLabel(conflict.dependency)}</p>}
     {conflict.missingBreak && <p>{breakConflictText(conflict.missingBreak)}</p>}
     {conflict.notSchedulable && <p>{notSchedulableReasons[conflict.notSchedulable.reason]}</p>}
   </div>)}</>;

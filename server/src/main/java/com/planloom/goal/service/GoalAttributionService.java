@@ -66,9 +66,11 @@ public class GoalAttributionService {
         Map<Long, PhaseRecord> phaseRecords = goalPhases.stream()
             .collect(Collectors.toMap(PhaseRecord::id, Function.identity()));
         Map<Long, PhaseRow> foundPhases = requestedPhases.stream()
-            .map(row -> new PhaseRow(row.id(), row.goalId(), row.name(), phaseStatus(row, counts.get(row.id())),
-                unmetPhaseIds(precedence, row.id(), id -> phaseStatus(phaseRecords.get(id), counts.get(id))).stream()
-                    .map(id -> phaseRef(id, phaseRecords.get(id).name())).toList()))
+            .map(row -> new PhaseRow(row.id(), row.goalId(), row.name(),
+                PhaseTaskCount.status(row.status(), counts.get(row.id())),
+                unmetPhaseRefs(precedence, row.id(),
+                    id -> PhaseTaskCount.status(phaseRecords.get(id).status(), counts.get(id)),
+                    id -> phaseRecords.get(id).name())))
             .collect(Collectors.toMap(PhaseRow::id, Function.identity()));
         Map<Long, List<PhaseRecord>> phasesByGoal = goalPhases.stream()
             .collect(Collectors.groupingBy(PhaseRecord::goalId));
@@ -121,13 +123,13 @@ public class GoalAttributionService {
             .sorted().toList();
     }
 
-    static PreviewRefVO phaseRef(long id, String name) {
-        return new PreviewRefVO(RefTargetType.PHASE, Long.toString(id), name, false);
+    static List<PreviewRefVO> unmetPhaseRefs(DependencyGraph<Long> graph, long phaseId,
+        Function<Long, Phase.Status> statuses, Function<Long, String> names) {
+        return unmetPhaseIds(graph, phaseId, statuses).stream().map(id -> phaseRef(id, names.apply(id))).toList();
     }
 
-    private static Phase.Status phaseStatus(PhaseRecord row, PhaseTaskCount count) {
-        return row.status() != Phase.Status.CANCELLED && count != null && count.total() > 0
-            && count.done() == count.total() ? Phase.Status.COMPLETED : row.status();
+    static PreviewRefVO phaseRef(long id, String name) {
+        return new PreviewRefVO(RefTargetType.PHASE, Long.toString(id), name, false);
     }
 
     private static Status goalStatus(GoalRecord row, List<PhaseRecord> phases, Map<Long, PhaseTaskCount> counts) {
@@ -141,7 +143,7 @@ public class GoalAttributionService {
             return row.status();
         }
         boolean completed = activePhases.stream()
-            .allMatch(phase -> phaseStatus(phase, counts.get(phase.id())) == Phase.Status.COMPLETED);
+            .allMatch(phase -> PhaseTaskCount.status(phase.status(), counts.get(phase.id())) == Phase.Status.COMPLETED);
         return completed ? Status.COMPLETED : row.status();
     }
 

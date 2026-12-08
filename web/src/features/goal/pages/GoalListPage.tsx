@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, type FocusEvent, 
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Feedback } from '../../../components/common/Feedback';
+import { UiStatusPill } from '../../../components/common/DesignPills';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { useListGoals } from '../api/goals';
@@ -161,9 +162,7 @@ function GoalBentoCard({ item, selected, onNavigate, onFocus }: { item: GoalList
             aria-label={`优先级：${priorityShort[item.priority]}`}>{priorityShort[item.priority]}</span>
           {item.recentFocus && <span className="sr-only">近期重点</span>}
           {item.archived && <span className="sr-only">已归档</span>}
-          {goalLock && <span className="inline-flex h-[22px] items-center gap-1 rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground">
-            <Lock size={11} aria-hidden="true" />依赖锁定
-          </span>}
+          {goalLock && <UiStatusPill kind="warning">依赖锁定</UiStatusPill>}
           {!goalLock && blockers.length > 0 && (
             <Popover>
               <PopoverTrigger type="button" className="relative z-[1] inline-flex h-[22px] flex-none cursor-pointer items-center gap-[3px] rounded-full bg-[#fef6e4] px-[7px] text-[11px] font-medium whitespace-nowrap text-[#8c5a00]" aria-label="查看依赖锁定原因">

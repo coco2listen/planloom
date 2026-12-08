@@ -99,7 +99,8 @@
   color: #4e3b65;
 }
 
-.active-task-picker button:focus-visible {
+.active-task-picker button:focus-visible,
+.active-task-menu:focus-visible {
   outline: 2px solid #75548e;
   outline-offset: -2px;
 }

@@ -115,14 +115,10 @@ export function ActiveTaskPicker({
 
     position();
     if (nextFocus.current !== null) {
-      const level = menu.children[nextFocus.current];
-      const first = level?.querySelector<HTMLButtonElement>('button:not(:disabled)');
-      if (first) {
-        first.focus({ preventScroll: true });
-        menu.scrollLeft = menu.scrollWidth;
-      } else {
-        menu.focus({ preventScroll: true });
-      }
+      const level = menu.children[nextFocus.current] as HTMLElement | undefined;
+      const target = level?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? level ?? menu;
+      target.focus({ preventScroll: true });
+      menu.scrollLeft = menu.scrollWidth;
       nextFocus.current = null;
     }
 
@@ -182,7 +178,7 @@ export function ActiveTaskPicker({
     <div id={id + '-options'} ref={popup} popover="manual" tabIndex={-1}
       className="active-task-popup" role="group" aria-label="选择任务" onKeyDown={onMenuKey}>
       {open && <>
-        <section className="active-task-menu" aria-label="目标" data-picker-level="goal">
+        <section className="active-task-menu" aria-label="目标" data-picker-level="goal" tabIndex={-1}>
           <div className="active-task-menu-title">目标</div>
           {goals.map(item => item.lockMessage
             ? <div key={item.id} className="active-task-locked-goal">
@@ -196,7 +192,7 @@ export function ActiveTaskPicker({
           {!error && loading && <p role="status">正在读取任务…</p>}
           {!error && !loading && !goals.length && <p role="status">没有可选任务</p>}
         </section>
-        {goal && <section key={goal.id} className="active-task-menu" aria-label="阶段" data-picker-level="phase">
+        {goal && <section key={goal.id} className="active-task-menu" aria-label="阶段" data-picker-level="phase" tabIndex={-1}>
           <div className="active-task-menu-title">阶段</div>
           <div className="active-task-parent-name">{goal.name}</div>
           {goal.phases.map(item => item.lockMessage
@@ -204,7 +200,7 @@ export function ActiveTaskPicker({
             : <button key={item.id} type="button" aria-expanded={item === phase}
               onClick={() => openChild({ goalId: goal.id, phaseId: item.id }, 2)}>{item.name}</button>)}
         </section>}
-        {phase && <section key={phase.id} className="active-task-menu" aria-label="任务" data-picker-level="task">
+        {phase && <section key={phase.id} className="active-task-menu" aria-label="任务" data-picker-level="task" tabIndex={-1}>
           <div className="active-task-menu-title">任务</div>
           {phase.tasks.map(task => <button key={task.id} type="button" aria-current={task.id === value || undefined}
             disabled={Boolean(task.lockMessage)} onClick={() => selectTask(task.id)}>

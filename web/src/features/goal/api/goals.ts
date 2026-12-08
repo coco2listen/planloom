@@ -29,9 +29,9 @@ const goalDependencyBlockers = z.array(z.object({
   task: z.object({ id: z.string(), name: z.string() }),
   unmetPredecessors: z.array(taskUnmetPredecessorSchema),
   unmetPredecessorPhases: z.array(unmetPredecessorPhaseSchema),
-  unmetPredecessorGoals: z.array(unmetPredecessorGoalSchema).optional(),
+  unmetPredecessorGoals: z.array(unmetPredecessorGoalSchema),
 }).refine(blocker => blocker.unmetPredecessors.length > 0 || blocker.unmetPredecessorPhases.length > 0
-  || (blocker.unmetPredecessorGoals?.length ?? 0) > 0));
+  || blocker.unmetPredecessorGoals.length > 0));
 const goalNameSortKey = (name: string) => [...name].map(ch => { const u = ch.toUpperCase(), l = ([...u].length === 1 ? u : ch).toLowerCase(); return l === 'i\u0307' ? 'i' : l; }).join('');
 const goalSortValue: Record<GoalSort, (i: GoalListItem) => string | number | null> = {
   DEADLINE: i => i.deadlineDate, PRIORITY: i => i.priority, CREATED_AT: i => i.createdAt, INVESTMENT: i => i.totalInvestmentSeconds, NAME: i => goalNameSortKey(i.name),

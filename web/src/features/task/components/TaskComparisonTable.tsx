@@ -145,8 +145,8 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
               const timeUsed = actualSecs != null && item.estimatedMinutes != null && actualSecs >= item.estimatedMinutes * 60;
               const readings = [['estimate', '预计', item.estimatedMinutes], ['actual', '已用', usedMinutes(item)]] as const;
               const scopeRows = item.scope ? [['说明', item.scope.description], ['范围', item.scope.executionScope], ['完成标准', item.scope.completionCriteria]].filter(([, v]) => v?.trim()) : [];
-              const routeLock = item.status === 'TODO' ? [goalPrecedenceMessage(item.unmetPredecessorGoals),
-                phasePrecedenceMessage(item.unmetPredecessorPhases)].filter(Boolean).join(' · ') : null;
+              const routeLock = [goalPrecedenceMessage(item.unmetPredecessorGoals),
+                phasePrecedenceMessage(item.unmetPredecessorPhases)].filter(Boolean).join(' · ');
               const lockReasons = [routeLock, taskDependencyMessage(item.unmetPredecessors ?? [])].filter(Boolean).join(' · ');
               return <tr key={item.taskId} data-id={item.taskId} data-highlighted={item.taskId === highlighted || undefined}
                 onClick={e => {
