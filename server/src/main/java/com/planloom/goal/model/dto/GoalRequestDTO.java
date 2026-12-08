@@ -46,10 +46,12 @@ public interface GoalRequestDTO {
         @JsonInclude(JsonInclude.Include.NON_NULL) @JsonSetter(nulls = Nulls.FAIL) Boolean recentFocus,
         @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid CreateGoalPhaseDTO> phases,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonSetter(nulls = Nulls.FAIL) List<
-            @NotNull @Valid CreateGoalTaskDTO> tasks) {
+            @NotNull @Valid CreateGoalTaskDTO> tasks,
+        @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Pattern(regexp = "[0-9]{1,19}") String> predecessorGoalIds) {
         public CreateGoalDTO {
             phases = phases == null ? List.of() : phases;
             tasks = tasks == null ? List.of() : tasks;
+            predecessorGoalIds = predecessorGoalIds == null ? List.of() : predecessorGoalIds;
         }
     }
 
@@ -253,7 +255,8 @@ public interface GoalRequestDTO {
         Priority priority,
         @JsonInclude(JsonInclude.Include.NON_NULL) JsonNullable<GoalNature> nature,
         @JsonInclude(JsonInclude.Include.NON_NULL) JsonNullable<@Size(max = 4000) String> progressNote,
-        @JsonInclude(JsonInclude.Include.NON_NULL) @JsonSetter(nulls = Nulls.FAIL) Boolean recentFocus) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) @JsonSetter(nulls = Nulls.FAIL) Boolean recentFocus,
+        @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Pattern(regexp = "[0-9]{1,19}") String> predecessorGoalIds) {
     }
 
     @Builder

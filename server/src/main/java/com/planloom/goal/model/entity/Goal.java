@@ -21,6 +21,10 @@ public record Goal(
         ACTIVE,
         PAUSED,
         COMPLETED,
-        CANCELLED
+        CANCELLED;
+
+        public boolean satisfiesPrecedence() {
+            return this == COMPLETED || this == CANCELLED;
+        }
     }
 }

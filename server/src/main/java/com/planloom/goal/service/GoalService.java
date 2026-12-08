@@ -14,6 +14,8 @@ import com.planloom.decision.service.DecisionService;
 import com.planloom.decision.service.DecisionService.DeletedTarget;
 import com.planloom.goal.converter.GoalReadConverter;
 import com.planloom.goal.converter.GoalReadConverter.PhaseProgress;
+import com.planloom.goal.mapper.GoalAttributionMapper;
+import com.planloom.goal.mapper.GoalAttributionMapper.GoalRecord;
 import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.mapper.GoalMapper.PhaseTask;
 import com.planloom.goal.mapper.GoalMapper.PhaseTaskCount;
@@ -41,6 +43,7 @@ import com.planloom.goal.model.dto.GoalRequestDTO.SwitchPhaseDTO;
 import com.planloom.goal.model.dto.GoalRequestDTO.UpdateGoalDTO;
 import com.planloom.goal.model.dto.GoalRequestDTO.UpdatePhaseDTO;
 import com.planloom.goal.model.entity.Goal;
+import com.planloom.goal.model.entity.GoalPrecedence;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
 import com.planloom.goal.model.vo.GoalResponseVO.GoalCreatedVO;
@@ -56,6 +59,8 @@ import com.planloom.goal.model.vo.GoalResponseVO.GoalWriteOutcomeVO.Outcome;
 import com.planloom.goal.model.vo.GoalResponseVO.IdMappingVO;
 import com.planloom.goal.model.vo.GoalResponseVO.IdMappingVO.Type;
 import com.planloom.goal.model.vo.GoalResponseVO.PhaseVO;
+import com.planloom.goal.service.GoalAttributionService.GoalRow;
+import com.planloom.goal.service.GoalAttributionService.References;
 import com.planloom.rule.service.RuleService;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.task.model.dto.TaskRequestDTO.CreateTaskDTO;
@@ -105,6 +110,8 @@ public class GoalService {
     private final GoalMapper mapper;
     private final PhaseMapper phaseRows;
     private final GoalReadConverter views;
+    private final GoalAttributionService attribution;
+    private final GoalAttributionMapper attributionMapper;
     private final TaskService tasks;
     private final TaskExecutionReadService execution;
     private final TaskQueryService taskQuery;
@@ -129,6 +136,9 @@ public class GoalService {
             Objects.requireNonNullElse(input.priority(), Goal.Priority.MEDIUM), Goal.Status.ACTIVE, null, time,
             time, input.nature(), input.progressNote(), Boolean.TRUE.equals(input.recentFocus()));
         mapper.insert(goal);
+        if (!input.predecessorGoalIds().isEmpty()) {
+            updateGoalPrecedences(goal, input.predecessorGoalIds());
+        }
         insertPhases(input.phases(), refs, goalId, time);
 
         if (!input.tasks().isEmpty()) {
@@ -153,7 +163,8 @@ public class GoalService {
         List<Phase> phases = mapper.phases(goal);
         List<PhasePrecedence> edges = mapper.precedences(goal);
         Map<Long, PhaseTaskCount> counts = phaseTaskCounts(phases.stream().map(Phase::id).toList());
-        return views.phases(owner, List.of(row), edges, counts, phaseBlockers(phases, edges, counts)).getFirst();
+        return views.phases(owner, List.of(row), edges, counts, phaseBlockers(phases, edges, counts),
+            attribution.references(Set.of(goal), Set.of()).goals().get(goal).unmetPredecessorGoals()).getFirst();
     }
 
     public GoalListVO list(GoalListQueryDTO filters) {
@@ -169,15 +180,18 @@ public class GoalService {
         Map<Long, List<Phase>> byGoal = phases.stream().collect(Collectors.groupingBy(Phase::goalId));
         Map<Long, PhaseTaskCount> counts = phaseTaskCounts(phases.stream().map(Phase::id).toList());
         Map<Long, Investment> investments = goalInvestments(phases, YearMonth.from(today));
-        Map<Long, List<GoalDependencyTask>> taskDependencies = filters.includeDependencyBlockers()
-            ? taskQuery.goalDependencyTasks(goals.stream().map(Goal::id).collect(Collectors.toSet())) : Map.of();
+        Set<Long> goalIds = goals.stream().map(Goal::id).collect(Collectors.toSet());
+        References references = attribution.references(goalIds, Set.of());
+        Map<Long, List<GoalDependencyTask>> taskDependencies = taskQuery.goalDependencyTasks(goalIds);
         List<GoalListItemVO> items = goals.stream()
             .map(goal -> {
                 PhaseProgress progress = PhaseProgress.from(
-                    views.phases(goal, byGoal.getOrDefault(goal.id(), List.of()), List.of(), counts, Map.of()));
-                return views.item(goal, progress.status(goal), progress, investments.get(goal.id()), today,
-                    filters.includeDependencyBlockers()
-                        ? dependencyBlockers(taskDependencies.getOrDefault(goal.id(), List.of())) : null);
+                    views.phases(goal, byGoal.getOrDefault(goal.id(), List.of()), List.of(), counts, Map.of(),
+                        List.of()));
+                List<GoalDependencyTask> todo = taskDependencies.getOrDefault(goal.id(), List.of());
+                List<GoalTaskDependencyVO> blockers = dependencyBlockers(todo);
+                return views.item(goal, references.goals().get(goal.id()), progress, investments.get(goal.id()),
+                    today, blockers.size() == todo.size() ? blockers : List.of(), filters.includeDependencyBlockers());
             })
             .filter(item -> filters.statuses().isEmpty() || filters.statuses().contains(item.status()))
             .filter(item -> item.deadlineHint() != null || filters.deadline() != GoalListQueryDTO.Deadline.OVERDUE
@@ -204,8 +218,13 @@ public class GoalService {
             edits.submitNullable("nature", current.nature(), input.nature()),
             edits.submitNullable("progressNote", current.progressNote(), input.progressNote()),
             edits.submit("recentFocus", current.recentFocus(), input.recentFocus()));
-        edits.requireSubmitted();
-        if (edits.changed()) {
+        boolean precedenceChanged = false;
+        if (input.predecessorGoalIds() == null) {
+            edits.requireSubmitted();
+        } else {
+            precedenceChanged = updateGoalPrecedences(current, input.predecessorGoalIds());
+        }
+        if (edits.changed() || precedenceChanged) {
             mapper.updateGoalProperties(next);
         }
         boolean impact = edits.changed(DEADLINE_DATE) || edits.changed(PRIORITY) || edits.changed(COMPLETION_CRITERIA);
@@ -529,14 +548,84 @@ public class GoalService {
         added.forEach(mapper::insertPrecedence);
     }
 
+    private boolean updateGoalPrecedences(Goal goal, List<String> predecessorIds) {
+        long goalId = goal.id();
+        List<GoalPrecedence> existing = attributionMapper.goalPrecedences();
+        Set<GoalPrecedence> previous = existing.stream().filter(edge -> edge.successorGoalId() == goalId)
+            .collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<GoalPrecedence> proposed = new LinkedHashSet<>();
+        for (String value : predecessorIds) {
+            long predecessorId = parseRefId(value);
+            if (predecessorId == goalId) {
+                throw invalidReference("目标不能作为自身的前置目标");
+            }
+            if (!proposed.add(new GoalPrecedence(predecessorId, goalId))) {
+                throw invalidReference("前置目标不能重复");
+            }
+        }
+        if (proposed.equals(previous)) {
+            return false;
+        }
+        if (goal.archivedAt() != null) {
+            throw archivedPrecedenceConflict(goal);
+        }
+        List<GoalPrecedence> added = proposed.stream().filter(edge -> !previous.contains(edge)).toList();
+        List<GoalPrecedence> removed = previous.stream().filter(edge -> !proposed.contains(edge)).toList();
+        Set<Long> changedPredecessors = new HashSet<>();
+        added.forEach(edge -> changedPredecessors.add(edge.predecessorGoalId()));
+        removed.forEach(edge -> changedPredecessors.add(edge.predecessorGoalId()));
+        List<GoalRecord> changedGoals = attributionMapper.goals(changedPredecessors.toString());
+        if (changedGoals.size() != changedPredecessors.size()) {
+            throw invalidReference("未找到前置目标");
+        }
+        changedGoals.stream().filter(row -> row.archivedAt() != null).findFirst().ifPresent(row -> {
+            throw archivedPrecedenceConflict(requireGoal(row.id()));
+        });
+        List<GoalPrecedence> edges = new ArrayList<>(existing);
+        edges.removeAll(previous);
+        edges.addAll(proposed);
+        DependencyGraph<Long> graph = GoalAttributionService.goalGraph(edges);
+        graph.cycle().ifPresent(path -> {
+            GraphViolation violation = new GraphViolation(GraphViolation.Relation.GOAL_PRECEDENCE,
+                GraphViolation.Kind.CYCLE, path.stream().map(String::valueOf).toList());
+            throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.GRAPH_INVALID,
+                "目标先后关系存在环", problem -> problem.setGraphViolation(violation));
+        });
+        if (!added.isEmpty() && effectiveStatus(goal) == Goal.Status.COMPLETED) {
+            Set<Long> addedPredecessors = added.stream().map(GoalPrecedence::predecessorGoalId)
+                .collect(Collectors.toSet());
+            Map<Long, GoalRow> rows = attribution.references(addedPredecessors, List.of(), edges).goals();
+            if (added.stream().anyMatch(edge -> {
+                GoalRow predecessor = rows.get(edge.predecessorGoalId());
+                return !predecessor.status().satisfiesPrecedence() || !predecessor.unmetPredecessorGoals().isEmpty();
+            })) {
+                throw invalidReference("不能为已完成的目标新增未满足的前置目标");
+            }
+        }
+        removed.forEach(mapper::deleteGoalPrecedence);
+        added.forEach(mapper::insertGoalPrecedence);
+        return true;
+    }
+
+    private BusinessException archivedPrecedenceConflict(Goal goal) {
+        Goal.Status status = effectiveStatus(goal);
+        return new BusinessException(HttpStatus.CONFLICT, ProblemCode.INVALID_STATUS_TRANSITION,
+            "不能修改已归档目标的先后关系", problem -> problem.setCurrentStatus(status.name()));
+    }
+
     private GoalDetailVO detailAt(long id, LocalDate today) {
         Goal goal = requireGoal(id);
         List<Phase> phases = mapper.phases(id);
         List<PhasePrecedence> edges = mapper.precedences(id);
         Map<Long, PhaseTaskCount> counts = phaseTaskCounts(phases.stream().map(Phase::id).toList());
-        return views.detail(goal, today,
-            views.phases(goal, phases, edges, counts, phaseBlockers(phases, edges, counts)),
-            goalInvestments(phases, YearMonth.from(today)).get(id));
+        GoalRow row = attribution.references(Set.of(id), Set.of()).goals().get(id);
+        List<GoalDependencyTask> todo = taskQuery.goalDependencyTasks(Set.of(id)).getOrDefault(id, List.of());
+        List<GoalTaskDependencyVO> blockers = dependencyBlockers(todo);
+        boolean allTodoLocked = !todo.isEmpty() && blockers.size() == todo.size();
+        return views.detail(goal, row, today,
+            views.phases(goal, phases, edges, counts, phaseBlockers(phases, edges, counts),
+                row.unmetPredecessorGoals()),
+            goalInvestments(phases, YearMonth.from(today)).get(id), blockers, allTodoLocked);
     }
 
     private static Map<Long, List<PreviewRefVO>> phaseBlockers(List<Phase> phases, List<PhasePrecedence> edges,
@@ -644,12 +733,10 @@ public class GoalService {
     }
 
     private static List<GoalTaskDependencyVO> dependencyBlockers(List<GoalDependencyTask> todo) {
-        if (todo.stream()
-            .anyMatch(task -> task.unmetPredecessors().isEmpty() && task.unmetPredecessorPhases().isEmpty())) {
-            return List.of();
-        }
-        return todo.stream()
-            .map(task -> new GoalTaskDependencyVO(task.task(), task.unmetPredecessors(), task.unmetPredecessorPhases()))
+        return todo.stream().filter(task -> !task.unmetPredecessors().isEmpty()
+            || !task.unmetPredecessorPhases().isEmpty() || !task.unmetPredecessorGoals().isEmpty())
+            .map(task -> new GoalTaskDependencyVO(task.task(), task.unmetPredecessors(), task.unmetPredecessorPhases(),
+                task.unmetPredecessorGoals()))
             .toList();
     }
 

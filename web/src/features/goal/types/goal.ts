@@ -1,4 +1,4 @@
-import type { TaskUnmetPredecessor, UnmetPredecessorPhase } from '../../task/types/task';
+import type { TaskUnmetPredecessor, UnmetPredecessorGoal, UnmetPredecessorPhase } from '../../task/types/task';
 
 export const goalStatuses = { ACTIVE: '进行中', PAUSED: '已暂停', COMPLETED: '已完成', CANCELLED: '已取消' } as const;
 export const goalNatures = { OUTCOME: '结果型', ONGOING: '持续型' } as const;
@@ -47,20 +47,31 @@ export interface GoalListItem {
   priority: Priority; nature: keyof typeof goalNatures | null; recentFocus: boolean; deadlineDate: string | null;
   deadlineHint?: DueHint; phases: ProgressRatio; tasks: ProgressRatio; totalInvestmentSeconds: number | null;
   monthInvestmentSeconds: number | null; createdAt: string; updatedAt: string;
-  dependencyBlockers?: { task: { id: string; name: string }; unmetPredecessors: TaskUnmetPredecessor[]; unmetPredecessorPhases: UnmetPredecessorPhase[] }[];
+  predecessorGoalIds: string[]; successorGoalIds: string[];
+  unmetPredecessorGoals: UnmetPredecessorGoal[]; dependencyLocked: boolean;
+  dependencyBlockers?: GoalTaskDependency[];
+}
+type GoalTaskDependency = {
+  task: { id: string; name: string };
+  unmetPredecessors: TaskUnmetPredecessor[];
+  unmetPredecessorPhases: UnmetPredecessorPhase[];
+  unmetPredecessorGoals: UnmetPredecessorGoal[];
 }
 export interface GoalList { items: GoalListItem[]; total: number }
 
 export interface Phase {
   phaseId: string; name: string; description: string | null; status: keyof typeof phaseStatuses;
   expectedDate: string | null; displayOrder: number; predecessorPhaseIds: string[]; successorPhaseIds: string[];
-  unmetPredecessorPhases: UnmetPredecessorPhase[];
+  unmetPredecessorPhases: UnmetPredecessorPhase[]; unmetPredecessorGoals: UnmetPredecessorGoal[];
   tasks: ProgressRatio; allowedActions: ('UPDATE_INFO' | 'DELETE')[];
   blockedActions: { action: 'UPDATE_INFO' | 'DELETE'; reason: 'HAS_TASKS' | 'GOAL_CANCELLED' }[];
 }
 
 export interface GoalHeader extends Pick<GoalListItem,
-  'goalId' | 'name' | 'description' | 'status' | 'priority' | 'nature' | 'recentFocus' | 'deadlineDate' | 'deadlineHint'> {
+  'goalId' | 'name' | 'description' | 'status' | 'priority' | 'nature' | 'recentFocus' | 'deadlineDate' | 'deadlineHint'
+  | 'predecessorGoalIds' | 'successorGoalIds' | 'unmetPredecessorGoals' | 'dependencyLocked'> {
+  predecessorGoals: UnmetPredecessorGoal[]; successorGoals: UnmetPredecessorGoal[];
+  dependencyBlockers: GoalTaskDependency[];
   archivedAt: string | null; currentLevel: string | null; expectedOutcome: string | null;
   completionCriteria: string | null; resourceLimits: string | null; progressNote: string | null;
   allowedActions: (GoalTransition | 'UPDATE' | 'DELETE')[]; blockedActions: { action: 'DELETE'; reason: 'HAS_TASKS' }[];

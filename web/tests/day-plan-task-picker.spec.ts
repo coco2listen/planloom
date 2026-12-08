@@ -74,3 +74,66 @@ test('选择器保留锁定阶段与任务，未开始阶段的未锁待办任�
   const task = await data<TaskDetail>(await request.get('/api/tasks/' + taskId))
   expect(task.started.started).toBe(false)
 })
+
+test('目标前置锁定会显示在无任务卡片、目标与任务详情和日计划选择器', async ({ page, request, mcp }) => {
+  const { nextBusinessDay: { businessDate } } = await businessDays(request)
+  const { goal: { goal: upstream } } = await data<{ goal: GoalDetail }>(
+    await request.post('/api/goals', { data: { name: '熟悉研究方法' } }), 201,
+  )
+  const predecessorGoalIds = [upstream.goalId]
+  const { goal: { goal: empty } } = await data<{ goal: GoalDetail }>(
+    await request.post('/api/goals', { data: { name: '拓展阅读', predecessorGoalIds } }), 201,
+  )
+  const { goal: downstream } = await mcp<{ goal: GoalDetail }>('create_goal', {
+    name: '应用研究方法', predecessorGoalIds, phases: [{ clientRef: 'work', name: '实施研究' }],
+  })
+  const detail = await mcp<GoalDetail>('get_goal_detail', { goalId: downstream.goal.goalId })
+  expect(detail.goal.unmetPredecessorGoals.map(goal => goal.id)).toEqual(predecessorGoalIds)
+  const taskName = '收集实验材料'
+  const { taskId } = await data<{ taskId: string }>(await request.post('/api/tasks/root', {
+    data: { name: taskName, phaseId: downstream.phases[0].phaseId },
+  }), 201)
+  const lockMessage = '等待前置目标 「熟悉研究方法」'
+
+  await page.goto('/goals')
+  const emptyCard = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: empty.name, exact: true }) })
+  await expect(emptyCard.getByText('依赖锁定', { exact: true })).toBeVisible()
+  await expect(emptyCard.getByText(lockMessage)).toBeVisible()
+
+  await page.getByRole('link', { name: downstream.goal.name, exact: true }).click()
+  const goalHeading = page.locator('main > header')
+  await expect(goalHeading.getByRole('link', { name: upstream.name, exact: true })).toBeVisible()
+  await expect(goalHeading.getByText(lockMessage)).toBeVisible()
+  const goalTasks = page.getByRole('tabpanel', { name: /阶段与任务/ })
+  await expect(goalTasks.getByText(lockMessage, { exact: true })).toHaveCount(2)
+  await expect(goalTasks.getByText('可执行', { exact: true })).toHaveCount(0)
+  await expect(goalTasks.getByText('待办', { exact: true })).toBeVisible()
+  await goalHeading.getByRole('link', { name: upstream.name, exact: true }).click()
+  await expect(goalHeading.getByText('后续目标', { exact: true })).toBeVisible()
+  await expect(goalHeading.getByRole('link', { name: downstream.goal.name, exact: true })).toBeVisible()
+
+  await page.goto('/tasks')
+  const taskRow = page.getByRole('row').filter({ has: page.getByRole('link', { name: taskName, exact: true }) })
+  await expect(taskRow.getByText(lockMessage)).toBeVisible()
+  await page.getByRole('button', { name: '筛选', exact: true }).click()
+  const filters = page.getByRole('dialog', { name: '筛选任务' })
+  await filters.getByRole('checkbox', { name: '可排程', exact: true }).check()
+  await filters.getByRole('button', { name: '应用', exact: true }).click()
+  await expect(page.getByRole('button', { name: '移除可排程', exact: true })).toBeVisible()
+  await expect(page.getByText('没有符合条件的任务')).toBeVisible()
+  await expect(taskRow).toHaveCount(0)
+  await page.goto('/tasks/' + taskId)
+  await expect(page.getByText(lockMessage, { exact: true })).toBeVisible()
+
+  await data(await request.post('/api/days/' + businessDate + '/plan', { data: { items: [] } }), 201)
+  await page.goto('/day/' + businessDate)
+  await page.getByRole('button', { name: '新增计划项', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: '新增计划项' })
+  await editor.getByRole('button', { name: '任务 请选择任务' }).click()
+  const lockedGoal = editor.getByRole('button', { name: /应用研究方法.*等待前置目标.*熟悉研究方法/ })
+  await expect(lockedGoal).toBeVisible()
+  await expect(lockedGoal).toBeDisabled()
+  const inheritedPhase = editor.getByRole('button', { name: /实施研究.*等待前置目标.*熟悉研究方法/ })
+  await expect(inheritedPhase).toBeVisible()
+  await expect(inheritedPhase).toBeDisabled()
+})

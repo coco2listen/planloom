@@ -45,6 +45,38 @@ class BusinessSchemaMigrationTest {
     }
 
     @Test
+    void upgradesNonemptyV30WithGoalPrecedenceConstraintsAndCascade(@TempDir Path directory) throws SQLException {
+        SQLiteDataSource source = IsolatedWorkspace.sqlite(directory.resolve("migration.db"));
+        Flyway.configure().dataSource(source).target("30").load().migrate();
+        try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
+            sql.executeUpdate("""
+                INSERT INTO goal(id, name, priority, status, created_at, updated_at) VALUES
+                  (1, '前置', 'MEDIUM', 'ACTIVE', 0, 0),
+                  (2, '中间', 'MEDIUM', 'ACTIVE', 0, 0),
+                  (3, '下游', 'MEDIUM', 'ACTIVE', 0, 0)
+                """);
+        }
+        Flyway flyway = Flyway.configure().dataSource(source).load();
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
+        try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
+            assertThat(values(sql, "SELECT name FROM goal ORDER BY id")).containsExactly("前置", "中间", "下游");
+            assertThat(values(sql, "SELECT count(*) FROM goal_precedence")).containsExactly("0");
+            sql.executeUpdate("INSERT INTO goal_precedence VALUES (1, 2), (2, 3), (1, 3)");
+            assertThatThrownBy(() -> sql.executeUpdate("INSERT INTO goal_precedence VALUES (2, 2)"))
+                .isInstanceOf(SQLException.class).hasMessageContaining("CHECK");
+            assertThatThrownBy(() -> sql.executeUpdate("INSERT INTO goal_precedence VALUES (1, 2)"))
+                .isInstanceOf(SQLException.class).hasMessageContaining("UNIQUE");
+            assertThatThrownBy(() -> sql.executeUpdate("INSERT INTO goal_precedence VALUES (3, 9)"))
+                .isInstanceOf(SQLException.class).hasMessageContaining("FOREIGN KEY");
+            sql.executeUpdate("DELETE FROM goal WHERE id = 2");
+            assertThat(values(sql, "SELECT predecessor_goal_id || ':' || successor_goal_id FROM goal_precedence"))
+                .containsExactly("1:3");
+            assertThat(values(sql, "PRAGMA foreign_key_check")).isEmpty();
+        }
+    }
+
+    @Test
     void rollsBackV30WhenLegacyDataCannotMeetFinalConstraints(@TempDir Path directory) throws SQLException {
         SQLiteDataSource source = IsolatedWorkspace.sqlite(directory.resolve("migration.db"));
         Flyway.configure().dataSource(source).target("29").load().migrate();
@@ -69,7 +101,7 @@ class BusinessSchemaMigrationTest {
     @Test
     void initializesEmptyDatabaseThroughAllMigrations(@TempDir Path directory) throws SQLException {
         SQLiteDataSource source = IsolatedWorkspace.sqlite(directory.resolve("migration.db"));
-        Flyway.configure().dataSource(source).target("30").load().migrate();
+        Flyway.configure().dataSource(source).load().migrate();
         try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
             assertThat(values(sql, "SELECT count(*) FROM task")).containsExactly("0");
             assertThat(values(sql, "SELECT count(*) FROM global_setting")).containsExactly("0");

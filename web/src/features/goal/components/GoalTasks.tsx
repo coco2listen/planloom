@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { useListTasks } from '../../task/api/tasks';
-import { phasePrecedenceMessage, taskDependencyMessage, TaskDependencyLockIcon } from '../../task/components/TaskDependencyLock';
+import { goalPrecedenceMessage, phasePrecedenceMessage, taskDependencyMessage, TaskDependencyLockIcon } from '../../task/components/TaskDependencyLock';
 import { taskStatuses, type TaskListItem, type TaskStatus } from '../../task/types/task';
 import { goalDetailKey } from '../api/goals';
 import { phaseStatuses, type GoalDetail, type Phase } from '../types/goal';
@@ -90,7 +90,8 @@ export function GoalTasks({ goalId, phases, progress, canCreatePhase, selectedPh
         <div className="grid gap-5">
           {visiblePhases.map(phase => {
             const phaseTasks = tasksByPhase.get(phase.phaseId) ?? [];
-            const phaseLock = phasePrecedenceMessage(phase.unmetPredecessorPhases);
+            const phaseLock = [goalPrecedenceMessage(phase.unmetPredecessorGoals),
+              phasePrecedenceMessage(phase.unmetPredecessorPhases)].filter(Boolean).join(' · ');
             return <section key={phase.phaseId} className="grid gap-3 rounded-[14px] border border-[#e5e8e7] bg-white p-5 max-md:p-4">
               <header className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -118,7 +119,7 @@ export function GoalTasks({ goalId, phases, progress, canCreatePhase, selectedPh
 
 function GoalTaskCard({ task }: { task: TaskListItem }) {
   const blockers = task.unmetPredecessors ?? [], { Icon, label, cls } = statusMarker[task.status];
-  const lockReasons = [phasePrecedenceMessage(task.unmetPredecessorPhases), taskDependencyMessage(blockers)].filter(Boolean);
+  const lockReasons = [goalPrecedenceMessage(task.unmetPredecessorGoals), phasePrecedenceMessage(task.unmetPredecessorPhases), taskDependencyMessage(blockers)].filter(Boolean);
   const actionable = task.status === 'TODO' && !task.archived && task.notSchedulableReasons.length === 0 && lockReasons.length === 0;
   return (
     <li className="grid gap-2 rounded-[12px] border border-[#e5e8e7] bg-[#fcfbf9] px-3.5 py-3 transition-colors hover:border-[#c9badf] hover:bg-white">

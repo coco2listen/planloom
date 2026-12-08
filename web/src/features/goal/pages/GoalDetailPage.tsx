@@ -8,6 +8,7 @@ import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { ProblemError } from '../../../lib/http';
+import { goalPrecedenceMessage, TaskDependencyLockIcon } from '../../task/components/TaskDependencyLock';
 import { statsQueryKey } from '../../stats/api/stats';
 import { useGoalDetail } from '../api/goals';
 import { GoalEditDialog } from '../components/GoalEditDialog';
@@ -145,6 +146,20 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
             <span>累计投入 {investment(progress.totalInvestmentSeconds)}{progress.monthInvestmentSeconds != null ? ` · 本月 ${investment(progress.monthInvestmentSeconds)}` : ''}</span>
           </span>
         </div>
+        {goal.predecessorGoals?.length > 0 && <div className="flex flex-wrap gap-x-2 text-sm">
+          <span>前置目标</span>
+          {goal.predecessorGoals.map(item => <Link key={item.id} to="/goals/$goalId" params={{ goalId: item.id }}
+            className="font-medium text-primary">{item.name}</Link>)}
+        </div>}
+        {goal.successorGoals?.length > 0 && <div className="flex flex-wrap gap-x-2 text-sm">
+          <span>后续目标</span>
+          {goal.successorGoals.map(item => <Link key={item.id} to="/goals/$goalId" params={{ goalId: item.id }}
+            className="font-medium text-primary">{item.name}</Link>)}
+        </div>}
+        {goal.dependencyLocked && <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <TaskDependencyLockIcon />
+          {goalPrecedenceMessage(goal.unmetPredecessorGoals) ?? '所有待办任务均处于依赖锁定'}
+        </p>}
         {goal.blockedActions.some(a => a.reason === 'HAS_TASKS') && <p className="muted text-sm">移走或删除所属任务后可删除此目标。</p>}
       </header>
 

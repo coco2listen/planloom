@@ -1,6 +1,7 @@
 package com.planloom.goal.mapper;
 
 import com.planloom.goal.model.entity.Goal.Status;
+import com.planloom.goal.model.entity.GoalPrecedence;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
 import java.util.List;
@@ -24,6 +25,12 @@ public interface GoalAttributionMapper {
         ORDER BY predecessor_phase_id, successor_phase_id
         """)
     List<PhasePrecedence> phasePrecedences(String goalIds);
+
+    @Select("""
+        SELECT predecessor_goal_id, successor_goal_id FROM goal_precedence
+        ORDER BY predecessor_goal_id, successor_goal_id
+        """)
+    List<GoalPrecedence> goalPrecedences();
 
     record GoalRecord(long id, String name, Status status, Long archivedAt) {
     }

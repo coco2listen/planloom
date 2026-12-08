@@ -15,7 +15,7 @@ import { useServiceUnavailable } from '../../../app/service-health';
 import { ProblemError, TransportError } from '../../../lib/http';
 import type { Problem } from '../../../types/api';
 import { useTaskDetail } from '../../task/api/tasks';
-import { executionDependencyMessage, phasePrecedenceMessage } from '../../task/components/TaskDependencyLock';
+import { executionDependencyMessage, goalPrecedenceMessage, phasePrecedenceMessage } from '../../task/components/TaskDependencyLock';
 
 export const errorMessage = (error: unknown) =>
   error instanceof TransportError ? '连接已中断，请检查本地服务。' : error instanceof Error ? error.message : '操作失败，请重试。';
@@ -138,7 +138,9 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         {error != null && <section role="alert" className={segmentOverlap || rangeError ? 'day-alert day-conflict' : 'day-alert'}>
           {rangeError ? <p className="day-overlap-text"><CircleX size={16} aria-hidden />{action.invalidRangeMessage?.(form.getValues())}</p>
             : !segmentOverlap || !overlaps.some(s => s.state === 'RUNNING') ? <div>{segmentOverlap ? '未保存：执行时段重叠。' : errorMessage(error)}</div> : null}
-          {unmetDeps.length > 0 && <ul>{unmetDeps.map(d => d.phase
+          {unmetDeps.length > 0 && <ul>{unmetDeps.map(d => d.goal
+            ? <li key={`goal:${d.goal.id}`}>{goalPrecedenceMessage([d.goal])}</li>
+            : d.phase
             ? <li key={`phase:${d.phase.id}`}>{phasePrecedenceMessage([d.phase])}</li>
             : <li key={`task:${d.taskId}`}>前置任务「{d.taskName}」{d.predecessorCancelled ? '已取消' : '尚未完成'}</li>)}</ul>}
           {executionLock && <p>{executionLock}</p>}

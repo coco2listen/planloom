@@ -159,7 +159,7 @@ public class TaskQueryService {
         return new TaskDetailVO(view, new TaskStartedVO(first != null, first), subtasks,
             new SubtaskCountsVO(done, total),
             scheduling.predecessors(), scheduling.successors(), scheduling.attributions(),
-            scheduling.schedulability(), scheduling.unmetPredecessorPhases(),
+            scheduling.schedulability(), scheduling.unmetPredecessorPhases(), scheduling.unmetPredecessorGoals(),
             new TaskInvestmentVO(task.estimatedMinutes(), actualSeconds(own),
                 seconds(subtreeMillis)),
             new TaskReviewVO(task.needsReview(), task.status() == TaskStatus.COMPLETED,
@@ -285,8 +285,11 @@ public class TaskQueryService {
         List<PredecessorVO> predecessors =
             related.stream().filter(DependencyRow::predecessor).map(TaskQueryService::predecessor).toList();
         List<PreviewRefVO> unmetPhases = unmetPredecessorPhases(attributions, refs);
-        return new SchedulingFacts(schedulability(task, hierarchy, attributions, refs, predecessors, unmetPhases),
-            attributions.stream().map(link -> detailAttribution(link, refs)).toList(), unmetPhases, predecessors,
+        List<PreviewRefVO> unmetGoals = unmetPredecessorGoals(attributions, refs);
+        return new SchedulingFacts(
+            schedulability(task, hierarchy, attributions, refs, predecessors, unmetPhases, unmetGoals),
+            attributions.stream().map(link -> detailAttribution(link, refs)).toList(), unmetPhases, unmetGoals,
+            predecessors,
             related.stream().filter(row -> !row.predecessor())
                 .map(row -> new SuccessorVO(ref(RefTargetType.TASK, row.id(), row.name()), row.status())).toList());
     }
@@ -317,9 +320,10 @@ public class TaskQueryService {
             HierarchyRow path = facts.hierarchy().get(task.id());
             List<Assignment> attributions = facts.links(task.id());
             List<PreviewRefVO> unmetPhases = unmetPredecessorPhases(attributions, facts.references());
+            List<PreviewRefVO> unmetGoals = unmetPredecessorGoals(attributions, facts.references());
             return new PlanTaskFacts(task.name(), displayedPath(attributions, facts.references()),
-                schedulability(task, path, attributions, facts.references(), List.of(), unmetPhases),
-                predecessors.getOrDefault(task.id(), List.of()), unmetPhases, task.canComplete(), false);
+                schedulability(task, path, attributions, facts.references(), List.of(), unmetPhases, unmetGoals),
+                predecessors.getOrDefault(task.id(), List.of()), unmetPhases, unmetGoals, task.canComplete(), false);
         }));
     }
 
@@ -359,7 +363,8 @@ public class TaskQueryService {
         return assigned.stream().collect(Collectors.groupingBy(Assignment::goalId,
             Collectors.mapping(row -> new GoalDependencyTask(ref(RefTargetType.TASK, row.taskId(),
                 names.get(row.taskId())), unmetPredecessors(predecessors.getOrDefault(row.taskId(), List.of())),
-                unmetPredecessorPhases(attributionsByTask.getOrDefault(row.taskId(), List.of()), refs)),
+                unmetPredecessorPhases(attributionsByTask.getOrDefault(row.taskId(), List.of()), refs),
+                unmetPredecessorGoals(attributionsByTask.getOrDefault(row.taskId(), List.of()), refs)),
                 Collectors.toList())));
     }
 
@@ -428,7 +433,7 @@ public class TaskQueryService {
 
     private static SchedulabilityVO schedulability(Task task, HierarchyRow hierarchy,
         List<Assignment> attributions, References refs, List<PredecessorVO> predecessors,
-        List<PreviewRefVO> unmetPhases) {
+        List<PreviewRefVO> unmetPhases, List<PreviewRefVO> unmetGoals) {
         return switch (task.status()) {
             case COMPLETED -> new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING,
                 List.of(NotSchedulableReason.TASK_COMPLETED));
@@ -438,7 +443,7 @@ public class TaskQueryService {
                 List.of(NotSchedulableReason.TASK_PAUSED));
             case TODO -> {
                 List<NotSchedulableReason> blockers =
-                    reasons(task.status(), hierarchy, attributions, refs, predecessors, unmetPhases);
+                    reasons(task.status(), hierarchy, attributions, refs, predecessors, unmetPhases, unmetGoals);
                 yield new SchedulabilityVO(blockers.isEmpty() ? SchedulabilityStatus.SCHEDULABLE
                     : SchedulabilityStatus.NOT_SCHEDULABLE, blockers);
             }
@@ -535,11 +540,12 @@ public class TaskQueryService {
             List<Assignment> attributions = facts.links(task.id());
             boolean hasStarted = started.contains(task.id());
             List<PreviewRefVO> unmetPhases = unmetPredecessorPhases(attributions, refs);
+            List<PreviewRefVO> unmetGoals = unmetPredecessorGoals(attributions, refs);
             List<NotSchedulableReason> reasons = reasons(task.status(), path, attributions, refs,
-                predecessors.getOrDefault(task.id(), List.of()), unmetPhases);
+                predecessors.getOrDefault(task.id(), List.of()), unmetPhases, unmetGoals);
             boolean schedulable = task.status() == TaskStatus.TODO && reasons.isEmpty();
             if (matchesRelations(attributions, hasStarted, schedulable, filters)) {
-                matched.add(new MatchedTask(task, attributions, hasStarted, reasons, unmetPhases));
+                matched.add(new MatchedTask(task, attributions, hasStarted, reasons, unmetPhases, unmetGoals));
             }
         }
 
@@ -569,6 +575,7 @@ public class TaskQueryService {
                 task.estimatedMinutes(), row.reasons(),
                 fact == null ? null : Instant.ofEpochMilli(fact.lastExecutedAt()),
                 Instant.ofEpochMilli(task.updatedAt()), unmet, row.unmetPredecessorPhases(),
+                row.unmetPredecessorGoals(),
                 liveActualSeconds(fact, now),
                 paused.contains(task.id()) ? Boolean.TRUE : null, scope));
         }
@@ -577,7 +584,8 @@ public class TaskQueryService {
     }
 
     private record MatchedTask(TaskCatalogRow task, List<Assignment> attributions, boolean started,
-        List<NotSchedulableReason> reasons, List<PreviewRefVO> unmetPredecessorPhases) {
+        List<NotSchedulableReason> reasons, List<PreviewRefVO> unmetPredecessorPhases,
+        List<PreviewRefVO> unmetPredecessorGoals) {
     }
 
     private AttributionFacts attributionFacts(Set<Long> taskIds) {
@@ -666,7 +674,8 @@ public class TaskQueryService {
 
     private static List<NotSchedulableReason> reasons(TaskStatus status, HierarchyRow path,
         List<Assignment> attributions,
-        References refs, List<PredecessorVO> predecessors, List<PreviewRefVO> unmetPhases) {
+        References refs, List<PredecessorVO> predecessors, List<PreviewRefVO> unmetPhases,
+        List<PreviewRefVO> unmetGoals) {
         if (status != TaskStatus.TODO) {
             return List.of();
         }
@@ -683,7 +692,16 @@ public class TaskQueryService {
         if (!unmetPhases.isEmpty()) {
             reasons.add(NotSchedulableReason.PHASE_PRECEDENCE_UNMET);
         }
+        if (!unmetGoals.isEmpty()) {
+            reasons.add(NotSchedulableReason.GOAL_PRECEDENCE_UNMET);
+        }
         return reasons;
+    }
+
+    private static List<PreviewRefVO> unmetPredecessorGoals(List<Assignment> attributions, References refs) {
+        return attributions.stream()
+            .flatMap(link -> refs.goals().get(link.goalId()).unmetPredecessorGoals().stream())
+            .distinct().toList();
     }
 
     private static List<PreviewRefVO> unmetPredecessorPhases(List<Assignment> attributions, References refs) {
@@ -762,14 +780,15 @@ public class TaskQueryService {
     }
 
     private record SchedulingFacts(SchedulabilityVO schedulability, List<TaskAttributionVO> attributions,
-        List<PreviewRefVO> unmetPredecessorPhases, List<PredecessorVO> predecessors, List<SuccessorVO> successors) {
+        List<PreviewRefVO> unmetPredecessorPhases, List<PreviewRefVO> unmetPredecessorGoals,
+        List<PredecessorVO> predecessors, List<SuccessorVO> successors) {
     }
 
     public record RouteTaskFacts(Long goalId, boolean cancellable) {
     }
 
     public record GoalDependencyTask(PreviewRefVO task, List<TaskUnmetPredecessorVO> unmetPredecessors,
-        List<PreviewRefVO> unmetPredecessorPhases) {
+        List<PreviewRefVO> unmetPredecessorPhases, List<PreviewRefVO> unmetPredecessorGoals) {
     }
 
     public record ReviewTaskFacts(PreviewRefVO task, String lockedScope, String completionCriteria,
@@ -783,11 +802,12 @@ public class TaskQueryService {
     }
 
     public record PlanTaskFacts(String name, List<String> goalPath, SchedulabilityVO schedulability,
-        List<PredecessorVO> predecessors, List<PreviewRefVO> unmetPredecessorPhases, boolean completable,
+        List<PredecessorVO> predecessors, List<PreviewRefVO> unmetPredecessorPhases,
+        List<PreviewRefVO> unmetPredecessorGoals, boolean completable,
         boolean deleted) {
         public DependencyLockVO dependencyLock() {
             return new DependencyLockVO(predecessors.stream().filter(predecessor -> !predecessor.satisfied()).toList(),
-                unmetPredecessorPhases);
+                unmetPredecessorPhases, unmetPredecessorGoals);
         }
     }
 }

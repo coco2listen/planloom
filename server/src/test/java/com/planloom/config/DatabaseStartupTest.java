@@ -60,7 +60,8 @@ class DatabaseStartupTest {
                 assertThat(number(IsolatedWorkspace.sqlite(backup), "SELECT focus_minutes FROM schedule_setting"))
                     .isEqualTo(73);
                 assertThat(version(IsolatedWorkspace.sqlite(backup))).isEqualTo(29);
-                assertThat(version(source)).isEqualTo(30);
+                assertThat(version(source)).isEqualTo(31);
+                assertThat(number(source, "SELECT count(*) FROM goal_precedence")).isZero();
                 assertThat(number(IsolatedWorkspace.sqlite(backup), LEGACY_PROPOSAL_LINK)).isEqualTo(790001);
                 assertThat(number(source, "SELECT count(*) FROM sqlite_schema WHERE name = 'pending_change'"))
                     .isZero();

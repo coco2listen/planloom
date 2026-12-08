@@ -28,6 +28,7 @@ export function taskSearch(search: Record<string, unknown>): TaskListSearch {
 
 const listKeys = new Set(['status', 'priority', 'goalIds', 'activityTagIds']);
 export const taskUnmetPredecessorSchema = z.object({ type: z.literal('TASK'), id: z.string(), name: z.string(), deleted: z.boolean(), status: z.enum(['TODO', 'PAUSED', 'CANCELLED']) });
+export const unmetPredecessorGoalSchema = z.object({ type: z.literal('GOAL'), id: z.string(), name: z.string(), deleted: z.boolean() });
 export const unmetPredecessorPhaseSchema = z.object({ type: z.literal('PHASE'), id: z.string(), name: z.string(), deleted: z.boolean() });
 const unmetPredecessors = z.array(taskUnmetPredecessorSchema);
 

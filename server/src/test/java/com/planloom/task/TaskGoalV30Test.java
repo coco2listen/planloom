@@ -276,6 +276,7 @@ class TaskGoalV30Test {
         String upstreamTask = createTask("上游工作", "\"phaseId\":\"%s\"".formatted(first));
         assertThat(send(get("/api/tasks/" + upstreamTask), 200).at("/data/schedulability/result").asString())
             .isEqualTo("SCHEDULABLE");
+        assertPartialPhaseLock(goalPath, downstream, stage.path("unmetPredecessorPhases"));
         send(post("/api/tasks/" + upstreamTask + "/complete"), 200);
         assertThat(send(get("/api/tasks/" + downstream), 200).at("/data/schedulability/result").asString())
             .isEqualTo("SCHEDULABLE");
@@ -290,6 +291,112 @@ class TaskGoalV30Test {
         assertThat(send(get(goalPath), 200).at("/data/phases/2/unmetPredecessorPhases")).isEmpty();
         assertThat(db.queryForObject("SELECT COUNT(*) FROM task_dependency WHERE task_id = ?", Long.class, downstream))
             .isZero();
+    }
+
+    private void assertPartialPhaseLock(String goalPath, String downstream, JsonNode blockers) throws Exception {
+        JsonNode mixedGoal = send(get(goalPath), 200).at("/data/goal");
+        assertThat(mixedGoal.path("dependencyLocked").asBoolean()).isFalse();
+        assertThat(mixedGoal.at("/dependencyBlockers/0/task/id").asString()).isEqualTo(downstream);
+        assertThat(mixedGoal.at("/dependencyBlockers/0/unmetPredecessorPhases"))
+            .isEqualTo(blockers);
+        assertThat(send(get("/api/goals?q=阶段依赖传递&includeDependencyBlockers=true"), 200)
+            .at("/data/items/0/dependencyBlockers")).isEmpty();
+    }
+
+    @Test
+    void goalPrecedenceExposesTransitiveBlockersAndReleasesDownstreamWhenSatisfied() throws Exception {
+        JsonNode upstream = createGoal("目标上游");
+        String first = upstream.at("/goal/goalId").asString();
+        String firstPhase = upstream.at("/phases/0/phaseId").asString();
+        String middle = send(write(post("/api/goals"), """
+            {"name":"目标中间","nature":"ONGOING","predecessorGoalIds":["%s"]}
+            """.formatted(first)), 201).at("/data/goal/goal/goalId").asString();
+        JsonNode downstream = createGoal("传递下游");
+        String last = downstream.at("/goal/goalId").asString();
+        String lastPhase = downstream.at("/phases/0/phaseId").asString();
+        String lastPath = "/api/goals/" + last;
+        send(post(lastPath + "/pause"), 200);
+        JsonNode paused = send(write(patch(lastPath), goalPredecessors(middle)), 200).at("/data/goal");
+        assertThat(paused.path("status").asString()).isEqualTo("PAUSED");
+        assertThat(paused.path("dependencyLocked").asBoolean()).isTrue();
+        assertThat(paused.at("/predecessorGoalIds/0").asString()).isEqualTo(middle);
+
+        send(post(lastPath + "/resume"), 200);
+        JsonNode goalCard = send(get("/api/goals?q=传递下游"), 200).at("/data/items/0");
+        assertThat(goalCard.path("dependencyLocked").asBoolean()).isTrue();
+        assertThat(goalCard.at("/tasks/total").asLong()).isZero();
+        assertThat(goalCard.path("unmetPredecessorGoals").valueStream().map(row -> row.path("id").asString()).toList())
+            .containsExactly(first, middle);
+        send(post("/api/goals/" + middle + "/cancel"), 200);
+        send(post("/api/goals/" + first + "/pause"), 200);
+        String taskId = createTask("目标被锁的任务", "\"phaseId\":\"%s\"".formatted(lastPhase));
+        JsonNode lastDetail = send(get(lastPath), 200).path("data");
+        JsonNode blockers = lastDetail.at("/goal/unmetPredecessorGoals");
+        assertThat(blockers).hasSize(1);
+        assertThat(blockers.at("/0/id").asString()).isEqualTo(first);
+        assertThat(blockers.at("/0/name").asString()).isEqualTo("目标上游");
+        assertThat(blockers.at("/0/type").asString()).isEqualTo("GOAL");
+        assertThat(lastDetail.at("/phases/0/unmetPredecessorGoals")).isEqualTo(blockers);
+        assertThat(lastDetail.at("/goal/dependencyBlockers/0/unmetPredecessorGoals")).isEqualTo(blockers);
+        assertThat(send(get("/api/goals/" + middle), 200).at("/data/goal/successorGoalIds/0").asString())
+            .isEqualTo(last);
+        JsonNode task = send(get("/api/tasks/" + taskId), 200).path("data");
+        assertThat(task.at("/schedulability/reasons/0").asString()).isEqualTo("GOAL_PRECEDENCE_UNMET");
+        assertThat(task.path("unmetPredecessorGoals")).isEqualTo(blockers);
+        assertThat(send(get("/api/tasks?goalIds=" + last), 200).at("/data/items/0/unmetPredecessorGoals"))
+            .isEqualTo(blockers);
+        assertThat(send(get("/api/tasks?goalIds=" + last + "&schedulable=true"), 200).at("/data/items")).isEmpty();
+
+        send(post("/api/goals/" + first + "/resume"), 200);
+        String upstreamTask = createTask("交付前置目标", "\"phaseId\":\"%s\"".formatted(firstPhase));
+        send(post("/api/tasks/" + upstreamTask + "/complete"), 200);
+        assertThat(send(get("/api/tasks/" + taskId), 200).at("/data/schedulability/result").asString())
+            .isEqualTo("SCHEDULABLE");
+        send(post("/api/tasks/" + upstreamTask + "/undo-completion"), 200);
+        assertThat(send(get(lastPath), 200).at("/data/goal/unmetPredecessorGoals")).isEqualTo(blockers);
+        send(post("/api/goals/" + first + "/cancel"), 200);
+        assertThat(send(get(lastPath), 200).at("/data/goal/unmetPredecessorGoals")).isEmpty();
+        assertThat(db.queryForObject("SELECT count(*) FROM task_dependency WHERE task_id = ?", Long.class, taskId))
+            .isZero();
+        send(delete("/api/goals/" + middle), 200);
+        assertThat(send(get(lastPath), 200).at("/data/goal/predecessorGoalIds")).isEmpty();
+        assertThat(send(get("/api/goals/" + first), 200).at("/data/goal/successorGoalIds")).isEmpty();
+    }
+
+    @Test
+    void goalPrecedencePatchValidatesCycleCompletionAndArchivedEndpoints() throws Exception {
+        String first = createGoal("图校验上游").at("/goal/goalId").asString();
+        JsonNode downstream = createGoal("图校验下游");
+        String last = downstream.at("/goal/goalId").asString();
+        String firstPath = "/api/goals/" + first;
+        String lastPath = "/api/goals/" + last;
+        send(write(patch(lastPath), goalPredecessors(first)), 200);
+        assertThat(send(write(patch(firstPath), goalPredecessors(last)), 422)
+            .at("/graphViolation/relation").asString()).isEqualTo("GOAL_PRECEDENCE");
+        assertThat(send(write(patch(lastPath), "{\"name\":\"图校验改名\"}"), 200)
+            .at("/data/goal/predecessorGoalIds/0").asString()).isEqualTo(first);
+        send(write(patch(lastPath), "{\"predecessorGoalIds\":null}"), 400);
+        assertThat(send(write(patch(lastPath), "{\"predecessorGoalIds\":[]}"), 200)
+            .at("/data/goal/predecessorGoalIds")).isEmpty();
+
+        String taskId = createTask("完成下游目标",
+            "\"phaseId\":\"%s\"".formatted(downstream.at("/phases/0/phaseId").asString()));
+        send(post("/api/tasks/" + taskId + "/complete"), 200);
+        assertThat(send(write(patch(lastPath), goalPredecessors(first)), 422).path("code").asString())
+            .isEqualTo("REFERENCE_INVALID");
+        send(post(firstPath + "/cancel"), 200);
+        assertThat(send(write(patch(lastPath), goalPredecessors(first)), 200)
+            .at("/data/goal/unmetPredecessorGoals")).isEmpty();
+        send(post(firstPath + "/archive"), 200);
+        send(write(patch(lastPath), goalPredecessors(first)), 200);
+        send(write(patch(lastPath), "{\"predecessorGoalIds\":[]}"), 409);
+        send(post(lastPath + "/archive"), 200);
+        send(write(patch(lastPath), "{\"predecessorGoalIds\":[]}"), 409);
+        assertThat(send(get(lastPath), 200).at("/data/goal/predecessorGoalIds/0").asString()).isEqualTo(first);
+    }
+
+    private static String goalPredecessors(String goalId) {
+        return "{\"predecessorGoalIds\":[\"%s\"]}".formatted(goalId);
     }
 
     @Test

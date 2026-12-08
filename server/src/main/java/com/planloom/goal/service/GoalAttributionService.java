@@ -9,6 +9,7 @@ import com.planloom.goal.mapper.GoalAttributionMapper.PhaseRecord;
 import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.mapper.GoalMapper.PhaseTaskCount;
 import com.planloom.goal.model.entity.Goal.Status;
+import com.planloom.goal.model.entity.GoalPrecedence;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
 import java.util.Collection;
@@ -33,9 +34,25 @@ public class GoalAttributionService {
 
     public References references(Set<Long> goals, Set<Long> phases) {
         List<PhaseRecord> requestedPhases = phases.isEmpty() ? List.of() : mapper.phases(phases.toString());
-        List<GoalRecord> requestedGoals = goals.isEmpty() ? List.of() : mapper.goals(goals.toString());
-        List<PhaseRecord> goalPhases = requestedGoals.isEmpty()
-            ? List.of() : mapper.phasesByGoalIds(goals.toString());
+        Set<Long> requestedGoalIds = new HashSet<>(goals);
+        requestedPhases.forEach(row -> requestedGoalIds.add(row.goalId()));
+        List<GoalPrecedence> goalEdges = requestedGoalIds.isEmpty() ? List.of() : mapper.goalPrecedences();
+        return references(requestedGoalIds, requestedPhases, goalEdges);
+    }
+
+    References references(Set<Long> requestedGoalIds, List<PhaseRecord> requestedPhases,
+        List<GoalPrecedence> goalEdges) {
+        DependencyGraph<Long> goalGraph = goalGraph(goalEdges);
+        Map<Long, List<Long>> ancestors = requestedGoalIds.stream()
+            .collect(Collectors.toMap(Function.identity(), goalGraph::ancestors));
+        Set<Long> statusIds = new HashSet<>(requestedGoalIds);
+        ancestors.values().forEach(statusIds::addAll);
+        Set<Long> nameIds = new HashSet<>(statusIds);
+        goalEdges.stream().filter(edge -> requestedGoalIds.contains(edge.predecessorGoalId()))
+            .forEach(edge -> nameIds.add(edge.successorGoalId()));
+        Map<Long, GoalRecord> goalRecords = nameIds.isEmpty() ? Map.of()
+            : mapper.goals(nameIds.toString()).stream().collect(Collectors.toMap(GoalRecord::id, Function.identity()));
+        List<PhaseRecord> goalPhases = statusIds.isEmpty() ? List.of() : mapper.phasesByGoalIds(statusIds.toString());
         Set<Long> countIds = new HashSet<>();
         requestedPhases.forEach(row -> countIds.add(row.id()));
         goalPhases.forEach(row -> countIds.add(row.id()));
@@ -43,8 +60,9 @@ public class GoalAttributionService {
             : this.goals.phaseTaskCounts(countIds.toString()).stream()
                 .collect(Collectors.toMap(PhaseTaskCount::phaseId, Function.identity()));
 
-        DependencyGraph<Long> precedence = phaseGraph(goals.isEmpty()
-            ? List.of() : mapper.phasePrecedences(goals.toString()));
+        Set<Long> phaseGoalIds = requestedPhases.stream().map(PhaseRecord::goalId).collect(Collectors.toSet());
+        DependencyGraph<Long> precedence = phaseGraph(phaseGoalIds.isEmpty()
+            ? List.of() : mapper.phasePrecedences(phaseGoalIds.toString()));
         Map<Long, PhaseRecord> phaseRecords = goalPhases.stream()
             .collect(Collectors.toMap(PhaseRecord::id, Function.identity()));
         Map<Long, PhaseRow> foundPhases = requestedPhases.stream()
@@ -54,11 +72,39 @@ public class GoalAttributionService {
             .collect(Collectors.toMap(PhaseRow::id, Function.identity()));
         Map<Long, List<PhaseRecord>> phasesByGoal = goalPhases.stream()
             .collect(Collectors.groupingBy(PhaseRecord::goalId));
-        Map<Long, GoalRow> foundGoals = requestedGoals.stream()
-            .map(row -> new GoalRow(row.id(), row.name(),
-                goalStatus(row, phasesByGoal.getOrDefault(row.id(), List.of()), counts), row.archivedAt()))
-            .collect(Collectors.toMap(GoalRow::id, Function.identity()));
+        Map<Long, Status> statuses = statusIds.stream().filter(goalRecords::containsKey)
+            .collect(Collectors.toMap(Function.identity(),
+                id -> goalStatus(goalRecords.get(id), phasesByGoal.getOrDefault(id, List.of()), counts)));
+        Map<Long, List<Long>> predecessors = goalEdges.stream().collect(Collectors.groupingBy(
+            GoalPrecedence::successorGoalId,
+            Collectors.mapping(GoalPrecedence::predecessorGoalId, Collectors.toList())));
+        Map<Long, List<Long>> successors = goalEdges.stream().collect(Collectors.groupingBy(
+            GoalPrecedence::predecessorGoalId,
+            Collectors.mapping(GoalPrecedence::successorGoalId, Collectors.toList())));
+        Map<Long, GoalRow> foundGoals = requestedGoalIds.stream().filter(goalRecords::containsKey).map(id -> {
+            GoalRecord row = goalRecords.get(id);
+            List<PreviewRefVO> unmet =
+                ancestors.get(id).stream().filter(parent -> !statuses.get(parent).satisfiesPrecedence())
+                    .sorted().map(parent -> goalRef(goalRecords.get(parent))).toList();
+            return new GoalRow(id, row.name(), statuses.get(id), row.archivedAt(),
+                predecessors.getOrDefault(id, List.of()).stream().map(parent -> goalRef(goalRecords.get(parent)))
+                    .toList(),
+                successors.getOrDefault(id, List.of()).stream().map(child -> goalRef(goalRecords.get(child))).toList(),
+                unmet);
+        }).collect(Collectors.toMap(GoalRow::id, Function.identity()));
         return new References(foundGoals, foundPhases);
+    }
+
+    static DependencyGraph<Long> goalGraph(Collection<GoalPrecedence> edges) {
+        return new DependencyGraph<>(edges.stream()
+            .sorted(Comparator.comparingLong(GoalPrecedence::predecessorGoalId)
+                .thenComparingLong(GoalPrecedence::successorGoalId))
+            .collect(Collectors.groupingBy(GoalPrecedence::predecessorGoalId, LinkedHashMap::new,
+                Collectors.mapping(GoalPrecedence::successorGoalId, Collectors.toList()))));
+    }
+
+    private static PreviewRefVO goalRef(GoalRecord goal) {
+        return new PreviewRefVO(RefTargetType.GOAL, Long.toString(goal.id()), goal.name(), false);
     }
 
     static DependencyGraph<Long> phaseGraph(Collection<PhasePrecedence> edges) {
@@ -102,7 +148,15 @@ public class GoalAttributionService {
     public record References(Map<Long, GoalRow> goals, Map<Long, PhaseRow> phases) {
     }
 
-    public record GoalRow(long id, String name, Status status, Long archivedAt) {
+    public record GoalRow(long id, String name, Status status, Long archivedAt, List<PreviewRefVO> predecessorGoals,
+        List<PreviewRefVO> successorGoals, List<PreviewRefVO> unmetPredecessorGoals) {
+        public List<String> predecessorGoalIds() {
+            return predecessorGoals.stream().map(PreviewRefVO::id).toList();
+        }
+
+        public List<String> successorGoalIds() {
+            return successorGoals.stream().map(PreviewRefVO::id).toList();
+        }
     }
 
     public record PhaseRow(long id, long goalId, String name, Phase.Status status,

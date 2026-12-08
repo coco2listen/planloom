@@ -10,6 +10,10 @@ const name = z.string().min(1).max(200);
 const description = z.string().max(4000).nullable().optional();
 const optionalDate = date.nullable().optional();
 const clientRef = z.string().min(1).max(64).describe("Reference to a new object in this request.");
+const predecessorGoalIds = z.array(id)
+  .refine(ids => new Set(ids).size === ids.length, "Predecessor goal IDs must be unique.")
+  .meta({ uniqueItems: true })
+  .optional();
 const goalProperties = {
   description,
   currentLevel: description,
@@ -82,14 +86,14 @@ export function registerGoalTools(server: McpServer) {
       deadlineFrom: date.optional(),
       deadlineTo: date.optional(),
       includeArchived: z.boolean().optional(),
-      includeDependencyBlockers: z.boolean().optional().describe("Include direct dependency blockers when all TODO tasks for a goal are locked."),
+      includeDependencyBlockers: z.boolean().optional().describe("Include goal, phase and task blockers for each TODO task when all TODO tasks are locked. Unmet predecessor goals are always included."),
       sort: z.enum(["PRIORITY", "DEADLINE", "UPDATED_AT", "CREATED_AT", "INVESTMENT", "NAME"]).optional(),
     }),
     request: args => ({ path: queryPath("/api/goals", args) }),
   });
 
   registerReadTool(server, "get_goal_detail", {
-    description: "Read a goal with its phases, dependencies and progress.",
+    description: "Read a goal with its direct predecessor and successor goals, unmet ancestor goals, phase and task blockers, and progress.",
     inputSchema: z.strictObject({ goalId: id }),
     request: ({ goalId }) => ({ path: `/api/goals/${goalId}` }),
   });
@@ -99,6 +103,7 @@ export function registerGoalTools(server: McpServer) {
     inputSchema: z.strictObject({
       name,
       ...goalProperties,
+      predecessorGoalIds: predecessorGoalIds.describe("Existing predecessor goal IDs. Omit for no predecessors."),
       phases: z.array(newPhase).optional(),
       tasks: z.array(newTask).optional(),
     }),
@@ -107,7 +112,10 @@ export function registerGoalTools(server: McpServer) {
 
   registerWriteTool(server, "update_goal", {
     description: "Update only supplied goal properties against the latest goal. Null clears nullable fields.",
-    inputSchema: z.strictObject({ goalId: id, name: name.optional(), ...goalProperties })
+    inputSchema: z.strictObject({
+      goalId: id, name: name.optional(), ...goalProperties,
+      predecessorGoalIds: predecessorGoalIds.describe("Replace the full predecessor list. Omit to preserve it or pass [] to clear it."),
+    })
       .refine(({ goalId, ...changes }) => Object.keys(changes).length > 0, "Supply a goal property to change.")
       .meta({ minProperties: 2 }),
     request: ({ goalId, ...body }) => ({ path: `/api/goals/${goalId}`, method: "PATCH", body }),

@@ -9,7 +9,7 @@ import { useRemovedListFocus } from '../../../hooks/useRemovedListFocus';
 import { distinctGoalLabels, priorities } from '../../goal/types/goal';
 import { displayMonthDay } from '../../../lib/business-time';
 import { startedOptions, taskDeadlines, taskStatuses, type TaskListItem, type TaskListSearch, type TaskSort } from '../types/task';
-import { phasePrecedenceMessage, taskDependencyMessage } from './TaskDependencyLock';
+import { goalPrecedenceMessage, phasePrecedenceMessage, taskDependencyMessage } from './TaskDependencyLock';
 import './task-comparison.css';
 
 const fields = { DUE_DATE: '截止日期', PRIORITY: '优先级', LAST_EXECUTED: '最近执行', UPDATED_AT: '最近更新', NAME: '名称' };
@@ -145,8 +145,9 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
               const timeUsed = actualSecs != null && item.estimatedMinutes != null && actualSecs >= item.estimatedMinutes * 60;
               const readings = [['estimate', '预计', item.estimatedMinutes], ['actual', '已用', usedMinutes(item)]] as const;
               const scopeRows = item.scope ? [['说明', item.scope.description], ['范围', item.scope.executionScope], ['完成标准', item.scope.completionCriteria]].filter(([, v]) => v?.trim()) : [];
-              const phaseLock = item.status === 'TODO' ? phasePrecedenceMessage(item.unmetPredecessorPhases) : null;
-              const lockReasons = [phaseLock, taskDependencyMessage(item.unmetPredecessors ?? [])].filter(Boolean).join(' · ');
+              const routeLock = item.status === 'TODO' ? [goalPrecedenceMessage(item.unmetPredecessorGoals),
+                phasePrecedenceMessage(item.unmetPredecessorPhases)].filter(Boolean).join(' · ') : null;
+              const lockReasons = [routeLock, taskDependencyMessage(item.unmetPredecessors ?? [])].filter(Boolean).join(' · ');
               return <tr key={item.taskId} data-id={item.taskId} data-highlighted={item.taskId === highlighted || undefined}
                 onClick={e => {
                   if (e.defaultPrevented || e.button || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.target instanceof Element && e.target.closest('a, button'))) return;
@@ -160,7 +161,7 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
                         : <span className="comparison-completion" role="img" aria-label="未完成" title="未完成"><Circle aria-hidden="true" /></span>}
                     <Link {...detail} id={`task-${item.taskId}`} className="task-link" onClick={e => onOpen(e, item.taskId)} onFocus={e => onFocus(e, item.taskId)}>{item.name}</Link>
                   </div>
-                  {phaseLock && <p className="text-xs font-normal text-muted-foreground wrap-anywhere">{phaseLock}</p>}
+                  {routeLock && <p className="text-xs font-normal text-muted-foreground wrap-anywhere">{routeLock}</p>}
                   {search.includeScope && scopeRows.length > 0 && <dl className="comparison-task-scope">{scopeRows.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl>}
                   <div className="comparison-badges">
                     <span className="comparison-compact-state" role="img" aria-label={`优先级：${priorities[item.priority]}`}><PriorityGlyph priority={item.priority} /></span>

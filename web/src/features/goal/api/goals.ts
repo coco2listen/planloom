@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { dueHint, goalNature, goalStatus, phaseStatus, priority } from '../../../../../local/src/protocol/goal.js';
 import { parseDeadlineRange } from '../../../lib/business-time-validation';
 import { ProblemError, request } from '../../../lib/http';
-import { taskUnmetPredecessorSchema, unmetPredecessorPhaseSchema } from '../../task/api/tasks';
+import { taskUnmetPredecessorSchema, unmetPredecessorGoalSchema, unmetPredecessorPhaseSchema } from '../../task/api/tasks';
 import { deadlines, goalSortDirections, goalStatuses, priorities, sorts, type GoalDetail, type GoalList, type GoalListItem, type GoalSearch, type GoalSort, type GoalTransition } from '../types/goal';
 
 const enumValue = <T extends string>(v: unknown, map: Record<T, string>): T | undefined => typeof v === 'string' && Object.hasOwn(map, v) ? v as T : undefined;
@@ -29,7 +29,9 @@ const goalDependencyBlockers = z.array(z.object({
   task: z.object({ id: z.string(), name: z.string() }),
   unmetPredecessors: z.array(taskUnmetPredecessorSchema),
   unmetPredecessorPhases: z.array(unmetPredecessorPhaseSchema),
-}).refine(blocker => blocker.unmetPredecessors.length > 0 || blocker.unmetPredecessorPhases.length > 0));
+  unmetPredecessorGoals: z.array(unmetPredecessorGoalSchema).optional(),
+}).refine(blocker => blocker.unmetPredecessors.length > 0 || blocker.unmetPredecessorPhases.length > 0
+  || (blocker.unmetPredecessorGoals?.length ?? 0) > 0));
 const goalNameSortKey = (name: string) => [...name].map(ch => { const u = ch.toUpperCase(), l = ([...u].length === 1 ? u : ch).toLowerCase(); return l === 'i\u0307' ? 'i' : l; }).join('');
 const goalSortValue: Record<GoalSort, (i: GoalListItem) => string | number | null> = {
   DEADLINE: i => i.deadlineDate, PRIORITY: i => i.priority, CREATED_AT: i => i.createdAt, INVESTMENT: i => i.totalInvestmentSeconds, NAME: i => goalNameSortKey(i.name),
