@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -522,6 +523,206 @@ class TaskGoalV30Test {
         assertThat(count("SELECT COUNT(*) FROM pragma_foreign_key_check")).isZero();
     }
 
+    @Test
+    void rejectsDirectAndTransitiveReversalsOfPhasePrecedence() throws Exception {
+        JsonNode goal = createPhaseChain();
+        String first = goal.at("/phases/0/phaseId").asString();
+        String middle = goal.at("/phases/1/phaseId").asString();
+        String last = goal.at("/phases/2/phaseId").asString();
+        String source = createAssignedTask("阶段链上游任务", first);
+        String direct = createAssignedTask("阶段链直接下游任务", middle);
+        String indirect = createAssignedTask("阶段链多跳下游任务", last);
+        String bridge = createTask("阶段链未归属中转任务", dependencyFields(indirect));
+        assertCrossLayerCycle(write(patch("/api/tasks/" + source), "{" + dependencyFields(direct) + "}"),
+            "TASK:" + direct, "TASK:" + source);
+        send(delete("/api/tasks/" + direct), 200);
+        assertCrossLayerCycle(write(patch("/api/tasks/" + source), "{" + dependencyFields(bridge) + "}"),
+            "TASK:" + bridge, "TASK:" + indirect);
+        assertThat(predecessors(source)).isEmpty();
+        assertCrossLayerCycle(write(post("/api/tasks"), """
+            {"name":"拒绝创建有环任务","phaseId":"%s",%s}
+            """.formatted(first, dependencyFields(indirect))), "TASK:" + indirect, "PHASE_EXIT:" + first);
+        assertThat(count("SELECT COUNT(*) FROM task WHERE name = '拒绝创建有环任务'")).isZero();
+    }
+
+    @Test
+    void rejectsDirectAndTransitiveReversalsOfGoalPrecedence() throws Exception {
+        JsonNode first = createGoal("目标逆向链首");
+        String firstId = first.at("/goal/goalId").asString();
+        JsonNode middle = createGoalAfter("目标逆向链中", firstId);
+        JsonNode last = createGoalAfter("目标逆向链尾", middle.at("/goal/goalId").asString());
+        String source = createAssignedTask("目标链上游任务", first.at("/phases/0/phaseId").asString());
+        String direct = createAssignedTask("目标链直接下游任务", middle.at("/phases/0/phaseId").asString());
+        String indirect = createAssignedTask("目标链多跳下游任务", last.at("/phases/0/phaseId").asString());
+        String bridge = createTask("目标链未归属中转任务", dependencyFields(indirect));
+        assertCrossLayerCycle(write(patch("/api/tasks/" + source), "{" + dependencyFields(direct) + "}"),
+            "TASK:" + direct, "TASK:" + source);
+        send(write(patch("/api/tasks/" + direct), "{" + dependencyFields(source) + "}"), 200);
+        assertThat(predecessors(direct).at("/0/task/id").asString()).isEqualTo(source);
+        send(delete("/api/tasks/" + direct), 200);
+        send(delete("/api/phases/" + middle.at("/phases/0/phaseId").asString()), 200);
+        assertCrossLayerCycle(write(patch("/api/tasks/" + source), "{" + dependencyFields(bridge) + "}"),
+            "TASK:" + bridge, "TASK:" + indirect);
+        assertThat(predecessors(source)).isEmpty();
+    }
+
+    @Test
+    void rejectsReversedPhasePrecedenceAndRollsBackRouteEdits() throws Exception {
+        JsonNode goal = createPhaseChain();
+        String goalId = goal.at("/goal/goalId").asString();
+        String first = goal.at("/phases/0/phaseId").asString();
+        String parallel = goal.at("/phases/3/phaseId").asString();
+        String source = createAssignedTask("阶段变更上游任务", first);
+        createTask("并行阶段依赖任务", "\"phaseId\":\"%s\",%s".formatted(parallel, dependencyFields(source)));
+        assertCrossLayerCycle(write(patch("/api/phases/" + first), """
+            {"name":"未保存的阶段名","predecessorPhaseIds":["%s"]}
+            """.formatted(parallel)), "PHASE_EXIT:" + parallel, "PHASE_ENTRY:" + first);
+        assertCrossLayerCycle(write(post("/api/goals/" + goalId + "/route-changes"), """
+            {"edits":[
+              {"kind":"ADD_PHASE","addPhase":{"clientRef":"rollback","name":"未保存的阶段"}},
+              {"kind":"ADD_PRECEDENCE","addPrecedence":{"predecessor":{"phaseId":"%s"},"successor":{"phaseId":"%s"}}}
+            ]}
+            """.formatted(parallel, first)), "PHASE_EXIT:" + parallel, "PHASE_ENTRY:" + first);
+        JsonNode reloaded = send(get("/api/goals/" + goalId), 200).at("/data/phases");
+        assertThat(reloaded).hasSize(4);
+        assertThat(reloaded.get(0).path("name").asString()).isEqualTo("首阶段");
+        assertThat(reloaded.get(0).path("predecessorPhaseIds")).isEmpty();
+    }
+
+    @Test
+    void rejectsReversedGoalPrecedenceAndPreservesPreviousPredecessors() throws Exception {
+        JsonNode first = createGoal("原有目标");
+        String firstId = first.at("/goal/goalId").asString();
+        JsonNode middle = createGoalAfter("保持目标名", firstId);
+        String middleId = middle.at("/goal/goalId").asString();
+        JsonNode parallel = createGoal("并行目标");
+        String parallelId = parallel.at("/goal/goalId").asString();
+        String source = createAssignedTask("跨目标交付任务", middle.at("/phases/0/phaseId").asString());
+        String dependent = createAssignedTask("跨目标依赖任务", parallel.at("/phases/0/phaseId").asString());
+        send(write(patch("/api/tasks/" + dependent), "{" + dependencyFields(source) + "}"), 200);
+        String path = "/api/goals/" + middleId;
+        assertCrossLayerCycle(write(patch(path), """
+            {"name":"未保存目标名","predecessorGoalIds":["%s"]}
+            """.formatted(parallelId)), "GOAL_EXIT:" + parallelId, "GOAL_ENTRY:" + middleId);
+        JsonNode reloaded = send(get(path), 200).at("/data/goal");
+        assertThat(reloaded.path("name").asString()).isEqualTo("保持目标名");
+        assertThat(reloaded.path("predecessorGoalIds")).hasSize(1);
+        assertThat(reloaded.at("/predecessorGoalIds/0").asString()).isEqualTo(firstId);
+    }
+
+    @Test
+    void validatesTaskReassignmentAndDependencyEditTogether() throws Exception {
+        JsonNode goal = createPhaseChain();
+        String first = goal.at("/phases/0/phaseId").asString();
+        String last = goal.at("/phases/2/phaseId").asString();
+        String source = createAssignedTask("阶段移动前置任务", first);
+        String samePhase = createTask("同阶段依赖任务", "\"phaseId\":\"%s\",%s".formatted(first,
+            dependencyFields(source)));
+        String downstream = createTask("下游依赖任务", "\"phaseId\":\"%s\",%s".formatted(last,
+            dependencyFields(source)));
+        assertThat(predecessors(samePhase).at("/0/task/id").asString()).isEqualTo(source);
+        assertThat(predecessors(downstream).at("/0/task/id").asString()).isEqualTo(source);
+
+        String otherDownstream = createAssignedTask("另一下游任务", last);
+        String path = "/api/tasks/" + downstream;
+        assertCrossLayerCycle(write(patch(path), """
+            {"name":"移动失败","phaseId":"%s","dependencies":[{"dependsOnTaskId":"%s","unmetReason":"等待同阶段任务"}]}
+            """.formatted(first, otherDownstream)),
+            "TASK:" + downstream, "PHASE_EXIT:" + first);
+        assertThat(task(downstream).path("phaseId").asString()).isEqualTo(last);
+        assertThat(task(downstream).path("name").asString()).isEqualTo("下游依赖任务");
+        assertThat(predecessors(downstream).at("/0/task/id").asString()).isEqualTo(source);
+
+        assertCrossLayerCycle(write(patch("/api/tasks/" + source), """
+            {"phaseId":"%s"}
+            """.formatted(last)), "TASK:" + source, "TASK:" + samePhase);
+        assertThat(task(source).path("phaseId").asString()).isEqualTo(first);
+
+        String finalStateDependent = createAssignedTask("同步修改阶段与依赖的任务", first);
+        send(write(patch("/api/tasks/" + finalStateDependent), """
+            {"phaseId":"%s",%s}
+            """.formatted(last, dependencyFields(downstream))), 200);
+        assertThat(task(finalStateDependent).path("phaseId").asString()).isEqualTo(last);
+        assertThat(predecessors(finalStateDependent).at("/0/task/id").asString())
+            .isEqualTo(downstream);
+    }
+
+    @Test
+    void rejectsCycleThatAlternatesGoalPhaseAndTaskEdges() throws Exception {
+        JsonNode first = createGoal("交替环目标上游");
+        String firstId = first.at("/goal/goalId").asString();
+        JsonNode second = createGoalAfter("交替环目标下游", firstId);
+        JsonNode third = createPhaseChain();
+        String a = createAssignedTask("交替环起点", first.at("/phases/0/phaseId").asString());
+        String b = createAssignedTask("交替环跨目标", second.at("/phases/0/phaseId").asString());
+        String c = createAssignedTask("交替环跨阶段上游", third.at("/phases/0/phaseId").asString());
+        String d = createAssignedTask("交替环跨阶段下游", third.at("/phases/1/phaseId").asString());
+        send(write(patch("/api/tasks/" + c), "{" + dependencyFields(b) + "}"), 200);
+        assertCrossLayerCycle(write(patch("/api/tasks/" + a), "{" + dependencyFields(d) + "}"),
+            "TASK:" + a, "TASK:" + b, "TASK:" + c, "TASK:" + d, "GOAL_EXIT:" + firstId,
+            "PHASE_ENTRY:" + third.at("/phases/1/phaseId").asString());
+        assertThat(predecessors(a)).isEmpty();
+    }
+
+    @Test
+    void allowsRemovingAnOffendingEdgeWhileAnotherLegacyCycleRemains() throws Exception {
+        JsonNode goal = createPhaseChain();
+        String first = goal.at("/phases/0/phaseId").asString();
+        String middle = goal.at("/phases/1/phaseId").asString();
+        String a = createAssignedTask("遗留环上游任务一", first);
+        String b = createAssignedTask("遗留环下游任务一", middle);
+        String c = createAssignedTask("遗留环上游任务二", first);
+        String d = createAssignedTask("遗留环下游任务二", middle);
+        db.update("INSERT INTO task_dependency (task_id, depends_on_task_id, created_at) VALUES (?, ?, 0)", a, b);
+        db.update("INSERT INTO task_dependency (task_id, depends_on_task_id, created_at) VALUES (?, ?, 0)", c, d);
+
+        send(write(patch("/api/tasks/" + a), "{\"dependencies\":[]}"), 200);
+        assertThat(predecessors(a)).isEmpty();
+        assertThat(predecessors(c).at("/0/task/id").asString()).isEqualTo(d);
+        send(write(patch("/api/tasks/" + c), "{\"phaseId\":null}"), 200);
+        assertThat(task(c).path("phaseId").isNull()).isTrue();
+    }
+
+    private JsonNode predecessors(String taskId) throws Exception {
+        return send(get("/api/tasks/" + taskId), 200).at("/data/predecessors");
+    }
+
+    private JsonNode createPhaseChain() throws Exception {
+        return send(write(post("/api/goals"), """
+            {"name":"跨层校验阶段链","phases":[
+              {"clientRef":"first","name":"首阶段"},
+              {"clientRef":"middle","name":"中间阶段","predecessorRefs":["first"]},
+              {"clientRef":"last","name":"末阶段","predecessorRefs":["middle"]},
+              {"clientRef":"parallel","name":"并行阶段"}
+            ]}
+            """), 201).at("/data/goal");
+    }
+
+    private JsonNode createGoalAfter(String name, String predecessor) throws Exception {
+        return send(write(post("/api/goals"), """
+            {"name":"%s","predecessorGoalIds":["%s"],"phases":[{"clientRef":"first","name":"首阶段"}]}
+            """.formatted(name, predecessor)), 201).at("/data/goal");
+    }
+
+    private String createAssignedTask(String name, String phaseId) throws Exception {
+        return createTask(name, "\"phaseId\":\"%s\"".formatted(phaseId));
+    }
+
+    private static String dependencyFields(String predecessor) {
+        return "\"dependencies\":[{\"dependsOnTaskId\":\"%s\",\"unmetReason\":\"等待交付\"}]".formatted(predecessor);
+    }
+
+    private void assertCrossLayerCycle(MockHttpServletRequestBuilder request, String... vertices) throws Exception {
+        JsonNode problem = send(request, 422);
+        assertThat(problem.path("code").asString()).isEqualTo("GRAPH_INVALID");
+        JsonNode violation = problem.path("graphViolation");
+        assertThat(violation.path("relation").asString()).isEqualTo("CROSS_LAYER_DEPENDENCY");
+        assertThat(violation.path("kind").asString()).isEqualTo("CYCLE");
+        JsonNode path = violation.path("path");
+        assertThat(path.valueStream().map(JsonNode::asString).toList()).contains(vertices);
+        assertThat(path.get(0)).isEqualTo(path.get(path.size() - 1));
+    }
+
     private void seedHistoricalFacts(String taskId, String date) {
         db.update("""
             INSERT INTO review_sequence (id, task_id, base_business_date, interval_days, created_at, updated_at)
@@ -578,6 +779,9 @@ class TaskGoalV30Test {
                 })).andReturn().getResponse();
         String body = response.getContentAsString();
         assertThat(response.getStatus()).as(body).isEqualTo(status);
+        if (status == HttpStatus.UNPROCESSABLE_CONTENT.value()) {
+            assertThat(response.getContentType()).startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        }
         return json.readTree(body);
     }
 }

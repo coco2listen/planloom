@@ -1040,6 +1040,7 @@ paths:
       - goal
       summary: 创建目标及其规划结构
       operationId: createGoal
+      description: 若目标先后、阶段先后或任务依赖形成跨层环，整笔创建回滚，返回 422 GRAPH_INVALID。
       x-mcp-tool: create_goal
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
@@ -1188,6 +1189,7 @@ paths:
       - goal
       summary: 修改目标属性
       operationId: updateGoal
+      description: 若目标先后变更形成跨层环，整笔更新回滚，返回 422 GRAPH_INVALID。
       x-mcp-tool: update_goal
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
@@ -1423,6 +1425,7 @@ paths:
       - goal
       summary: 新增未开始阶段
       operationId: createPhase
+      description: 若新增阶段先后形成跨层环，整笔创建回滚，返回 422 GRAPH_INVALID。
       x-mcp-tool: create_phase
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
@@ -1505,6 +1508,7 @@ paths:
       - goal
       summary: 修改目标路线
       operationId: changeGoalRoute
+      description: 若阶段先后或任务依赖变更形成跨层环，整笔路线变更回滚，返回 422 GRAPH_INVALID。
       x-mcp-tool: change_goal_route
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
@@ -1901,6 +1905,7 @@ paths:
       - goal
       summary: 修改阶段（普通部分）
       operationId: updatePhase
+      description: 若阶段先后变更形成跨层环，整笔更新回滚，返回 422 GRAPH_INVALID。
       x-mcp-tool: update_phase
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
@@ -3648,6 +3653,7 @@ paths:
       - task
       summary: 创建任务
       operationId: createTask
+      description: 若任务依赖形成跨层环，整笔创建回滚，返回 422 GRAPH_INVALID。
       x-mcp-tool: create_task
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
@@ -3867,6 +3873,7 @@ paths:
       - task
       summary: 修改任务（属性、父子与依赖）
       operationId: updateTask
+      description: 按更新后的任务依赖和所属阶段一起校验。若形成跨层环，整笔更新回滚，返回 422 GRAPH_INVALID。
       x-mcp-tool: update_task
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
@@ -7965,6 +7972,7 @@ components:
         kind:
           $ref: '#/components/schemas/GraphViolationKind'
         path:
+          description: CROSS_LAYER_DEPENDENCY 的路径沿前置到后续方向，闭环时首尾相同。节点格式为 TYPE:id，TYPE 为 GOAL_ENTRY、GOAL_EXIT、PHASE_ENTRY、PHASE_EXIT 或 TASK。其他关系沿用原有 ID 路径。
           type: array
           items:
             type: string
@@ -9024,6 +9032,7 @@ components:
       - TASK_PARENT
       - PHASE_PRECEDENCE
       - GOAL_PRECEDENCE
+      - CROSS_LAYER_DEPENDENCY
       - DECISION_DEPENDENCY
     RemovePlanItemChangeDTO:
       type: object

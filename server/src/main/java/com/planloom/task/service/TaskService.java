@@ -18,6 +18,7 @@ import com.planloom.decision.service.DecisionService;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.goal.model.entity.Goal.Priority;
 import com.planloom.goal.model.entity.Goal.Status;
+import com.planloom.goal.service.CrossLayerDependencyValidator;
 import com.planloom.goal.service.GoalAttributionService;
 import com.planloom.goal.service.GoalAttributionService.GoalRow;
 import com.planloom.goal.service.GoalAttributionService.PhaseRow;
@@ -85,6 +86,7 @@ public class TaskService {
 
     private final TaskMapper tasks;
     private final TaskGraphMapper graph;
+    private final CrossLayerDependencyValidator crossLayerDependencies;
     private final TaskNoteMapper notes;
     private final ItemProcessingRecordMapper processingRecords;
     private final TaskQueryService queries;
@@ -160,6 +162,9 @@ public class TaskService {
                 TaskStatus.TODO, null, null, time, time, null));
         }
         applyGraph(parents, dependencies, Set.of());
+        if (!dependencies.isEmpty()) {
+            crossLayerDependencies.validate();
+        }
     }
 
     public TaskListVO list(TaskListQueryDTO query) {
@@ -343,12 +348,14 @@ public class TaskService {
         FieldEdits structure = new FieldEdits();
         RelationEdits graphEdits = null;
         boolean parentSubmitted = editRelations && present(relations.parentTaskId());
+        boolean addsPhaseMembership = false;
         boolean dependenciesSubmitted = editRelations && relations.dependencies() != null;
         if (editRelations && present(relations.phaseId())) {
             Long phaseId = refId(relations.phaseId().get());
             if (!Objects.equals(phaseId, task.phaseId())) {
                 requireUnarchivedGoal(task.phaseId());
                 requirePhase(phaseId);
+                addsPhaseMembership = phaseId != null;
             }
             attributes.submitNullable("phaseId", task.phaseId(), JsonNullable.of(phaseId));
             fields.set(attributes.changed("phaseId"), "phase_id", phaseId);
@@ -364,6 +371,10 @@ public class TaskService {
                 applyRelations(task, graphEdits, structure, now.toEpochMilli());
             }
             writeDetails(task, fields, now);
+            boolean addsDependency = graphEdits != null && graphEdits.addsDependency();
+            if (addsPhaseMembership || addsDependency) {
+                crossLayerDependencies.validate();
+            }
         }
         return queries.view(id, businessDays.currentDate(now));
     }
@@ -597,6 +608,11 @@ public class TaskService {
     }
 
     private record RelationEdits(Long parent, List<TaskDependency> oldEdges, List<TaskDependencyDTO> nextEdges) {
+        boolean addsDependency() {
+            Set<String> previousTargets = oldEdges.stream().map(edge -> Long.toString(edge.dependsOnTaskId()))
+                .collect(Collectors.toSet());
+            return nextEdges.stream().anyMatch(edge -> !previousTargets.contains(edge.dependsOnTaskId()));
+        }
     }
 
     public record NestedTask(long taskId, CreateTaskDTO request) {
