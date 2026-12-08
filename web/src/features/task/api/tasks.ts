@@ -20,6 +20,7 @@ export function taskSearch(search: Record<string, unknown>): TaskListSearch {
     deadline: deadline === 'RANGE' && !range ? undefined : deadline, deadlineFrom: range?.deadlineFrom, deadlineTo: range?.deadlineTo,
     status: search.status === 'all' ? 'all' : csv(search.status, v => Object.hasOwn(taskStatuses, v)),
     started: option(search.started, startedOptions), includeArchived: search.includeArchived === true || undefined,
+    schedulable: search.schedulable === true || undefined,
     sort: option(search.sort, taskSorts), direction: search.direction === 'desc' ? 'desc' : undefined,
     includeUntagged: search.includeUntagged === true || undefined, includeScope: search.includeScope === true || undefined,
   };
@@ -27,6 +28,7 @@ export function taskSearch(search: Record<string, unknown>): TaskListSearch {
 
 const listKeys = new Set(['status', 'priority', 'goalIds', 'activityTagIds']);
 export const taskUnmetPredecessorSchema = z.object({ type: z.literal('TASK'), id: z.string(), name: z.string(), deleted: z.boolean(), status: z.enum(['TODO', 'PAUSED', 'CANCELLED']) });
+export const unmetPredecessorPhaseSchema = z.object({ type: z.literal('PHASE'), id: z.string(), name: z.string(), deleted: z.boolean() });
 const unmetPredecessors = z.array(taskUnmetPredecessorSchema);
 
 export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: true; includeScope?: true }, {

@@ -13,6 +13,7 @@ public interface TaskEnums {
         ANCESTOR_PAUSED_OR_CANCELLED,
         NO_ACTIVE_ATTRIBUTION_PATH,
         DEPENDENCY_UNMET,
+        PHASE_PRECEDENCE_UNMET,
         REVIEW_NOT_SCHEDULABLE
     }
 

@@ -6,6 +6,7 @@ import com.planloom.common.DependencyGraph;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.DeletionBlockerVO;
 import com.planloom.common.exception.GraphViolation;
+import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.patch.FieldEdits;
 import com.planloom.decision.model.enums.DecisionEnums.LinkTargetType;
@@ -149,8 +150,10 @@ public class GoalService {
         if (row == null || row.goalId() != goal) {
             throw notFound("未找到阶段");
         }
-        return views.phases(owner, List.of(row), mapper.precedences(goal, phase),
-            phaseTaskCounts(List.of(phase))).getFirst();
+        List<Phase> phases = mapper.phases(goal);
+        List<PhasePrecedence> edges = mapper.precedences(goal);
+        Map<Long, PhaseTaskCount> counts = phaseTaskCounts(phases.stream().map(Phase::id).toList());
+        return views.phases(owner, List.of(row), edges, counts, phaseBlockers(phases, edges, counts)).getFirst();
     }
 
     public GoalListVO list(GoalListQueryDTO filters) {
@@ -171,7 +174,7 @@ public class GoalService {
         List<GoalListItemVO> items = goals.stream()
             .map(goal -> {
                 PhaseProgress progress = PhaseProgress.from(
-                    views.phases(goal, byGoal.getOrDefault(goal.id(), List.of()), List.of(), counts));
+                    views.phases(goal, byGoal.getOrDefault(goal.id(), List.of()), List.of(), counts, Map.of()));
                 return views.item(goal, progress.status(goal), progress, investments.get(goal.id()), today,
                     filters.includeDependencyBlockers()
                         ? dependencyBlockers(taskDependencies.getOrDefault(goal.id(), List.of())) : null);
@@ -342,18 +345,15 @@ public class GoalService {
         Map<Long, Phase> phases = mapper.phases(goalId).stream()
             .collect(Collectors.toMap(Phase::id, Function.identity()));
         Map<Long, PhaseTaskCount> counts = phaseTaskCounts(phases.keySet());
-        List<PhasePrecedence> edges = mapper.precedences(goalId);
+        DependencyGraph<Long> precedence = GoalAttributionService.phaseGraph(mapper.precedences(goalId));
         for (long id : start) {
             Phase phase = phases.get(id);
             if (phase == null || PhaseTaskCount.status(phase, counts.get(id)) != Phase.Status.NOT_STARTED) {
                 throw invalidTransition("只能开始本目标下尚未开始且未完成的阶段");
             }
-            for (PhasePrecedence edge : edges) {
-                if (edge.successorPhaseId() == id && !PhaseTaskCount.status(
-                    phases.get(edge.predecessorPhaseId()),
-                    counts.get(edge.predecessorPhaseId())).satisfiesPrecedence()) {
-                    throw invalidTransition("前置阶段尚未完成");
-                }
+            if (!GoalAttributionService.unmetPhaseIds(precedence, id,
+                predecessor -> PhaseTaskCount.status(phases.get(predecessor), counts.get(predecessor))).isEmpty()) {
+                throw invalidTransition("前置阶段尚未完成");
             }
             mapper.updatePhaseStatus(new Phase(phase.id(), goalId, phase.name(), phase.description(),
                 phase.expectedDate(), Phase.Status.IN_PROGRESS, phase.displayOrder(), phase.createdAt(),
@@ -501,12 +501,8 @@ public class GoalService {
         Set<PhasePrecedence> edges = new LinkedHashSet<>(mapper.precedences(goalId));
         edges.removeAll(removed);
         edges.addAll(added);
-        Map<Long, List<Long>> outgoing = new LinkedHashMap<>();
-        edges.stream().sorted(Comparator.comparingLong(PhasePrecedence::predecessorPhaseId)
-            .thenComparingLong(PhasePrecedence::successorPhaseId))
-            .forEach(edge -> outgoing.computeIfAbsent(edge.predecessorPhaseId(), key -> new ArrayList<>())
-                .add(edge.successorPhaseId()));
-        new DependencyGraph<>(outgoing).cycle().ifPresent(path -> {
+        DependencyGraph<Long> precedence = GoalAttributionService.phaseGraph(edges);
+        precedence.cycle().ifPresent(path -> {
             GraphViolation violation = new GraphViolation(GraphViolation.Relation.PHASE_PRECEDENCE,
                 GraphViolation.Kind.CYCLE, path.stream().map(String::valueOf).toList());
             throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.GRAPH_INVALID,
@@ -516,14 +512,16 @@ public class GoalService {
             Map<Long, Phase> phases = mapper.phases(goalId).stream()
                 .collect(Collectors.toMap(Phase::id, Function.identity()));
             Map<Long, PhaseTaskCount> counts = phaseTaskCounts(phases.keySet());
+            Function<Long, Phase.Status> currentStatus = id -> PhaseTaskCount.status(phases.get(id), counts.get(id));
             for (PhasePrecedence edge : added) {
-                Phase successor = phases.get(edge.successorPhaseId());
-                Phase predecessor = phases.get(edge.predecessorPhaseId());
-                Phase.Status status = PhaseTaskCount.status(successor, counts.get(successor.id()));
-                boolean started = status == Phase.Status.IN_PROGRESS || status == Phase.Status.COMPLETED;
-                if (started && !PhaseTaskCount.status(predecessor, counts.get(predecessor.id()))
-                    .satisfiesPrecedence()) {
-                    throw invalidReference("不能为已开始的阶段新增未满足的前驱");
+                if (currentStatus.apply(edge.successorPhaseId()) != Phase.Status.COMPLETED) {
+                    continue;
+                }
+                long predecessorId = edge.predecessorPhaseId();
+                List<Long> unmetAncestors =
+                    GoalAttributionService.unmetPhaseIds(precedence, predecessorId, currentStatus);
+                if (!currentStatus.apply(predecessorId).satisfiesPrecedence() || !unmetAncestors.isEmpty()) {
+                    throw invalidReference("不能为已完成的阶段新增未满足的前置阶段");
                 }
             }
         }
@@ -534,9 +532,20 @@ public class GoalService {
     private GoalDetailVO detailAt(long id, LocalDate today) {
         Goal goal = requireGoal(id);
         List<Phase> phases = mapper.phases(id);
-        return views.detail(goal, today, views.phases(goal, phases, mapper.precedences(id),
-            phaseTaskCounts(phases.stream().map(Phase::id).toList())),
+        List<PhasePrecedence> edges = mapper.precedences(id);
+        Map<Long, PhaseTaskCount> counts = phaseTaskCounts(phases.stream().map(Phase::id).toList());
+        return views.detail(goal, today,
+            views.phases(goal, phases, edges, counts, phaseBlockers(phases, edges, counts)),
             goalInvestments(phases, YearMonth.from(today)).get(id));
+    }
+
+    private static Map<Long, List<PreviewRefVO>> phaseBlockers(List<Phase> phases, List<PhasePrecedence> edges,
+        Map<Long, PhaseTaskCount> counts) {
+        DependencyGraph<Long> graph = GoalAttributionService.phaseGraph(edges);
+        Map<Long, Phase> phaseById = phases.stream().collect(Collectors.toMap(Phase::id, Function.identity()));
+        return phases.stream().collect(Collectors.toMap(Phase::id, phase -> GoalAttributionService
+            .unmetPhaseIds(graph, phase.id(), id -> PhaseTaskCount.status(phaseById.get(id), counts.get(id))).stream()
+            .map(id -> GoalAttributionService.phaseRef(id, phaseById.get(id).name())).toList()));
     }
 
     private Map<Long, PhaseTaskCount> phaseTaskCounts(Collection<Long> phaseIds) {
@@ -635,10 +644,13 @@ public class GoalService {
     }
 
     private static List<GoalTaskDependencyVO> dependencyBlockers(List<GoalDependencyTask> todo) {
-        if (todo.stream().anyMatch(task -> task.unmetPredecessors().isEmpty())) {
+        if (todo.stream()
+            .anyMatch(task -> task.unmetPredecessors().isEmpty() && task.unmetPredecessorPhases().isEmpty())) {
             return List.of();
         }
-        return todo.stream().map(task -> new GoalTaskDependencyVO(task.task(), task.unmetPredecessors())).toList();
+        return todo.stream()
+            .map(task -> new GoalTaskDependencyVO(task.task(), task.unmetPredecessors(), task.unmetPredecessorPhases()))
+            .toList();
     }
 
     private static Comparator<GoalListItemVO> order(GoalListQueryDTO.Sort sort) {

@@ -86,7 +86,8 @@ public interface TaskResponseVO {
     public record TaskDetailVO(
         TaskVO task, TaskStartedVO started, List<SubtaskVO> subtasks, SubtaskCountsVO subtaskCounts,
         List<PredecessorVO> predecessors, List<SuccessorVO> successors, List<TaskAttributionVO> attributions,
-        SchedulabilityVO schedulability, TaskInvestmentVO investment, TaskReviewVO review,
+        SchedulabilityVO schedulability, List<PreviewRefVO> unmetPredecessorPhases,
+        TaskInvestmentVO investment, TaskReviewVO review,
         List<TaskExecutionDayVO> recentExecutionDays, int executionDayCount,
         @JsonInclude(ALWAYS) String executionHistoryNextCursor) {
 
@@ -165,6 +166,7 @@ public interface TaskResponseVO {
         List<NotSchedulableReason> notSchedulableReasons,
         @JsonInclude(ALWAYS) Instant lastExecutedAt, Instant updatedAt,
         @JsonInclude(NON_NULL) List<@NotNull @Valid TaskUnmetPredecessorVO> unmetPredecessors,
+        List<PreviewRefVO> unmetPredecessorPhases,
         @JsonInclude(NON_NULL) Long liveActualSeconds, @JsonInclude(NON_NULL) Boolean timerPaused,
         @JsonInclude(NON_NULL) TaskPlanningScopeVO scope) {
 

@@ -9,7 +9,6 @@ import com.planloom.goal.model.enums.GoalNature;
 import com.planloom.task.model.vo.TaskResponseVO.TaskUnmetPredecessorVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -84,7 +83,8 @@ public interface GoalResponseVO {
     }
 
     public record GoalTaskDependencyVO(@NotNull @Valid PreviewRefVO task,
-        @NotNull @Size(min = 1) List<@NotNull @Valid TaskUnmetPredecessorVO> unmetPredecessors) {
+        @NotNull List<@NotNull @Valid TaskUnmetPredecessorVO> unmetPredecessors,
+        @NotNull List<@NotNull @Valid PreviewRefVO> unmetPredecessorPhases) {
     }
 
     public record GoalUpdateResultVO(GoalHeaderVO goal, GoalImpactVO impact) {
@@ -107,7 +107,8 @@ public interface GoalResponseVO {
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record PhaseVO(String phaseId, String name, String description, Phase.Status status,
         LocalDate expectedDate, int displayOrder, List<String> predecessorPhaseIds,
-        List<String> successorPhaseIds, GoalProgressVO.ProgressRatioVO tasks, List<Action> allowedActions,
+        List<String> successorPhaseIds, List<PreviewRefVO> unmetPredecessorPhases, GoalProgressVO.ProgressRatioVO tasks,
+        List<Action> allowedActions,
         List<BlockedActionVO> blockedActions) {
         public enum Action {
             UPDATE_INFO,

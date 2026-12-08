@@ -15,7 +15,7 @@ export const taskSorts = {
 export const notSchedulableReasons = {
   TASK_PAUSED: '任务已暂停', TASK_CANCELLED: '任务已取消', TASK_COMPLETED: '任务已完成',
   ANCESTOR_PAUSED_OR_CANCELLED: '上级任务已暂停或已取消', NO_ACTIVE_ATTRIBUTION_PATH: '没有完整有效的目标归属路径',
-  DEPENDENCY_UNMET: '前置任务尚未完成', REVIEW_NOT_SCHEDULABLE: '复习不可排程',
+  DEPENDENCY_UNMET: '前置任务尚未完成', PHASE_PRECEDENCE_UNMET: '前置阶段尚未完成', REVIEW_NOT_SCHEDULABLE: '复习不可排程',
 } as const;
 export const taskTransitionLabels = { PAUSE: '暂停任务', RESUME: '恢复任务', CANCEL: '取消任务', RESTORE: '恢复任务' } as const;
 
@@ -34,9 +34,10 @@ type Relation = { task: Ref; status: TaskStatus };
 export interface TaskSearch {
   q?: string; goalIds?: string; includeIndependent?: true; activityTagIds?: string; priority?: string;
   deadline?: TaskDeadline; deadlineFrom?: string; deadlineTo?: string; status?: string; started?: Started;
-  includeArchived?: true; sort?: TaskSort;
+  includeArchived?: true; schedulable?: true; sort?: TaskSort;
 }
 export interface TaskListSearch extends TaskSearch { direction?: 'desc'; includeUntagged?: true; includeScope?: true }
+export type UnmetPredecessorPhase = Ref & { type: 'PHASE'; deleted: boolean };
 export type TaskUnmetPredecessor = Ref & { type: 'TASK'; deleted: boolean; status: Exclude<TaskStatus, 'COMPLETED'> };
 
 export interface TaskListItem {
@@ -44,7 +45,7 @@ export interface TaskListItem {
   started: boolean; attributions: Attribution[]; scope?: TaskPlanningScope; activityTag: ActivityTagRefVO | null;
   dueDate: string | null; dueHint?: DueHint; ownActualSeconds: number | null; liveActualSeconds?: number;
   timerPaused?: boolean; estimatedMinutes: number | null; notSchedulableReasons: (keyof typeof notSchedulableReasons)[];
-  unmetPredecessors?: TaskUnmetPredecessor[]; lastExecutedAt: string | null; updatedAt: string;
+  unmetPredecessors?: TaskUnmetPredecessor[]; unmetPredecessorPhases: UnmetPredecessorPhase[]; lastExecutedAt: string | null; updatedAt: string;
 }
 export interface TaskList { items: TaskListItem[]; total: number }
 
@@ -76,7 +77,7 @@ export interface TaskExecutionHistoryPage { items: TaskExecutionDay[]; total: nu
 export interface TaskDetail {
   task: TaskView; started: { started: boolean; firstExecutedDate: string | null };
   subtasks: (Relation & { ownActualSeconds: number | null })[]; subtaskCounts: { done: number; total: number };
-  predecessors: TaskPredecessor[]; successors: Relation[];
+  predecessors: TaskPredecessor[]; successors: Relation[]; unmetPredecessorPhases: UnmetPredecessorPhase[];
   attributions: (Attribution & { goalStatus: GoalStatus; phaseStatus: keyof typeof phaseStatuses | null; pathValid: boolean })[];
   schedulability: { result: 'SCHEDULABLE' | 'REVIEW_SCHEDULABLE' | 'NOT_PARTICIPATING' | 'NOT_SCHEDULABLE'; reasons: (keyof typeof notSchedulableReasons)[] };
   investment: { ownActualSeconds: number | null; includingSubtasksSeconds: number | null; estimatedMinutes: number | null };

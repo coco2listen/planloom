@@ -11,7 +11,7 @@ import { Skeleton } from '../../../components/ui/skeleton';
 import { useListGoals } from '../api/goals';
 import { GoalListFilters, clearGoalFilters } from '../components/GoalListFilters';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
-import { taskDependencyMessage } from '../../task/components/TaskDependencyLock';
+import { phasePrecedenceMessage, taskDependencyMessage } from '../../task/components/TaskDependencyLock';
 import { defaultGoalSort, goalStatuses, type GoalListItem, type GoalSearch } from '../types/goal';
 import { investment } from './goal-display';
 import { readGoalListView, rememberGoalListView, sameGoalSearch, type GoalListView } from './goal-list-state';
@@ -166,7 +166,7 @@ function GoalBentoCard({ item, selected, onNavigate, onFocus }: { item: GoalList
                 <Lock size={11} aria-hidden="true" /><span>{blockers.length} 项受阻</span>
               </PopoverTrigger>
               <PopoverContent className="ui-theme" aria-label="查看依赖锁定原因" sideOffset={6}>
-                <ul className="grid gap-1 break-words">{blockers.map(b => <li key={b.task.id}>{b.task.name} · {taskDependencyMessage(b.unmetPredecessors)}</li>)}</ul>
+                <ul className="grid gap-1 break-words">{blockers.map(b => <li key={b.task.id}>{b.task.name} · {[phasePrecedenceMessage(b.unmetPredecessorPhases), taskDependencyMessage(b.unmetPredecessors)].filter(Boolean).join(' · ')}</li>)}</ul>
               </PopoverContent>
             </Popover>
           )}

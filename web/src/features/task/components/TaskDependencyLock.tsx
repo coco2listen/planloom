@@ -11,6 +11,10 @@ export function taskDependencyMessage(predecessors: { name: string; status: Task
   return predecessors.length === 0 ? null : '等待前置任务 ' + describeTaskPredecessors(predecessors);
 }
 
+export function phasePrecedenceMessage(phases: { name: string }[] = []) {
+  return phases.length === 0 ? null : '等待前置阶段 ' + phases.map(({ name }) => `「${name}」`).join('、');
+}
+
 export function TaskDependencyLockIcon() {
   return <Lock size={14} className="shrink-0 text-muted-foreground" aria-hidden data-dependency-lock />;
 }

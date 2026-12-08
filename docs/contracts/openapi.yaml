@@ -1120,6 +1120,7 @@ paths:
           type: boolean
       - name: includeDependencyBlockers
         in: query
+        description: 当目标下所有待办任务均被前置阶段或前置任务锁定时，返回各任务的锁因。
         schema:
           type: boolean
       - name: sort
@@ -1369,6 +1370,7 @@ paths:
       tags:
       - goal
       summary: 切换当前阶段
+      description: 开始目标下尚未开始的阶段时，所有上游祖先阶段均须已完成或已取消。
       operationId: switchPhase
       x-mcp-tool: switch_phase
       parameters:
@@ -3747,6 +3749,7 @@ paths:
           type: boolean
       - name: schedulable
         in: query
+        description: 按待办任务的可排程资格筛选，包括前置阶段与前置任务锁定。
         schema:
           type: boolean
       - name: includeUnmetPredecessors
@@ -7771,10 +7774,22 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TaskUnmetPredecessorVO'
-          minItems: 1
+        unmetPredecessorPhases:
+          description: 尚未完成且未取消的上游祖先阶段。
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+      anyOf:
+      - properties:
+          unmetPredecessors:
+            minItems: 1
+      - properties:
+          unmetPredecessorPhases:
+            minItems: 1
       required:
       - task
       - unmetPredecessors
+      - unmetPredecessorPhases
     GoalUpdateResultVO:
       type: object
       properties:
@@ -8168,6 +8183,7 @@ components:
       - ANCESTOR_PAUSED_OR_CANCELLED
       - NO_ACTIVE_ATTRIBUTION_PATH
       - DEPENDENCY_UNMET
+      - PHASE_PRECEDENCE_UNMET
       - REVIEW_NOT_SCHEDULABLE
     OccupationConflictDetailVO:
       type: object
@@ -8270,6 +8286,11 @@ components:
           - 'null'
           items:
             type: string
+        unmetPredecessorPhases:
+          description: 尚未完成且未取消的上游祖先阶段。
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
         tasks:
           anyOf:
           - $ref: '#/components/schemas/ProgressRatioVO'
@@ -8295,6 +8316,7 @@ components:
       - displayOrder
       - predecessorPhaseIds
       - successorPhaseIds
+      - unmetPredecessorPhases
       - tasks
       - allowedActions
       - blockedActions
@@ -10454,6 +10476,11 @@ components:
             $ref: '#/components/schemas/TaskAttributionVO'
         schedulability:
           $ref: '#/components/schemas/SchedulabilityVO'
+        unmetPredecessorPhases:
+          description: 尚未完成且未取消的上游祖先阶段。
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
         investment:
           $ref: '#/components/schemas/TaskInvestmentVO'
         review:
@@ -10470,6 +10497,7 @@ components:
           - string
           - 'null'
       required:
+      - unmetPredecessorPhases
       - executionDayCount
       - executionHistoryNextCursor
     TaskDetailVOResult:
@@ -10827,6 +10855,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TaskUnmetPredecessorVO'
+        unmetPredecessorPhases:
+          description: 尚未完成且未取消的上游祖先阶段。
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
         liveActualSeconds:
           type: integer
           format: int64
@@ -10843,6 +10876,7 @@ components:
       - ownActualSeconds
       - estimatedMinutes
       - lastExecutedAt
+      - unmetPredecessorPhases
     TaskListVO:
       type: object
       properties:

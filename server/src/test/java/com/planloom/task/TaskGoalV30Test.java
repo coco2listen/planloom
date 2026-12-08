@@ -216,6 +216,116 @@ class TaskGoalV30Test {
     }
 
     @Test
+    void phasePrecedenceExposesActualBlockersAndReleasesDownstreamWhenSatisfied() throws Exception {
+        JsonNode goal = send(write(post("/api/goals"), """
+            {"name":"阶段依赖传递","phases":[
+              {"clientRef":"a","name":"阶段一"},
+              {"clientRef":"b","name":"阶段二","predecessorRefs":["a"]},
+              {"clientRef":"c","name":"阶段三","predecessorRefs":["b"]}
+            ]}
+            """), 201).at("/data/goal");
+        String goalId = goal.at("/goal/goalId").asString();
+        String first = goal.at("/phases/0/phaseId").asString();
+        String middle = goal.at("/phases/1/phaseId").asString();
+        String last = goal.at("/phases/2/phaseId").asString();
+        String reviewed = createTask("已提前学完", "\"phaseId\":\"%s\",\"needsReview\":true".formatted(middle));
+        String downstream = createTask("仍待推进", "\"phaseId\":\"%s\"".formatted(last));
+        String goalPath = "/api/goals/" + goalId;
+
+        assertThat(send(get(goalPath), 200).at("/data/phases/0/tasks/total").asLong()).isZero();
+        assertThat(send(get("/api/tasks/" + downstream), 200)
+            .at("/data/unmetPredecessorPhases").valueStream().map(row -> row.path("id").asString()).toList())
+            .containsExactly(first, middle);
+        JsonNode completed = send(post("/api/tasks/" + reviewed + "/complete"), 200).path("data");
+        String sequence = completed.path("reviewSequenceId").asString();
+        assertThat(sequence).isNotBlank();
+        assertThat(send(get("/api/review-rounds/due?date=2026-11-30"), 200).at("/data/items").valueStream()
+            .filter(item -> item.path("reviewSequenceId").asString().equals(sequence))
+            .map(item -> item.at("/reviewSchedulable/result").asString()).toList())
+            .containsExactly("REVIEW_SCHEDULABLE");
+        assertThat(send(get(goalPath), 200).at("/data/phases/1/status").asString()).isEqualTo("COMPLETED");
+
+        JsonNode stage = send(get(goalPath), 200).at("/data/phases/2");
+        assertThat(stage.path("unmetPredecessorPhases")).hasSize(1);
+        assertThat(stage.at("/unmetPredecessorPhases/0/id").asString()).isEqualTo(first);
+        assertThat(stage.at("/unmetPredecessorPhases/0/name").asString()).isEqualTo("阶段一");
+        assertThat(stage.at("/unmetPredecessorPhases/0/type").asString()).isEqualTo("PHASE");
+        JsonNode task = send(get("/api/tasks/" + downstream), 200).path("data");
+        assertThat(task.at("/schedulability/result").asString()).isEqualTo("NOT_SCHEDULABLE");
+        assertThat(task.at("/schedulability/reasons/0").asString()).isEqualTo("PHASE_PRECEDENCE_UNMET");
+        assertThat(task.path("unmetPredecessorPhases")).isEqualTo(stage.path("unmetPredecessorPhases"));
+        JsonNode list = send(get("/api/tasks?goalIds=" + goalId + "&status=TODO"), 200).at("/data/items");
+        assertThat(list).hasSize(1);
+        assertThat(list.at("/0/notSchedulableReasons/0").asString()).isEqualTo("PHASE_PRECEDENCE_UNMET");
+        assertThat(list.at("/0/unmetPredecessorPhases")).isEqualTo(stage.path("unmetPredecessorPhases"));
+        assertThat(send(get("/api/tasks?goalIds=" + goalId + "&schedulable=true"), 200).at("/data/items")).isEmpty();
+        JsonNode goalCard = send(get("/api/goals?q=阶段依赖传递&includeDependencyBlockers=true"), 200)
+            .at("/data/items/0/dependencyBlockers/0");
+        assertThat(goalCard.at("/task/id").asString()).isEqualTo(downstream);
+        assertThat(goalCard.path("unmetPredecessorPhases")).isEqualTo(stage.path("unmetPredecessorPhases"));
+
+        send(write(post(goalPath + "/route-changes"), """
+            {"edits":[{"kind":"CANCEL_PHASE","cancelPhase":{"phaseId":"%s"}}]}
+            """.formatted(middle)), 200);
+        assertThat(send(get(goalPath), 200).at("/data/phases/2/unmetPredecessorPhases"))
+            .isEqualTo(stage.path("unmetPredecessorPhases"));
+        send(write(post(goalPath + "/phase-switches"), """
+            {"startPhaseIds":["%s"]}
+            """.formatted(last)), 409);
+
+        String upstreamTask = createTask("上游工作", "\"phaseId\":\"%s\"".formatted(first));
+        assertThat(send(get("/api/tasks/" + upstreamTask), 200).at("/data/schedulability/result").asString())
+            .isEqualTo("SCHEDULABLE");
+        send(post("/api/tasks/" + upstreamTask + "/complete"), 200);
+        assertThat(send(get("/api/tasks/" + downstream), 200).at("/data/schedulability/result").asString())
+            .isEqualTo("SCHEDULABLE");
+        createTask("重新锁定", "\"phaseId\":\"%s\"".formatted(first));
+        assertThat(send(get("/api/tasks/" + downstream), 200).at("/data/schedulability/result").asString())
+            .isEqualTo("NOT_SCHEDULABLE");
+        send(write(post(goalPath + "/route-changes"), """
+            {"edits":[{"kind":"CANCEL_PHASE","cancelPhase":{"phaseId":"%s"}}]}
+            """.formatted(first)), 200);
+        assertThat(send(get("/api/tasks/" + downstream), 200).at("/data/schedulability/result").asString())
+            .isEqualTo("SCHEDULABLE");
+        assertThat(send(get(goalPath), 200).at("/data/phases/2/unmetPredecessorPhases")).isEmpty();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM task_dependency WHERE task_id = ?", Long.class, downstream))
+            .isZero();
+    }
+
+    @Test
+    void addingUnmetPhasePrecedenceLocksInProgressButRejectsCompletedPhase() throws Exception {
+        JsonNode goal = send(write(post("/api/goals"), """
+            {"name":"补充前置阶段","phases":[
+              {"clientRef":"a","name":"前置阶段"},
+              {"clientRef":"b","name":"进行中阶段"},
+              {"clientRef":"c","name":"已完成阶段"}
+            ]}
+            """), 201).at("/data/goal");
+        String goalId = goal.at("/goal/goalId").asString();
+        String first = goal.at("/phases/0/phaseId").asString();
+        String started = goal.at("/phases/1/phaseId").asString();
+        String completed = goal.at("/phases/2/phaseId").asString();
+        String activeTask = createTask("进行中阶段任务", "\"phaseId\":\"%s\"".formatted(started));
+        String completedTask = createTask("已完成阶段任务", "\"phaseId\":\"%s\"".formatted(completed));
+        send(write(post("/api/goals/" + goalId + "/phase-switches"), """
+            {"startPhaseIds":["%s"]}
+            """.formatted(started)), 200);
+        send(post("/api/tasks/" + completedTask + "/complete"), 200);
+
+        String newPredecessors = """
+            {"predecessorPhaseIds":["%s"]}
+            """.formatted(first);
+        JsonNode updated = send(write(patch("/api/phases/" + started), newPredecessors), 200).path("data");
+        assertThat(updated.path("status").asString()).isEqualTo("IN_PROGRESS");
+        assertThat(updated.at("/unmetPredecessorPhases/0/id").asString()).isEqualTo(first);
+        assertThat(send(get("/api/tasks/" + activeTask), 200).at("/data/schedulability/result").asString())
+            .isEqualTo("NOT_SCHEDULABLE");
+        assertThat(send(write(patch("/api/phases/" + completed), newPredecessors), 422).path("code").asString())
+            .isEqualTo("REFERENCE_INVALID");
+        assertThat(send(get("/api/goals/" + goalId), 200).at("/data/phases/2/predecessorPhaseIds")).isEmpty();
+    }
+
+    @Test
     void routeChangeRollsBackNewPhaseWhenAddingItsTaskFails() throws Exception {
         String goal = createGoal("路线回滚").at("/goal/goalId").asString();
         String path = "/api/goals/" + goal;

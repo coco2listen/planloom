@@ -1,4 +1,4 @@
-import type { TaskUnmetPredecessor } from '../../task/types/task';
+import type { TaskUnmetPredecessor, UnmetPredecessorPhase } from '../../task/types/task';
 
 export const goalStatuses = { ACTIVE: '进行中', PAUSED: '已暂停', COMPLETED: '已完成', CANCELLED: '已取消' } as const;
 export const goalNatures = { OUTCOME: '结果型', ONGOING: '持续型' } as const;
@@ -47,13 +47,14 @@ export interface GoalListItem {
   priority: Priority; nature: keyof typeof goalNatures | null; recentFocus: boolean; deadlineDate: string | null;
   deadlineHint?: DueHint; phases: ProgressRatio; tasks: ProgressRatio; totalInvestmentSeconds: number | null;
   monthInvestmentSeconds: number | null; createdAt: string; updatedAt: string;
-  dependencyBlockers?: { task: { id: string; name: string }; unmetPredecessors: TaskUnmetPredecessor[] }[];
+  dependencyBlockers?: { task: { id: string; name: string }; unmetPredecessors: TaskUnmetPredecessor[]; unmetPredecessorPhases: UnmetPredecessorPhase[] }[];
 }
 export interface GoalList { items: GoalListItem[]; total: number }
 
 export interface Phase {
   phaseId: string; name: string; description: string | null; status: keyof typeof phaseStatuses;
   expectedDate: string | null; displayOrder: number; predecessorPhaseIds: string[]; successorPhaseIds: string[];
+  unmetPredecessorPhases: UnmetPredecessorPhase[];
   tasks: ProgressRatio; allowedActions: ('UPDATE_INFO' | 'DELETE')[];
   blockedActions: { action: 'UPDATE_INFO' | 'DELETE'; reason: 'HAS_TASKS' | 'GOAL_CANCELLED' }[];
 }
