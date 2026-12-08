@@ -32,6 +32,18 @@ public interface GoalAttributionMapper {
         """)
     List<GoalPrecedence> goalPrecedences();
 
+    @Select("SELECT id AS phase_id, goal_id FROM phase ORDER BY id")
+    List<PhaseMembership> phaseMemberships();
+
+    @Select("""
+        SELECT goal_id, predecessor_phase_id, successor_phase_id FROM phase_precedence
+        ORDER BY predecessor_phase_id, successor_phase_id
+        """)
+    List<PhasePrecedence> allPhasePrecedences();
+
+    record PhaseMembership(long phaseId, long goalId) {
+    }
+
     record GoalRecord(long id, String name, Status status, Long archivedAt) {
     }
 

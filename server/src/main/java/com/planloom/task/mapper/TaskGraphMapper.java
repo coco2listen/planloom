@@ -24,6 +24,12 @@ public interface TaskGraphMapper {
     @Delete("DELETE FROM task_dependency WHERE task_id = #{taskId}")
     void deleteDependencies(long taskId);
 
+    @Select("SELECT id AS task_id, phase_id FROM task WHERE phase_id IS NOT NULL ORDER BY id")
+    List<TaskMembership> taskMemberships();
+
+    record TaskMembership(long taskId, long phaseId) {
+    }
+
     record ParentRow(long taskId, Long parentId) {
     }
 }

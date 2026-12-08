@@ -111,6 +111,7 @@ public class GoalService {
     private final PhaseMapper phaseRows;
     private final GoalReadConverter views;
     private final GoalAttributionService attribution;
+    private final CrossLayerDependencyValidator crossLayerDependencies;
     private final GoalAttributionMapper attributionMapper;
     private final TaskService tasks;
     private final TaskExecutionReadService execution;
@@ -546,6 +547,9 @@ public class GoalService {
         }
         removed.forEach(mapper::deletePrecedence);
         added.forEach(mapper::insertPrecedence);
+        if (!added.isEmpty()) {
+            crossLayerDependencies.validate();
+        }
     }
 
     private boolean updateGoalPrecedences(Goal goal, List<String> predecessorIds) {
@@ -604,6 +608,9 @@ public class GoalService {
         }
         removed.forEach(mapper::deleteGoalPrecedence);
         added.forEach(mapper::insertGoalPrecedence);
+        if (!added.isEmpty()) {
+            crossLayerDependencies.validate();
+        }
         return true;
     }
 
