@@ -35,6 +35,9 @@ public class ExecutionDeadlineNotification {
     private static final long CONTENTION_RETRY_MILLIS = 100;
     private static final long CONTENTION_WINDOW_MILLIS = 5_000;
     private static final long DELIVERY_TIMEOUT_SECONDS = 2;
+    private static final Path DEFAULT_HELPER_RELATIVE = Path.of("local", "notification", "build",
+        "Planloom Notifications.app", "Contents", "MacOS", "planloom-notification");
+    private static final Path NOTIFICATION_SOURCE_DIR = Path.of("local", "notification");
 
     private final Clock clock;
     private final Path helper;
@@ -46,18 +49,43 @@ public class ExecutionDeadlineNotification {
     public ExecutionDeadlineNotification(Clock clock, TaskScheduler scheduler,
         ExecutionSegmentMapper segments, UnplannedActivityMapper activities,
         DayPlanItemLookupService items,
-        @Value("${planloom.notification.executable:local/notification/build/Planloom Notifications.app/"
-            + "Contents/MacOS/planloom-notification}") Path helper) {
+        @Value("${planloom.notification.executable:}") String configuredHelper) {
         this.clock = clock;
         this.scheduler = scheduler;
         this.segments = segments;
         this.activities = activities;
         this.items = items;
-        this.helper = helper.toAbsolutePath();
+        this.helper = resolveHelper(configuredHelper, Path.of("").toAbsolutePath().normalize());
+    }
+
+    static Path resolveHelper(String configuredHelper, Path workingDirectory) {
+        Path base = workingDirectory.toAbsolutePath().normalize();
+        if (configuredHelper != null && !configuredHelper.isBlank()) {
+            return base.resolve(configuredHelper.trim()).normalize();
+        }
+        Path direct = base.resolve(DEFAULT_HELPER_RELATIVE).normalize();
+        if (Files.isExecutable(direct)) {
+            return direct;
+        }
+        Path parent = base.getParent();
+        if (parent != null) {
+            Path parentCandidate = parent.resolve(DEFAULT_HELPER_RELATIVE).normalize();
+            if (Files.isExecutable(parentCandidate)) {
+                return parentCandidate;
+            }
+            if (!Files.isDirectory(base.resolve(NOTIFICATION_SOURCE_DIR))
+                && Files.isDirectory(parent.resolve(NOTIFICATION_SOURCE_DIR))) {
+                return parentCandidate;
+            }
+        }
+        return direct;
     }
 
     @EventListener(ApplicationReadyEvent.class)
     public void restoreFutureDeadline() {
+        if (!Files.isExecutable(helper)) {
+            log.warn("原定结束通知助手不可执行，到期通知将不会发送: {}", helper);
+        }
         long now = clock.millis();
         ExecutionSegment running = segments.selectOne(Wrappers.<ExecutionSegment>query()
             .isNull("ended_at")
@@ -95,7 +123,11 @@ public class ExecutionDeadlineNotification {
             rescheduleDeadline(id, deadline, remaining);
             return;
         }
-        if (remaining < -MAX_LATENESS_MILLIS || !Files.isExecutable(helper)) {
+        if (remaining < -MAX_LATENESS_MILLIS) {
+            return;
+        }
+        if (!Files.isExecutable(helper)) {
+            log.warn("原定结束通知未发送，通知助手不可执行: {}", helper);
             return;
         }
         claimAndDeliver(id, deadline, scheduler.getClock().instant().plusMillis(CONTENTION_WINDOW_MILLIS));
