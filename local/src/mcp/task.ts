@@ -35,7 +35,7 @@ export const newGoalTaskDependency = (clientRef: z.ZodType<string>) => z.union([
 
 export function registerTaskTools(server: McpServer) {
   registerReadTool(server, "list_tasks", {
-    description: "List matching tasks once each. Supply the owning goal IDs and includeScope to compare current phase ownership, scope and intended results before creating tasks. Filters are combined across dimensions. Status defaults to TODO and PAUSED; use ALL to include completed and cancelled candidates.",
+    description: "List matching tasks once each. Supply the owning goal IDs and includeScope to compare current phase ownership, scope and intended results before creating tasks. Filters are combined across dimensions. Status defaults to TODO and PAUSED; use ALL to include completed and cancelled candidates. Use schedulable: true to find ordinary tasks eligible for new placement. Read notSchedulableReasons and unmetPredecessorGoals, unmetPredecessorPhases, and optional unmetPredecessors to explain blocks.",
     inputSchema: z.strictObject({
       q: text.min(1).max(200).optional(),
       goalIds: uniqueFilter(id).describe("Match any selected owning goal."),
@@ -57,7 +57,7 @@ export function registerTaskTools(server: McpServer) {
   });
 
   registerReadTool(server, "get_task_detail", {
-    description: "Read task scope, current phase and goal, relationships, recent execution, and review sequences.",
+    description: "Read task scope, current phase and goal, relationships, recent execution, and review sequences. Read schedulability, unmetPredecessorGoals, unmetPredecessorPhases, and unsatisfied predecessors to explain ordinary task eligibility. Review eligibility is independent of dependency locks.",
     inputSchema: z.strictObject({ taskId: id }),
     request: ({ taskId }) => ({ path: `/api/tasks/${taskId}` }),
   });

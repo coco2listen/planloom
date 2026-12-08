@@ -17,6 +17,15 @@ test("公开的 MCP 工具名及输入 schema", async () => {
     const exposed = tools.map(({ name, inputSchema }) => ({ name, inputSchema }))
       .sort((left, right) => left.name.localeCompare(right.name));
     await expect(JSON.stringify(exposed, null, 2) + "\n").toMatchFileSnapshot("./tools-list.snap");
+    const dependencyContextTools = [
+      "get_day_plan", "get_goal_detail", "get_task_detail", "list_due_review_rounds",
+      "list_goals", "list_tasks", "update_goal",
+    ];
+    const descriptions = dependencyContextTools.map(name => ({
+      name, description: tools.find(tool => tool.name === name)?.description,
+    }));
+    await expect(JSON.stringify(descriptions, null, 2) + "\n")
+      .toMatchFileSnapshot("./dependency-tool-descriptions.snap");
   } finally {
     await client.close();
   }

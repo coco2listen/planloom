@@ -329,6 +329,8 @@ paths:
       summary: 读取日计划页聚合数据
       operationId: getDayPlan
       x-mcp-tool: get_day_plan
+      x-mcp-description: >-
+        Read one business date's formal plan, schedule track, free slots, execution status and unplanned activities. Existing ordinary plan items show current dependencyLock sources when blocked and remain eligible to start timing, mark in progress or move on that day under the usual execution rules.
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: businessDate
@@ -1079,6 +1081,8 @@ paths:
       summary: 读取目标列表
       operationId: listGoals
       x-mcp-tool: list_goals
+      x-mcp-description: >-
+        List goals matching optional filters. Status defaults to ACTIVE and PAUSED; use ALL alone for all statuses. Deadline RANGE requires both dates. Read direct precedence IDs, unmet ancestor goals, and aggregate task blockers. A goal with no tasks can still be locked by a predecessor.
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: q
@@ -1157,6 +1161,8 @@ paths:
       summary: 读取目标详情页聚合数据
       operationId: getGoalDetail
       x-mcp-tool: get_goal_detail
+      x-mcp-description: >-
+        Read a goal with its direct predecessor and successor goals, unmet ancestor goals, phase and task blockers, and progress. Use the phase blocker lists and task blockers to trace the source of a lock.
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: goalId
@@ -1191,6 +1197,8 @@ paths:
       operationId: updateGoal
       description: 若目标先后变更形成跨层环，整笔更新回滚，返回 422 GRAPH_INVALID。
       x-mcp-tool: update_goal
+      x-mcp-description: >-
+        Update only supplied goal properties against the latest goal. Null clears nullable fields. Confirm material precedence changes with the user. A supplied predecessorGoalIds replaces the entire list. Use [] to clear it.
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: goalId
@@ -2620,6 +2628,8 @@ paths:
       summary: 读取到期的复习轮次
       operationId: listDueReviewRounds
       x-mcp-tool: list_due_review_rounds
+      x-mcp-description: >-
+        List active sequences' current rounds due by date, with scope, criteria, schedulability, and recorded investment when available. Use reviewSchedulable independently of the original task’s goal, phase, and task dependency locks.
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: date
@@ -3692,6 +3702,8 @@ paths:
       summary: 读取任务列表
       operationId: listTasks
       x-mcp-tool: list_tasks
+      x-mcp-description: >-
+        List matching tasks once each. Supply the owning goal IDs and includeScope to compare current phase ownership, scope and intended results before creating tasks. Filters are combined across dimensions. Status defaults to TODO and PAUSED; use ALL to include completed and cancelled candidates. Use schedulable: true to find ordinary tasks eligible for new placement. Read notSchedulableReasons and unmetPredecessorGoals, unmetPredecessorPhases, and optional unmetPredecessors to explain blocks.
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: q
@@ -3841,6 +3853,8 @@ paths:
       summary: 读取任务详情页聚合数据
       operationId: getTaskDetail
       x-mcp-tool: get_task_detail
+      x-mcp-description: >-
+        Read task scope, current phase and goal, relationships, recent execution, and review sequences. Read schedulability, unmetPredecessorGoals, unmetPredecessorPhases, and unsatisfied predecessors to explain ordinary task eligibility. Review eligibility is independent of dependency locks.
       parameters:
       - $ref: '#/components/parameters/PlanloomRequest'
       - name: taskId

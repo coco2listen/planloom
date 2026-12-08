@@ -1,0 +1,30 @@
+[
+  {
+    "name": "get_day_plan",
+    "description": "Read one business date's formal plan, schedule track, free slots, execution status and unplanned activities. Existing ordinary plan items show current dependencyLock sources when blocked and remain eligible to start timing, mark in progress or move on that day under the usual execution rules. Object IDs are decimal strings."
+  },
+  {
+    "name": "get_goal_detail",
+    "description": "Read a goal with its direct predecessor and successor goals, unmet ancestor goals, phase and task blockers, and progress. Use the phase blocker lists and task blockers to trace the source of a lock. Object IDs are decimal strings."
+  },
+  {
+    "name": "get_task_detail",
+    "description": "Read task scope, current phase and goal, relationships, recent execution, and review sequences. Read schedulability, unmetPredecessorGoals, unmetPredecessorPhases, and unsatisfied predecessors to explain ordinary task eligibility. Review eligibility is independent of dependency locks. Object IDs are decimal strings."
+  },
+  {
+    "name": "list_due_review_rounds",
+    "description": "List active sequences' current rounds due by date, with scope, criteria, schedulability, and recorded investment when available. Use reviewSchedulable independently of the original task’s goal, phase, and task dependency locks. Object IDs are decimal strings."
+  },
+  {
+    "name": "list_goals",
+    "description": "List goals matching optional filters. Status defaults to ACTIVE and PAUSED; use ALL alone for all statuses. Deadline RANGE requires both dates. Read direct precedence IDs, unmet ancestor goals, and aggregate task blockers. A goal with no tasks can still be locked by a predecessor. Object IDs are decimal strings."
+  },
+  {
+    "name": "list_tasks",
+    "description": "List matching tasks once each. Supply the owning goal IDs and includeScope to compare current phase ownership, scope and intended results before creating tasks. Filters are combined across dimensions. Status defaults to TODO and PAUSED; use ALL to include completed and cancelled candidates. Use schedulable: true to find ordinary tasks eligible for new placement. Read notSchedulableReasons and unmetPredecessorGoals, unmetPredecessorPhases, and optional unmetPredecessors to explain blocks. Object IDs are decimal strings."
+  },
+  {
+    "name": "update_goal",
+    "description": "Update only supplied goal properties against the latest goal. Null clears nullable fields. Confirm material precedence changes with the user. A supplied predecessorGoalIds replaces the entire list. Use [] to clear it. Object IDs are decimal strings."
+  }
+]
